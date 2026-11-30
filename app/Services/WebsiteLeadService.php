@@ -82,6 +82,7 @@ class WebsiteLeadService
         ] : [
             'uses_paint'    => (string)($d['uses_paint'] ?? ''),
             'current_brand' => (string)($d['current_brand'] ?? ''),
+            'paint_color'   => (string)($d['paint_color'] ?? ''),
             'notes'         => trim((string)($d['message'] ?? '')),
         ]), static fn ($v) => $v !== '' && $v !== []);
 
@@ -247,6 +248,7 @@ class WebsiteLeadService
         if (!empty($d['about'])) $lines[] = 'About: ' . $d['about'];
         if (!empty($d['uses_paint']))    $lines[] = 'Currently uses marking paint: ' . $d['uses_paint'];
         if (!empty($d['current_brand'])) $lines[] = 'Current brand: ' . $d['current_brand'];
+        if (!empty($d['paint_color']))   $lines[] = 'Color needed: ' . $d['paint_color'];
         if (!empty($d['products']))      $lines[] = 'Products needed: ' . implode(', ', (array)$d['products']);
         if (!empty($d['hear_about_us'])) $lines[] = 'Lead source: ' . $d['hear_about_us'];
         if (!empty($d['notes']))         $lines[] = "\nNotes: " . $d['notes'];

@@ -224,7 +224,7 @@ class SiteController extends Controller
 
         foreach ([
             'address_line1', 'city', 'state', 'postal_code',
-            'uses_paint', 'current_brand', 'products_other', 'hear_about_us',
+            'uses_paint', 'current_brand', 'paint_color', 'products_other', 'hear_about_us',
             'needed_by', 'needs_paint', 'paint_gallons',
         ] as $extra) {
             $d[$extra] = mb_substr(trim((string)($request->raw($extra) ?? '')), 0, 200);

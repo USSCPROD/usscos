@@ -30,6 +30,7 @@ final class LeadNoteParser
         'About'                        => ['about',               false],
         'Currently uses marking paint' => ['uses_paint',          false],
         'Current brand'                => ['current_brand',       false],
+        'Color needed'                 => ['paint_color',         false],
         'Products needed'              => ['products',            true],
         'Lead source'                  => ['hear_about_us',       false],
         'Needed by'                    => ['needed_by',           false],

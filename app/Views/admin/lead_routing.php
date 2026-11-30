@@ -6,7 +6,10 @@ $s = $settings ?? [];
 $val = fn(string $k) => e($s[$k] ?? '');
 
 // Paint round-robin pool — stored as comma-separated user IDs
-$paintPool = array_filter(explode(',', $s['lead_routing_paint_pool'] ?? ''));
+/* array_values, because array_filter keeps the original keys: on a stored value
+   with a gap ("5,,6") the index the rotation counts with would miss. nextPaintRep()
+   reindexes for the same reason, and the two must agree about who is next. */
+$paintPool = array_values(array_filter(explode(',', $s['lead_routing_paint_pool'] ?? '')));
 ?>
 
 <?php if ($flash): ?>
@@ -59,7 +62,7 @@ $paintPool = array_filter(explode(',', $s['lead_routing_paint_pool'] ?? ''));
 
     <!-- Paint — round robin -->
     <div class="card" style="padding:1.5rem;margin-bottom:1.25rem">
-        <div style="font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--color-text-muted);margin-bottom:.25rem">Paint Quote Requests</div>
+        <div style="font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--color-text-muted);margin-bottom:.25rem">Quote Requests</div>
         <div style="font-size:.875rem;color:var(--color-text-muted);margin-bottom:1.25rem">
             Leads are distributed in round-robin order across the reps below. Each new lead goes to the next person in the list.
         </div>
@@ -68,11 +71,11 @@ $paintPool = array_filter(explode(',', $s['lead_routing_paint_pool'] ?? ''));
             <label class="label">Notification Email</label>
             <input type="email" name="lead_routing_paint_email" class="input" style="max-width:320px"
                    value="<?= $val('lead_routing_paint_email') ?>" placeholder="e.g. sales@usscproducts.com">
-            <div style="font-size:.78rem;color:var(--color-text-muted);margin-top:.3rem">Fallback notification email (also used if no pool is set).</div>
+            <div style="font-size:.78rem;color:var(--color-text-muted);margin-top:.3rem">Used when the pool is empty, or when the next person in it has no email on their account.</div>
         </div>
 
         <label class="label">Round-Robin Pool</label>
-        <div style="font-size:.78rem;color:var(--color-text-muted);margin-bottom:.6rem">Check the reps who should receive paint leads. Order is top-to-bottom.</div>
+        <div style="font-size:.78rem;color:var(--color-text-muted);margin-bottom:.6rem">Check the employees who should receive quote requests. Order is top-to-bottom.</div>
 
         <div style="border:1px solid var(--color-border);border-radius:7px;overflow:hidden">
             <?php foreach ($users as $i => $u): ?>
@@ -88,9 +91,23 @@ $paintPool = array_filter(explode(',', $s['lead_routing_paint_pool'] ?? ''));
             <?php endforeach; ?>
         </div>
 
-        <?php if (!empty($s['lead_routing_paint_next_index'])): ?>
+        <?php
+        /* Name whoever is next, not just a position. "Position 2 in the pool" means
+           counting down a list of checkboxes to find out who is about to be given
+           the next quote request, which is the one thing this box is for. */
+        $nextIndex = (int)($s['lead_routing_paint_next_index'] ?? 0);
+        $nextId    = $paintPool[$nextIndex] ?? ($paintPool[0] ?? null);
+        $nextName  = null;
+        foreach ($users as $poolUser) {
+            if ($nextId !== null && (string)$poolUser['id'] === (string)$nextId) {
+                $nextName = trim($poolUser['first_name'] . ' ' . $poolUser['last_name']);
+                break;
+            }
+        }
+        ?>
+        <?php if ($paintPool): ?>
         <div style="margin-top:.75rem;font-size:.8rem;color:var(--color-text-muted)">
-            Next assignment: position <?= (int)$s['lead_routing_paint_next_index'] + 1 ?> in the pool.
+            Next quote request goes to <strong><?= $nextName !== null ? e($nextName) : 'the first person in the pool' ?></strong>.
             <a href="/admin/lead-routing/reset-paint" style="color:var(--color-primary);margin-left:.5rem">Reset rotation</a>
         </div>
         <?php endif; ?>

@@ -34,6 +34,7 @@ final class LeadForm
         'message'             => 'Message',
         'uses_paint'          => 'Currently uses marking paint',
         'current_brand'       => 'Current brand',
+        'paint_color'         => 'Color needed',
         'products'            => 'Products needed',
         'project_description' => 'Project description',
         'needed_by'           => 'Needed by',
@@ -59,7 +60,7 @@ final class LeadForm
         // captured submission has the separate line1/city/state/postal_code fields.
         'paint_quote'   => ['about', 'first_name', 'last_name', 'company', 'email', 'phone',
                             'address', 'address_line1', 'address_line2', 'city', 'state', 'postal_code',
-                            'uses_paint', 'current_brand', 'products', 'hear_about_us', 'message', 'notes'],
+                            'uses_paint', 'current_brand', 'paint_color', 'products', 'hear_about_us', 'message', 'notes'],
         'stencil_quote' => ['about', 'first_name', 'last_name', 'company', 'email', 'phone',
                             'address', 'address_line1', 'address_line2', 'city', 'state', 'postal_code',
                             'project_description', 'needed_by', 'needs_paint', 'paint_gallons',

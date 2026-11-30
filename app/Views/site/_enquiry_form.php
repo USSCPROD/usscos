@@ -111,7 +111,25 @@ $stencil = $form === 'stencil_quote';
             <table style="width:100%;border-collapse:separate;border-spacing:0"><tr>
               <td style="width:50%;padding-right:.35rem">
                 <label class="fl" for="enq-state">State</label>
-                <input class="fi" id="enq-state" name="state" autocomplete="address-level1" value="<?= e(enq_old($old, 'state')) ?>">
+                <?php /* A datalist, not a <select>: the 50 states are suggested and
+                         typed entry still works. A real enquiry came from Brisbane,
+                         and a closed dropdown would have had nothing for it. */ ?>
+                <input class="fi" id="enq-state" name="state" list="enq-states"
+                       autocomplete="address-level1" value="<?= e(enq_old($old, 'state')) ?>">
+                <datalist id="enq-states">
+                  <?php foreach ([
+                      'Alabama','Alaska','Arizona','Arkansas','California','Colorado','Connecticut',
+                      'Delaware','Washington DC','Florida','Georgia','Hawaii','Idaho','Illinois',
+                      'Indiana','Iowa','Kansas','Kentucky','Louisiana','Maine','Maryland',
+                      'Massachusetts','Michigan','Minnesota','Mississippi','Missouri','Montana',
+                      'Nebraska','Nevada','New Hampshire','New Jersey','New Mexico','New York',
+                      'North Carolina','North Dakota','Ohio','Oklahoma','Oregon','Pennsylvania',
+                      'Rhode Island','South Carolina','South Dakota','Tennessee','Texas','Utah',
+                      'Vermont','Virginia','Washington','West Virginia','Wisconsin','Wyoming',
+                  ] as $stateName): ?>
+                    <option value="<?= e($stateName) ?>"></option>
+                  <?php endforeach; ?>
+                </datalist>
               </td>
               <td style="width:50%;padding-left:.35rem">
                 <?php /* Free text, never a 5-digit check: a real enquiry came from
@@ -137,6 +155,13 @@ $stencil = $form === 'stencil_quote';
           <td style="padding-left:.5rem;vertical-align:top">
             <label class="fl" for="enq-brand">Current brand <span style="font-weight:400;color:var(--mut)">(if any)</span></label>
             <input class="fi" id="enq-brand" name="current_brand" value="<?= e(enq_old($old, 'current_brand')) ?>">
+          </td>
+        </tr>
+        <tr>
+          <td colspan="2">
+            <label class="fl" for="enq-color">Which color do you need?</label>
+            <input class="fi" id="enq-color" name="paint_color" style="max-width:24rem"
+                   value="<?= e(enq_old($old, 'paint_color')) ?>">
           </td>
         </tr>
         <tr>
@@ -201,11 +226,11 @@ $stencil = $form === 'stencil_quote';
         <tr>
           <td colspan="2">
             <label class="fl" for="enq-message"><?=
-              $paint ? 'What are you marking?'
+              $paint ? 'What products do you need a quote on?'
             : ($stencil ? 'What do you need cut?' : 'Message') ?></label>
             <textarea class="fi" id="enq-message" name="message" rows="6" maxlength="5000" required
                       placeholder="<?=
-                        $paint ? 'Surface, area, colours and how much you expect to use.'
+                        $paint ? 'Surface, area, and how much you expect to use.'
                       : ($stencil ? 'Wording or artwork, letter height, material and how many pieces.'
                       : ($about !== '' ? 'Tell us about your field or site, the size you need and your artwork.' : 'How can we help?')) ?>"></textarea>
           </td>
