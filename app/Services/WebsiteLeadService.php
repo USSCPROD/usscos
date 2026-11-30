@@ -512,6 +512,15 @@ class WebsiteLeadService
             'company_name'  => $company,
             'email'         => $d['email'],
             'phone'         => $d['phone'] ?? null,
+            // Now real columns (migration 136), not just prose in the notes. Still
+            // written into the notes above as well: that block is what every existing
+            // lead has, and dropping it would make old and new leads read differently.
+            'address_line1' => $d['address_line1'] ?? null,
+            'address_line2' => $d['address_line2'] ?? null,
+            'city'          => $d['city'] ?? null,
+            'state'         => $d['state'] ?? null,
+            'postal_code'   => $d['postal_code'] ?? null,
+            'country'       => $d['country'] ?? null,
             'source_detail' => ($d['source'] ?? '') ?: null,
             'source_site'   => $d['source_site'] ?? null,
             'notes'         => trim($notes) ?: null,

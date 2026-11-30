@@ -52,6 +52,45 @@ $val    = fn(string $k) => e($lead[$k] ?? '');
                 </tr>
             </table>
 
+            <?php /* No foreach in this section, and nothing here may be named $val:
+                     this view opens with a $val closure, and a loop key of that name
+                     overwrites it - the fault recorded in CLAUDE.md. */ ?>
+            <h3 class="card__section-title" style="margin-top:1.5rem">Address</h3>
+            <table style="width:100%;border-collapse:collapse">
+                <tr>
+                    <td style="padding:.5rem .75rem .5rem 0;width:50%;vertical-align:top">
+                        <label class="form-label">Address</label>
+                        <input type="text" name="address_line1" value="<?= $val('address_line1') ?>" class="input" style="width:100%;box-sizing:border-box">
+                    </td>
+                    <td style="padding:.5rem 0 .5rem .75rem;width:50%;vertical-align:top">
+                        <label class="form-label">Address line 2</label>
+                        <input type="text" name="address_line2" value="<?= $val('address_line2') ?>" class="input" style="width:100%;box-sizing:border-box">
+                    </td>
+                </tr>
+                <tr>
+                    <td style="padding:.5rem .75rem .5rem 0;vertical-align:top">
+                        <label class="form-label">City</label>
+                        <input type="text" name="city" value="<?= $val('city') ?>" class="input" style="width:100%;box-sizing:border-box">
+                    </td>
+                    <td style="padding:.5rem 0 .5rem .75rem;vertical-align:top">
+                        <table style="width:100%;border-collapse:collapse"><tr>
+                            <td style="padding:0 .5rem 0 0;width:33%;vertical-align:top">
+                                <label class="form-label">State</label>
+                                <input type="text" name="state" value="<?= $val('state') ?>" class="input" style="width:100%;box-sizing:border-box">
+                            </td>
+                            <td style="padding:0 .5rem;width:33%;vertical-align:top">
+                                <label class="form-label">ZIP / postcode</label>
+                                <input type="text" name="postal_code" value="<?= $val('postal_code') ?>" class="input" style="width:100%;box-sizing:border-box">
+                            </td>
+                            <td style="padding:0 0 0 .5rem;width:34%;vertical-align:top">
+                                <label class="form-label">Country</label>
+                                <input type="text" name="country" value="<?= $val('country') ?>" class="input" style="width:100%;box-sizing:border-box" placeholder="if not US">
+                            </td>
+                        </tr></table>
+                    </td>
+                </tr>
+            </table>
+
             <h3 class="card__section-title" style="margin-top:1.5rem">Lead Details</h3>
             <table style="width:100%;border-collapse:collapse">
                 <tr>

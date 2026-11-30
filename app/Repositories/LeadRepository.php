@@ -79,9 +79,11 @@ class LeadRepository
         $stmt = $pdo->prepare("
             INSERT INTO leads
                 (company_name, first_name, last_name, email, phone, website,
+                 address_line1, address_line2, city, state, postal_code, country,
                  source, status, rep_id, notes, created_by)
             VALUES
                 (:company_name, :first_name, :last_name, :email, :phone, :website,
+                 :address_line1, :address_line2, :city, :state, :postal_code, :country,
                  :source, :status, :rep_id, :notes, :created_by)
         ");
         $stmt->execute($data);
@@ -99,6 +101,12 @@ class LeadRepository
                 email        = :email,
                 phone        = :phone,
                 website      = :website,
+                address_line1 = :address_line1,
+                address_line2 = :address_line2,
+                city         = :city,
+                state        = :state,
+                postal_code  = :postal_code,
+                country      = :country,
                 source       = :source,
                 status       = :status,
                 rep_id       = :rep_id,
@@ -121,7 +129,8 @@ class LeadRepository
          */
         $allowed = [
             ':company_name', ':first_name', ':last_name', ':email', ':phone',
-            ':website', ':source', ':status', ':rep_id', ':notes',
+            ':website', ':address_line1', ':address_line2', ':city', ':state',
+            ':postal_code', ':country', ':source', ':status', ':rep_id', ':notes',
         ];
 
         $params = array_intersect_key($data, array_flip($allowed));
@@ -233,17 +242,34 @@ class LeadRepository
         Database::insert(
             'INSERT INTO leads
                 (first_name, last_name, company_name, email, phone,
+                 address_line1, address_line2, city, state, postal_code, country,
                  source, source_detail, source_site, notes, status, rep_id,
                  created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, \'web\', ?, ?, ?, \'new\', ?, NOW(), NOW())',
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, \'web\', ?, ?, ?, \'new\', ?, NOW(), NOW())',
             [
                 $d['first_name'], $d['last_name'], $d['company_name'], $d['email'],
-                $d['phone'], $d['source_detail'], $d['source_site'] ?? null,
+                $d['phone'],
+                // Blank is stored as NULL, not as '': an empty string reads as an
+                // answer given, and these questions are optional on every form.
+                self::orNull($d['address_line1'] ?? null),
+                self::orNull($d['address_line2'] ?? null),
+                self::orNull($d['city'] ?? null),
+                self::orNull($d['state'] ?? null),
+                self::orNull($d['postal_code'] ?? null),
+                self::orNull($d['country'] ?? null),
+                $d['source_detail'], $d['source_site'] ?? null,
                 $d['notes'], $d['rep_id'],
             ]
         );
 
         return (int)Database::lastInsertId();
+    }
+
+    /** '' and whitespace become NULL; anything else is trimmed and kept. */
+    private static function orNull(?string $v): ?string
+    {
+        $v = trim((string)$v);
+        return $v === '' ? null : $v;
     }
 
     /** The lead_routing_* settings, key => value. */

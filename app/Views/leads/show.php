@@ -51,6 +51,23 @@ $stageLabel  = ['prospecting' => 'Prospecting', 'proposal' => 'Proposal', 'negot
                 <?php if ($lead['website']): ?>
                     <dt>Website</dt><dd><a href="<?= e($lead['website']) ?>" target="_blank"><?= e($lead['website']) ?></a></dd>
                 <?php endif; ?>
+                <?php
+                /* Real columns since migration 136. Assembled then tested, so an empty
+                   address cannot print a bare comma - the fault createLead had. */
+                $leadCityLine = trim(trim(
+                    ($lead['city'] ?? '') . ', ' . ($lead['state'] ?? '') . ' ' . ($lead['postal_code'] ?? '')
+                ), " ,");
+                $leadAddress = array_filter([
+                    trim((string)($lead['address_line1'] ?? '')),
+                    trim((string)($lead['address_line2'] ?? '')),
+                    $leadCityLine,
+                    trim((string)($lead['country'] ?? '')),
+                ], static fn ($part) => $part !== '');
+                ?>
+                <?php if ($leadAddress): ?>
+                    <dt>Address</dt>
+                    <dd><?= nl2br(e(implode("\n", $leadAddress))) ?></dd>
+                <?php endif; ?>
                 <dt>Source</dt>
                 <dd>
                     <?= $sourceLabel[$lead['source']] ?? e($lead['source']) ?>
