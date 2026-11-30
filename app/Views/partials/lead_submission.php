@@ -34,7 +34,35 @@ if (!function_exists('lead_submission_rows')) {
             // Live where it helps, plain where it does not: an email and a phone
             // number on a lead exist to be used, and making them clickable here
             // saves the copy-paste the left-hand panel already saves.
-            if ($f['key'] === 'email') {
+            if ($f['key'] === 'attachment') {
+                /*
+                 * The artwork link. It used to be made in the notes, by the
+                 * preg_replace in leads/show.php — a stencil quote writes no notes
+                 * now, so without this the file would be a path printed as dead text
+                 * and the artwork somebody attached would be unreachable from the page.
+                 * Three shapes arrive: a file we stored (/leads/files/{hash}.{ext},
+                 * served through /leads/artwork), a full address from the old
+                 * WordPress form, and a path relative to the website's own root.
+                 */
+                $raw  = $f['value'];
+                $site = rtrim((string)env('WEBSITE_URL', 'https://usscos.com'), '/');
+                $href = null;
+
+                if (preg_match('#/leads/files/([0-9a-f]{32}\.[a-z0-9]{2,4})#', $raw, $m)) {
+                    $href = '/leads/artwork?f=' . rawurlencode($m[1]);
+                } elseif (preg_match('#^(https?://\S+)#', $raw, $m)) {
+                    $href = $m[1];
+                } elseif (preg_match('#^/?(uploads/[A-Za-z0-9_./-]+\.[A-Za-z0-9]{2,4})#', $raw, $m)) {
+                    $href = $site . '/' . $m[1];
+                }
+
+                // The filename the visitor sent, when the stored note carries it.
+                $shown = preg_match('/sent as "([^"]+)"/', $raw, $n) ? $n[1] : 'Download attachment';
+
+                echo $href !== null
+                    ? '<a href="' . e($href) . '" target="_blank" rel="noopener">' . e($shown) . '</a>'
+                    : e($raw);
+            } elseif ($f['key'] === 'email') {
                 echo '<a href="mailto:' . e($f['value']) . '">' . e($f['value']) . '</a>';
             } elseif ($f['key'] === 'phone') {
                 echo '<a href="tel:' . e($f['value']) . '">' . e($f['value']) . '</a>';

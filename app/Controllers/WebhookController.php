@@ -229,7 +229,8 @@ class WebhookController extends Controller
             'state'        => $d['state'] ?? null,
             'postal_code'  => $d['postal_code'] ?? null,
             'source'       => 'Website — Stencil Quote Request',
-            'notes'        => WebsiteLeadService::stencilNotes($d),
+            // No notes: the submission record holds every answer (see siteQuote).
+            'notes'        => null,
             'assigned_to'  => $routing['stencil_user_id']  ?? null,
             'attachment'   => $d['attachment'] ?? null,
             'source_site'  => $d['source_site'] ?? null,

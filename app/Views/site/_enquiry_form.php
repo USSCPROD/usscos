@@ -158,7 +158,31 @@ $stencil = $form === 'stencil_quote';
         </tr>
         <?php endif; ?>
 
-        <?php if ($paint): ?>
+        <?php if ($stencil): ?>
+        <tr>
+          <td style="padding-right:.5rem;vertical-align:top">
+            <label class="fl" for="enq-needed">Needed by <span style="font-weight:400;color:var(--mut)">(optional)</span></label>
+            <input class="fi" id="enq-needed" name="needed_by" type="date" value="<?= e(enq_old($old, 'needed_by')) ?>">
+          </td>
+          <td style="padding-left:.5rem;vertical-align:top">
+            <label class="fl" for="enq-needspaint">Do you need paint as well?</label>
+            <select class="fi" id="enq-needspaint" name="needs_paint">
+              <?php foreach (['', 'Yes', 'No'] as $np): ?>
+                <option value="<?= e($np) ?>" <?= enq_old($old, 'needs_paint') === $np ? 'selected' : '' ?>><?= $np === '' ? '— Select —' : e($np) ?></option>
+              <?php endforeach; ?>
+            </select>
+          </td>
+        </tr>
+        <tr>
+          <td colspan="2">
+            <label class="fl" for="enq-gallons">Roughly how many gallons? <span style="font-weight:400;color:var(--mut)">(only if you need paint)</span></label>
+            <input class="fi" id="enq-gallons" name="paint_gallons" type="number" min="0" step="1" style="max-width:12rem"
+                   value="<?= e(enq_old($old, 'paint_gallons')) ?>">
+          </td>
+        </tr>
+        <?php endif; ?>
+
+        <?php if ($paint || $stencil): ?>
         <tr>
           <td style="padding-right:.5rem;vertical-align:top">
             <label class="fl" for="enq-uses">Do you currently use marking paint?</label>
@@ -199,30 +223,6 @@ $stencil = $form === 'stencil_quote';
             <input class="fi" name="products_other" style="margin-top:.5rem"
                    placeholder="Anything else you need — product, colour or quantity"
                    value="<?= e(enq_old($old, 'products_other')) ?>">
-          </td>
-        </tr>
-        <?php endif; ?>
-
-        <?php if ($stencil): ?>
-        <tr>
-          <td style="padding-right:.5rem;vertical-align:top">
-            <label class="fl" for="enq-needed">Needed by <span style="font-weight:400;color:var(--mut)">(optional)</span></label>
-            <input class="fi" id="enq-needed" name="needed_by" type="date" value="<?= e(enq_old($old, 'needed_by')) ?>">
-          </td>
-          <td style="padding-left:.5rem;vertical-align:top">
-            <label class="fl" for="enq-needspaint">Do you need paint as well?</label>
-            <select class="fi" id="enq-needspaint" name="needs_paint">
-              <?php foreach (['', 'Yes', 'No'] as $np): ?>
-                <option value="<?= e($np) ?>" <?= enq_old($old, 'needs_paint') === $np ? 'selected' : '' ?>><?= $np === '' ? '— Select —' : e($np) ?></option>
-              <?php endforeach; ?>
-            </select>
-          </td>
-        </tr>
-        <tr>
-          <td colspan="2">
-            <label class="fl" for="enq-gallons">Roughly how many gallons? <span style="font-weight:400;color:var(--mut)">(only if you need paint)</span></label>
-            <input class="fi" id="enq-gallons" name="paint_gallons" type="number" min="0" step="1" style="max-width:12rem"
-                   value="<?= e(enq_old($old, 'paint_gallons')) ?>">
           </td>
         </tr>
         <?php endif; ?>

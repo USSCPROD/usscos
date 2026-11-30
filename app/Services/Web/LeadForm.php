@@ -65,6 +65,7 @@ final class LeadForm
         'stencil_quote' => ['about', 'first_name', 'last_name', 'company', 'email', 'phone',
                             'address', 'address_line1', 'address_line2', 'city', 'state', 'postal_code', 'country',
                             'project_description', 'needed_by', 'needs_paint', 'paint_gallons',
+                            'uses_paint', 'current_brand', 'paint_color', 'products',
                             'attachment', 'proof', 'hear_about_us'],
     ];
 

@@ -75,21 +75,26 @@ class WebsiteLeadService
             'postal_code'   => (string)($d['postal_code'] ?? ''),
             'country'       => (string)($d['country'] ?? ''),
             'hear_about_us' => (string)($d['hear_about_us'] ?? ''),
+            /*
+             * The paint questions are on BOTH forms. A stencil job that also needs
+             * paint is the common case, and asking what they use today on the stencil
+             * form is the difference between a quote and a second phone call.
+             */
+            'uses_paint'    => (string)($d['uses_paint'] ?? ''),
+            'current_brand' => (string)($d['current_brand'] ?? ''),
+            'paint_color'   => (string)($d['paint_color'] ?? ''),
         ] + ($stencil ? [
             'project_description' => trim((string)($d['message'] ?? '')),
             'needed_by'           => (string)($d['needed_by'] ?? ''),
             'needs_paint'         => (string)($d['needs_paint'] ?? ''),
             'paint_gallons'       => (string)($d['paint_gallons'] ?? ''),
         ] : [
-            'uses_paint'    => (string)($d['uses_paint'] ?? ''),
-            'current_brand' => (string)($d['current_brand'] ?? ''),
-            'paint_color'   => (string)($d['paint_color'] ?? ''),
             'notes'         => trim((string)($d['message'] ?? '')),
         ]), static fn ($v) => $v !== '' && $v !== []);
 
         // Checkbox group: kept as an array, which is what the stored record and the
         // notes builder both expect. array_filter above would drop it if empty.
-        if (!$stencil && !empty($d['products'])) {
+        if (!empty($d['products'])) {
             $payload['products'] = (array)$d['products'];
         }
 
@@ -114,7 +119,15 @@ class WebsiteLeadService
             'postal_code'   => $payload['postal_code'] ?? null,
             'country'       => $payload['country'] ?? null,
             'source'        => $stencil ? 'Website — Stencil Quote Request' : 'Website — Paint Quote Request',
-            'notes'         => $stencil ? self::stencilNotes($payload) : self::paintNotes($payload),
+            /*
+             * A stencil quote writes NO notes. Every answer is in the submission
+             * record above it, printed as the form asked it, so copying it into the
+             * notes said the same thing twice and left no empty space for the one
+             * thing notes are for: what somebody here learns afterwards. null, not
+             * '', so createLead leaves the field alone entirely (the address block
+             * included) rather than writing an opening paragraph nobody typed.
+             */
+            'notes'         => $stencil ? null : self::paintNotes($payload),
             'assigned_to'   => $assignedTo,
             'attachment'    => $attachment,
             // Not detected: this form IS on this host, so the host is the answer.
@@ -260,6 +273,11 @@ class WebsiteLeadService
         return implode("\n", $lines);
     }
 
+    /**
+     * No longer called when a stencil quote arrives — those leads keep their notes
+     * empty for staff to write in. Kept because it is the shape the 14 reconstructed
+     * leads' notes are in, and LeadNoteParser reads it back.
+     */
     public static function stencilNotes(array $d): string
     {
         $lines = [];
@@ -483,6 +501,16 @@ class WebsiteLeadService
 
     public function createLead(array $d): int
     {
+        /*
+         * notes => null means "leave the notes empty": the caller has a submission
+         * record that holds every answer, so there is nothing to write here. Any
+         * other value builds the block as before. Checked with array_key_exists so
+         * a caller that simply omits notes still gets the address block it used to.
+         */
+        if (array_key_exists('notes', $d) && $d['notes'] === null) {
+            return $this->insertLead($d, '');
+        }
+
         // Build notes — prepend address block if present, then content notes
         $notes = '';
 
@@ -514,6 +542,12 @@ class WebsiteLeadService
             $notes .= "\n\nAttachment: " . $d['attachment'];
         }
 
+        return $this->insertLead($d, $notes);
+    }
+
+    /** The row and its activity line, for a notes block already decided on. */
+    private function insertLead(array $d, string $notes): int
+    {
         // source stays the enum the channel filters are built on; source_detail
         // carries which form it was, so a contact enquiry and a quote request differ.
         $company = ($d['company'] ?? '') ?: trim($d['first_name'] . ' ' . $d['last_name']);
