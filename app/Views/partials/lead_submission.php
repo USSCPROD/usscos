@@ -15,7 +15,13 @@ if (!function_exists('lead_submission_rows')) {
     function lead_submission_rows(array $fields): void
     {
         foreach ($fields as $f) {
-            if ($f['long']) {
+            /*
+             * The attachment is long enough to be measured as a long answer — a
+             * 32-character stored name plus the file the visitor sent — and the long
+             * branch prints plain text, so the link below was never reached. It is a
+             * link, whatever its length.
+             */
+            if ($f['long'] && $f['key'] !== 'attachment') {
                 echo '<tr><td colspan="2" style="padding:.6rem 1.25rem;border-top:1px solid #f1f3f5">'
                     . '<div style="font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;color:#6b7280;font-weight:700;margin-bottom:.25rem">'
                     . e($f['label']) . '</div>'
