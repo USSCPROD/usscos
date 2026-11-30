@@ -69,14 +69,33 @@ final class LeadNoteParser
         return self::parseQuote($formType, $lines);
     }
 
-    /** "Subject: x", a blank line, then the message to the end. */
+    /**
+     * Labelled lines at the top, then the message to the end.
+     *
+     * Reading only line 0 was too strict: the storefront's own contact form writes
+     * an "About: " line above the subject when the enquiry came from a listing, so
+     * the subject sat on line 1 and was swallowed into the message instead.
+     */
     private static function parseContact(array $lines): array
     {
         $out = [];
 
-        if ($lines && preg_match('/^Subject:\s*(.*)$/', $lines[0], $m)) {
-            if (trim($m[1]) !== '') {
-                $out['subject'] = trim($m[1]);
+        while ($lines) {
+            $hit = self::labelOn($lines[0]);
+
+            if ($hit === null) {
+                // A blank line between the labels and the message is separator, not
+                // content; anything else means the message has started.
+                if (trim($lines[0]) === '') {
+                    array_shift($lines);
+                    continue;
+                }
+                break;
+            }
+
+            [$key, , $rest] = $hit;
+            if (trim($rest) !== '') {
+                $out[$key] ??= trim($rest);
             }
             array_shift($lines);
         }

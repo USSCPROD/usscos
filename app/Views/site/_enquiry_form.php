@@ -230,12 +230,15 @@ $stencil = $form === 'stencil_quote';
         <?php if (!$quote && $about === ''): ?>
         <tr>
           <td colspan="2">
-            <label class="fl" for="enq-topic">What's it about?</label>
-            <select class="fi" id="enq-topic" name="topic">
-              <?php foreach (['A question', 'A quote', 'An order', 'A return', 'Something else'] as $t): ?>
-                <option><?= e($t) ?></option>
-              <?php endforeach; ?>
-            </select>
+            <?php /* A subject line people write, not a list they pick from. The five
+                     options here before ("A question", "A quote"...) told whoever
+                     opened the lead nothing a glance at the message would not, and
+                     every enquiry arrived labelled with one of five words.
+                     Named `subject` so it reads as "Subject: ..." in the notes, which
+                     is the shape LeadNoteParser knows and contactNotes writes. */ ?>
+            <label class="fl" for="enq-subject">Subject</label>
+            <input class="fi" id="enq-subject" name="subject" maxlength="150"
+                   placeholder="What is this about?" value="<?= e(enq_old($old, 'subject')) ?>">
           </td>
         </tr>
         <?php endif; ?>

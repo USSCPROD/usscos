@@ -217,7 +217,9 @@ class SiteController extends Controller
             'email'   => trim((string)($request->raw('email') ?? '')),
             'phone'   => trim((string)($request->raw('phone') ?? '')),
             'org'     => trim((string)($request->raw('org') ?? '')),
-            'topic'   => trim((string)($request->raw('topic') ?? '')),
+            // `subject` is what the contact form posts now; `topic` is kept so a page
+            // still serving the old select, or a bookmarked resubmit, is not dropped.
+            'topic'   => mb_substr(trim((string)($request->raw('subject') ?? $request->raw('topic') ?? '')), 0, 150),
             'message' => trim((string)($request->raw('message') ?? '')),
             'about'   => mb_substr(trim((string)($request->raw('about') ?? '')), 0, 200),
         ];

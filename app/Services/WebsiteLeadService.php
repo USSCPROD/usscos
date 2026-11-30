@@ -292,7 +292,10 @@ class WebsiteLeadService
         }
 
         if ($topic !== '') {
-            $lines[] = 'Topic: ' . $topic;
+            // "Subject: ", not "Topic: ": the same label contactNotes() writes and the
+            // only one LeadNoteParser recognises. Shop contact leads wrote "Topic: "
+            // and so parsed back with their subject swallowed into the message.
+            $lines[] = 'Subject: ' . $topic;
         }
 
         $lines[] = '';
@@ -346,7 +349,7 @@ class WebsiteLeadService
             . $this->row('Email', (string)($d['email'] ?? ''))
             . $this->row('Phone', (string)($d['phone'] ?? ''))
             . $this->row('About', $about)
-            . $this->row('Topic', $topic)
+            . $this->row('Subject', $topic)
             . $this->row('Message', (string)($d['message'] ?? ''))
             . $this->row('Artwork', $attachment !== null ? 'Attached — open the lead in USSCOS' : '')
             . '</table>'
