@@ -69,6 +69,23 @@ the log is the only branch carrying things somebody *did*.
 and its history predate the log, and migrating it is a separate decision — both render in
 the customer timeline either way.
 
+### Website enquiries
+
+`lead_submissions` (migration 134) holds the web form exactly as it arrived, as JSON,
+one row per submission and `ON DELETE CASCADE` from the lead.
+
+The lead's own columns are the *editable* copy — anyone may correct a misspelt company
+or reassign a rep. The submission is the *record*: nothing rewrites it, so there is
+always something to check an edited lead against. `leads.notes` keeps the old prose
+summary for every lead created before this table existed, and for leads typed in by
+hand; the lead page folds it away when a submission is present, because then it is the
+same answers with the field names lost.
+
+`App\Services\Web\LeadForm` supplies the labels and the field order. A key it has
+never heard of is still shown, appended after the known ones — a field added to a form
+on the website must appear without a deploy here, or the answer goes missing silently.
+The secret and other plumbing keys are filtered out.
+
 ### Customers & vendors
 
 | Table | Notes |
