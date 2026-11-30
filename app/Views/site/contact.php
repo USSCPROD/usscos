@@ -11,7 +11,8 @@
     <tr>
       <td style="vertical-align:top;padding-right:2rem">
         <?= view('site._enquiry_form', [
-            'about' => $about, 'back' => $back, 'sent' => $sent, 'error' => $error, 'quote' => $quote,
+            'about' => $about, 'back' => $back, 'sent' => $sent, 'error' => $error,
+            'quote' => $quote, 'form' => $form ?? 'contact',
         ]) ?>
       </td>
       <td style="vertical-align:top;width:20rem" class="side">

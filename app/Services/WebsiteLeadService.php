@@ -5,12 +5,15 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Repositories\LeadRepository;
+use App\Repositories\LeadSubmissionRepository;
+use App\Services\Web\LeadForm;
 
 /**
  * Turning a website enquiry into a lead, for every door one comes in by.
  *
- * Two doors today: the webhook WordPress and the old usscos.com forms post to, and the
- * storefront's own contact and quote form. They used to be one private method on
+ * Two doors today: the webhook the old public site posts to, and the storefront's own
+ * forms, which call straight in - they are inside this application, so posting to its
+ * own webhook over HTTP would be indirection that can fail without being noticed. They used to be one private method on
  * WebhookController, which meant the storefront could only reach it by posting to
  * itself over HTTP. One service, so a lead from either looks the same in the list.
  */
@@ -37,8 +40,197 @@ class WebsiteLeadService
      * signed-in /leads/artwork?f={name} route. A customer's SVG or PDF is not ours: served
      * from os.usscos.com an SVG would run with the staff application's origin.
      */
+    /**
+     * The paint and stencil quote forms, served from the storefront.
+     *
+     * Deliberately the same shape the webhook produces for the same form: the same
+     * notes builder, the same routing settings, the same stored payload keys. A lead
+     * must not be readable as "came through the new site" or "came through the old
+     * one" - the whole point of moving the forms here is that nothing downstream
+     * notices which door it came in by.
+     */
+    private function siteQuote(string $formType, array $d, ?array $file): int
+    {
+        $name    = trim((string)($d['name'] ?? ''));
+        $parts   = preg_split('/\s+/', $name, 2) ?: [''];
+        $stencil = $formType === 'stencil_quote';
+        $routing = $this->routing();
+
+        $payload = array_filter([
+            'first_name'    => $parts[0] ?? '',
+            'last_name'     => $parts[1] ?? '',
+            'company'       => trim((string)($d['org'] ?? '')),
+            'email'         => trim((string)($d['email'] ?? '')),
+            'phone'         => trim((string)($d['phone'] ?? '')),
+            'address_line1' => (string)($d['address_line1'] ?? ''),
+            'city'          => (string)($d['city'] ?? ''),
+            'state'         => (string)($d['state'] ?? ''),
+            'postal_code'   => (string)($d['postal_code'] ?? ''),
+            'hear_about_us' => (string)($d['hear_about_us'] ?? ''),
+        ] + ($stencil ? [
+            'project_description' => trim((string)($d['message'] ?? '')),
+            'needed_by'           => (string)($d['needed_by'] ?? ''),
+            'needs_paint'         => (string)($d['needs_paint'] ?? ''),
+            'paint_gallons'       => (string)($d['paint_gallons'] ?? ''),
+        ] : [
+            'uses_paint'    => (string)($d['uses_paint'] ?? ''),
+            'current_brand' => (string)($d['current_brand'] ?? ''),
+            'notes'         => trim((string)($d['message'] ?? '')),
+        ]), static fn ($v) => $v !== '' && $v !== []);
+
+        // Checkbox group: kept as an array, which is what the stored record and the
+        // notes builder both expect. array_filter above would drop it if empty.
+        if (!$stencil && !empty($d['products'])) {
+            $payload['products'] = (array)$d['products'];
+        }
+
+        $attachment = $file !== null ? $this->storeArtwork($file) : null;
+        if ($attachment !== null) {
+            $payload['attachment'] = $attachment;
+        }
+
+        $assignedTo = $stencil
+            ? ($routing['stencil_user_id'] ?? null)
+            : $this->nextPaintRep($routing);
+
+        $id = $this->createLead([
+            'first_name'    => $payload['first_name'] ?? '',
+            'last_name'     => $payload['last_name'] ?? '',
+            'company'       => $payload['company'] ?? null,
+            'email'         => $payload['email'] ?? '',
+            'phone'         => $payload['phone'] ?? null,
+            'address_line1' => $payload['address_line1'] ?? null,
+            'city'          => $payload['city'] ?? null,
+            'state'         => $payload['state'] ?? null,
+            'postal_code'   => $payload['postal_code'] ?? null,
+            'source'        => $stencil ? 'Website — Stencil Quote Request' : 'Website — Paint Quote Request',
+            'notes'         => $stencil ? self::stencilNotes($payload) : self::paintNotes($payload),
+            'assigned_to'   => $assignedTo,
+            'attachment'    => $attachment,
+            // Not detected: this form IS on this host, so the host is the answer.
+            'source_site'   => self::thisHost(),
+        ]);
+
+        $this->recordSubmission($id, $formType, $payload, self::thisHost());
+
+        $notifyEmail = $stencil ? $routing['stencil_email'] : $routing['paint_email'];
+        if (!$stencil && $assignedTo) {
+            $rep = \App\Core\Database::selectOne('SELECT email FROM users WHERE id = ?', [$assignedTo]);
+            if ($rep) $notifyEmail = $rep['email'];
+        }
+
+        $rows = '<table style="width:100%;border-collapse:collapse">';
+        foreach (\App\Services\Web\LeadForm::fields($formType, $payload) as $f) {
+            $rows .= $this->row($f['label'], $f['value']);
+        }
+        $rows .= '</table>';
+
+        $this->notify(
+            $notifyEmail,
+            ($stencil ? 'New Stencil Quote Request — ' : 'New Paint Quote Request — ') . $name,
+            $rows
+        );
+
+        return $id;
+    }
+
+    /**
+     * The next paint rep in the round robin, advancing the stored index.
+     *
+     * Moved off WebhookController so the storefront's paint quote form shares ONE
+     * counter with the webhook. Two copies reading the same setting would each
+     * advance it, and the rota would skip reps depending on which door a lead
+     * happened to come in by.
+     */
+    public function nextPaintRep(array $routing): ?int
+    {
+        $pool = array_filter(explode(',', $routing['paint_pool'] ?? ''));
+        if (empty($pool)) {
+            return null;
+        }
+
+        $pool  = array_values($pool);
+        $index = (int)($routing['paint_next_index'] ?? 0);
+        if ($index >= count($pool)) $index = 0;
+
+        $userId = (int)$pool[$index];
+
+        // Advance the index
+        $next = ($index + 1) % count($pool);
+        \App\Core\Database::update(
+            "UPDATE settings SET setting_value = ? WHERE setting_key = 'lead_routing_paint_next_index'",
+            [(string)$next]
+        );
+
+        return $userId;
+    }
+
+    /**
+     * Record the form as it arrived, beside the lead it made (migration 134).
+     *
+     * Never fatal: the lead and its notification have already happened, and losing
+     * the enquiry because the record of it would not save is the worse outcome.
+     */
+    public function recordSubmission(int $leadId, string $formType, array $payload, ?string $site): void
+    {
+        try {
+            (new LeadSubmissionRepository())->create(
+                $leadId,
+                $formType,
+                LeadForm::title($formType),
+                $site,
+                $payload
+            );
+        } catch (\Throwable $e) {
+            \error_log('Lead submission not recorded for lead ' . $leadId . ': ' . $e->getMessage());
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // Notes builders
+    //
+    // One copy, used by the storefront forms and by the webhook. They were private
+    // to WebhookController, so the storefront could only have matched them by
+    // copying them - and two copies of a format drift the first time one is edited.
+    // -------------------------------------------------------------------------
+
+    public static function contactNotes(array $d): string
+    {
+        $lines = ['Subject: ' . ($d['subject'] ?? '')];
+        if (!empty($d['message'])) $lines[] = "\n" . $d['message'];
+        return implode("\n", $lines);
+    }
+
+    public static function paintNotes(array $d): string
+    {
+        $lines = [];
+        if (!empty($d['uses_paint']))    $lines[] = 'Currently uses marking paint: ' . $d['uses_paint'];
+        if (!empty($d['current_brand'])) $lines[] = 'Current brand: ' . $d['current_brand'];
+        if (!empty($d['products']))      $lines[] = 'Products needed: ' . implode(', ', (array)$d['products']);
+        if (!empty($d['hear_about_us'])) $lines[] = 'Lead source: ' . $d['hear_about_us'];
+        if (!empty($d['notes']))         $lines[] = "\nNotes: " . $d['notes'];
+        return implode("\n", $lines);
+    }
+
+    public static function stencilNotes(array $d): string
+    {
+        $lines = [];
+        if (!empty($d['project_description'])) $lines[] = $d['project_description'];
+        if (!empty($d['needed_by']))           $lines[] = 'Needed by: ' . $d['needed_by'];
+        if (!empty($d['needs_paint']))         $lines[] = 'Needs paint: ' . $d['needs_paint'];
+        if (!empty($d['paint_gallons']))       $lines[] = 'Est. paint gallons: ' . $d['paint_gallons'];
+        if (!empty($d['hear_about_us']))       $lines[] = 'Lead source: ' . $d['hear_about_us'];
+        return implode("\n", $lines);
+    }
+
     public function siteEnquiry(array $d, ?array $file): int
     {
+        $formType = (string)($d['form_type'] ?? 'contact');
+
+        if ($formType === 'paint_quote' || $formType === 'stencil_quote') {
+            return $this->siteQuote($formType, $d, $file);
+        }
+
         $name  = trim((string)($d['name'] ?? ''));
         $parts = preg_split('/\s+/', $name, 2) ?: [''];
         $about = trim((string)($d['about'] ?? ''));
@@ -75,6 +267,29 @@ class WebsiteLeadService
             // Not detected: this form IS on this host, so the host is the answer.
             'source_site' => self::thisHost(),
         ]);
+
+        /*
+         * The general enquiry is a captured form like any other, so it gets a
+         * submission row. Without this the only storefront leads with one would be
+         * the three dedicated forms, and the lead page would show a record for some
+         * web leads and a paragraph for others with nothing explaining why.
+         */
+        $this->recordSubmission(
+            $id,
+            $isStencil ? 'stencil_quote' : 'contact',
+            array_filter([
+                'first_name'  => $parts[0] ?? '',
+                'last_name'   => $parts[1] ?? '',
+                'company'     => trim((string)($d['org'] ?? '')),
+                'email'       => trim((string)($d['email'] ?? '')),
+                'phone'       => trim((string)($d['phone'] ?? '')),
+                'subject'     => $topic,
+                'about'       => $about,
+                'message'     => trim((string)($d['message'] ?? '')),
+                'attachment'  => $attachment ?? '',
+            ], static fn ($v) => (string)$v !== ''),
+            self::thisHost()
+        );
 
         $this->notify(
             $isStencil ? $routing['stencil_email'] : $routing['general_email'],

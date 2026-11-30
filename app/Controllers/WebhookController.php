@@ -160,7 +160,7 @@ class WebhookController extends Controller
             'email'      => $d['email'],
             'phone'      => $d['phone'] ?? null,
             'source'     => 'Website — Contact Form',
-            'notes'      => $this->buildContactNotes($d),
+            'notes'      => WebsiteLeadService::contactNotes($d),
             'assigned_to'=> $routing['general_user_id'] ?? null,
             'source_site'=> $d['source_site'] ?? null,
         ]);
@@ -177,7 +177,7 @@ class WebhookController extends Controller
     private function handlePaintQuote(array $d): void
     {
         $routing    = $this->intake->routing();
-        $assignedTo = $this->nextPaintRep($routing);
+        $assignedTo = $this->intake->nextPaintRep($routing);
 
         $leadId = $this->intake->createLead([
             'first_name'   => $d['first_name'],
@@ -191,7 +191,7 @@ class WebhookController extends Controller
             'state'        => $d['state'] ?? null,
             'postal_code'  => $d['postal_code'] ?? null,
             'source'       => 'Website — Paint Quote Request',
-            'notes'        => $this->buildPaintNotes($d),
+            'notes'        => WebsiteLeadService::paintNotes($d),
             'assigned_to'  => $assignedTo,
             'source_site'  => $d['source_site'] ?? null,
         ]);
@@ -212,28 +212,6 @@ class WebhookController extends Controller
         );
     }
 
-    private function nextPaintRep(array $routing): ?int
-    {
-        $pool = array_filter(explode(',', $routing['paint_pool'] ?? ''));
-        if (empty($pool)) {
-            return null;
-        }
-
-        $pool  = array_values($pool);
-        $index = (int)($routing['paint_next_index'] ?? 0);
-        if ($index >= count($pool)) $index = 0;
-
-        $userId = (int)$pool[$index];
-
-        // Advance the index
-        $next = ($index + 1) % count($pool);
-        Database::update(
-            "UPDATE settings SET setting_value = ? WHERE setting_key = 'lead_routing_paint_next_index'",
-            [(string)$next]
-        );
-
-        return $userId;
-    }
 
     private function handleStencilQuote(array $d): void
     {
@@ -251,7 +229,7 @@ class WebhookController extends Controller
             'state'        => $d['state'] ?? null,
             'postal_code'  => $d['postal_code'] ?? null,
             'source'       => 'Website — Stencil Quote Request',
-            'notes'        => $this->buildStencilNotes($d),
+            'notes'        => WebsiteLeadService::stencilNotes($d),
             'assigned_to'  => $routing['stencil_user_id']  ?? null,
             'attachment'   => $d['attachment'] ?? null,
             'source_site'  => $d['source_site'] ?? null,
@@ -287,7 +265,7 @@ class WebhookController extends Controller
                 'Follow up on paint interest — ' . $contactName,
                 'This stencil quote request includes a paint need' . $gallons . '. Follow up to discuss paint options.',
                 $leadId,
-                $this->nextPaintRep($routing),
+                $this->intake->nextPaintRep($routing),
                 'high',
                 'open',
                 1,
@@ -306,38 +284,11 @@ class WebhookController extends Controller
 
 
 
-    // -------------------------------------------------------------------------
-    // Notes builders
-    // -------------------------------------------------------------------------
+    // Notes builders now live on WebsiteLeadService, so the storefront forms and
+    // this webhook write the same shape. See that class.
 
-    private function buildContactNotes(array $d): string
-    {
-        $lines = ['Subject: ' . ($d['subject'] ?? '')];
-        if (!empty($d['message'])) $lines[] = "\n" . $d['message'];
-        return implode("\n", $lines);
-    }
 
-    private function buildPaintNotes(array $d): string
-    {
-        $lines = [];
-        if (!empty($d['uses_paint']))    $lines[] = 'Currently uses marking paint: ' . $d['uses_paint'];
-        if (!empty($d['current_brand'])) $lines[] = 'Current brand: ' . $d['current_brand'];
-        if (!empty($d['products']))      $lines[] = 'Products needed: ' . implode(', ', (array)$d['products']);
-        if (!empty($d['hear_about_us'])) $lines[] = 'Lead source: ' . $d['hear_about_us'];
-        if (!empty($d['notes']))         $lines[] = "\nNotes: " . $d['notes'];
-        return implode("\n", $lines);
-    }
 
-    private function buildStencilNotes(array $d): string
-    {
-        $lines = [];
-        if (!empty($d['project_description'])) $lines[] = $d['project_description'];
-        if (!empty($d['needed_by']))            $lines[] = 'Needed by: ' . $d['needed_by'];
-        if (!empty($d['needs_paint']))          $lines[] = 'Needs paint: ' . $d['needs_paint'];
-        if (!empty($d['paint_gallons']))        $lines[] = 'Est. paint gallons: ' . $d['paint_gallons'];
-        if (!empty($d['hear_about_us']))        $lines[] = 'Lead source: ' . $d['hear_about_us'];
-        return implode("\n", $lines);
-    }
 
     // -------------------------------------------------------------------------
     // Email body builders

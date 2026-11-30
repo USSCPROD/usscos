@@ -193,7 +193,18 @@ class SiteController extends Controller
             return $response->redirect($back . $sep . 'sent=1#enquiry');
         }
 
+        /*
+         * Which of the three forms this is. Taken from the post, but checked against
+         * the known list rather than trusted: an unrecognised value would otherwise
+         * decide the routing, the notification and the stored form type.
+         */
+        $formType = (string)($request->raw('form_type') ?? 'contact');
+        if (!in_array($formType, ['contact', 'paint_quote', 'stencil_quote'], true)) {
+            $formType = 'contact';
+        }
+
         $d = [
+            'form_type' => $formType,
             'name'    => trim((string)($request->raw('name') ?? '')),
             'email'   => trim((string)($request->raw('email') ?? '')),
             'phone'   => trim((string)($request->raw('phone') ?? '')),
@@ -203,11 +214,36 @@ class SiteController extends Controller
             'about'   => mb_substr(trim((string)($request->raw('about') ?? '')), 0, 200),
         ];
 
+        foreach ([
+            'address_line1', 'city', 'state', 'postal_code',
+            'uses_paint', 'current_brand', 'products_other', 'hear_about_us',
+            'needed_by', 'needs_paint', 'paint_gallons',
+        ] as $extra) {
+            $d[$extra] = mb_substr(trim((string)($request->raw($extra) ?? '')), 0, 200);
+        }
+
+        // Checkbox group: an array, or nothing at all when none is ticked.
+        $products = $request->raw('products');
+        $d['products'] = is_array($products)
+            ? array_values(array_filter(array_map(
+                static fn ($p) => is_scalar($p) ? mb_substr(trim((string)$p), 0, 100) : '',
+                $products
+            ), static fn (string $p) => $p !== ''))
+            : [];
+
+        if ($d['products_other'] !== '') {
+            $d['products'][] = $d['products_other'];
+        }
+
         $file    = isset($_FILES['artwork']) && is_array($_FILES['artwork']) ? $_FILES['artwork'] : null;
         $problem = $d['name'] === '' ? 'Please tell us your name.'
             : (!filter_var($d['email'], FILTER_VALIDATE_EMAIL) ? 'Please give an email address we can reply to.'
             : ($d['message'] === '' ? 'Please tell us what you need.'
-            : WebsiteLeadService::fileProblem($file)));
+            // The quote forms ask where the work is, because a paint or stencil
+            // quote without a location cannot be priced for shipping.
+            : (($formType !== 'contact' && ($d['city'] === '' || $d['state'] === ''))
+                ? 'Please tell us the city and state.'
+                : WebsiteLeadService::fileProblem($file))));
 
         if ($problem !== null) {
             return $response->redirect($back . $sep . 'error=' . rawurlencode($problem) . '#enquiry');
@@ -268,14 +304,24 @@ class SiteController extends Controller
             ]);
         }
 
-        // Contact and quote are the enquiry form.
-        if ($slug === 'contact' || $slug === 'quote') {
+        // Contact and the quote forms are all the enquiry form, asking different
+        // questions. The three usscos.com carried, served from here.
+        $forms = [
+            'contact'       => ['Contact us',            'contact'],
+            'quote'         => ['Request a quote',       'contact'],
+            'paint-quote'   => ['Request a paint quote', 'paint_quote'],
+            'stencil-quote' => ['Request a stencil quote', 'stencil_quote'],
+        ];
+
+        if (isset($forms[$slug])) {
+            [$heading, $formType] = $forms[$slug];
             $about = trim((string)($request->raw('about') ?? $request->raw('sku') ?? ''));
 
             return $this->view('site.contact', [
-                'title' => $slug === 'quote' ? 'Request a quote' : 'Contact us',
+                'title' => $heading,
                 'nav'   => $nav,
-                'quote' => $slug === 'quote',
+                'quote' => $slug !== 'contact',
+                'form'  => $formType,
                 'about' => $about,
                 'back'  => '/' . $slug . ($about !== '' ? '?about=' . rawurlencode($about) : ''),
                 'sent'  => (string)($request->raw('sent') ?? ''),

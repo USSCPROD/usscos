@@ -7,6 +7,10 @@
  * $sent   '1' once it has gone
  * $error  a message to show, if it was refused
  * $quote  true when it is a quote request, which changes the wording only
+ * $form   'contact' (the default), 'paint_quote' or 'stencil_quote'. The three forms
+ *         usscos.com carried, now served from here. They differ only by the questions
+ *         in the middle: one endpoint, one honeypot, one validation path, because
+ *         three copies of a form is three places for a spam check to go stale.
  *
  * Posts to /enquire as multipart, so artwork travels with it. The 'website' field is a
  * honeypot: hidden from people, filled in by bots.
@@ -15,7 +19,22 @@ $about = (string)($about ?? '');
 $sent  = (string)($sent ?? '');
 $error = (string)($error ?? '');
 $quote = (bool)($quote ?? false);
+$form  = (string)($form ?? 'contact');
+$old   = (array)($old ?? []);
 $co    = config('site.company');
+
+/* Uniquely named and guarded: two views defining one function in a request is a
+   fatal error, and the symptom is a page that renders halfway and stops. */
+if (!function_exists('enq_old')) {
+    function enq_old(array $old, string $key, string $fallback = ''): string
+    {
+        $v = $old[$key] ?? $fallback;
+        return is_scalar($v) ? (string)$v : $fallback;
+    }
+}
+
+$paint   = $form === 'paint_quote';
+$stencil = $form === 'stencil_quote';
 ?>
 <div id="enquiry" style="border:1px solid var(--line);border-radius:10px;padding:1.5rem;background:#fff;max-width:40rem">
   <?php if ($sent === '1'): ?>
@@ -26,11 +45,17 @@ $co    = config('site.company');
       Need us sooner? Call <a href="tel:<?= e(preg_replace('/\D/', '', $co['phone'])) ?>"><?= e($co['phone']) ?></a>.
     </p>
   <?php else: ?>
-    <h2 style="margin:0 0 .35rem;font-size:1.25rem"><?= $quote ? 'Request a quote' : 'Send us a message' ?></h2>
+    <h2 style="margin:0 0 .35rem;font-size:1.25rem"><?=
+        $paint ? 'Request a paint quote'
+      : ($stencil ? 'Request a stencil quote'
+      : ($quote ? 'Request a quote' : 'Send us a message')) ?></h2>
     <p style="margin:0 0 1.1rem;color:var(--mut);font-size:.9rem">
-      <?= $quote
+      <?=
+        $paint ? 'Tell us what you are marking and how much you need. We will come back with pricing and a recommendation.'
+      : ($stencil ? 'Tell us what you need cut, the size, and send your artwork or a sketch. We quote it and send a proof before anything is cut.'
+      : ($quote
           ? 'Tell us what you need, the size, and send your artwork or a sketch. We will quote it and send a proof before anything is cut.'
-          : 'Questions about sizing, materials, volume pricing or stencils for your chain? We are happy to help.' ?>
+          : 'Questions about sizing, materials, volume pricing or stencils for your chain? We are happy to help.')) ?>
     </p>
 
     <?php if ($error !== ''): ?>
@@ -43,6 +68,7 @@ $co    = config('site.company');
 
     <form method="POST" action="/enquire" enctype="multipart/form-data">
       <input type="hidden" name="about" value="<?= e($about) ?>">
+      <input type="hidden" name="form_type" value="<?= e($form) ?>">
       <input type="hidden" name="back" value="<?= e($back) ?>">
       <input type="hidden" name="started" value="<?= time() ?>">
       <input type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true"
@@ -69,6 +95,95 @@ $co    = config('site.company');
             <input class="fi" id="enq-org" name="org" autocomplete="organization">
           </td>
         </tr>
+        <?php if ($paint || $stencil): ?>
+        <tr>
+          <td colspan="2">
+            <label class="fl" for="enq-addr">Street address <span style="font-weight:400;color:var(--mut)">(optional)</span></label>
+            <input class="fi" id="enq-addr" name="address_line1" autocomplete="address-line1" value="<?= e(enq_old($old, 'address_line1')) ?>">
+          </td>
+        </tr>
+        <tr>
+          <td style="padding-right:.5rem;vertical-align:top">
+            <label class="fl" for="enq-city">City</label>
+            <input class="fi" id="enq-city" name="city" autocomplete="address-level2" required value="<?= e(enq_old($old, 'city')) ?>">
+          </td>
+          <td style="padding-left:.5rem;vertical-align:top">
+            <table style="width:100%;border-collapse:separate;border-spacing:0"><tr>
+              <td style="width:50%;padding-right:.35rem">
+                <label class="fl" for="enq-state">State</label>
+                <input class="fi" id="enq-state" name="state" autocomplete="address-level1" required value="<?= e(enq_old($old, 'state')) ?>">
+              </td>
+              <td style="width:50%;padding-left:.35rem">
+                <label class="fl" for="enq-zip">ZIP</label>
+                <input class="fi" id="enq-zip" name="postal_code" autocomplete="postal-code" value="<?= e(enq_old($old, 'postal_code')) ?>">
+              </td>
+            </tr></table>
+          </td>
+        </tr>
+        <?php endif; ?>
+
+        <?php if ($paint): ?>
+        <tr>
+          <td style="padding-right:.5rem;vertical-align:top">
+            <label class="fl" for="enq-uses">Do you currently use marking paint?</label>
+            <select class="fi" id="enq-uses" name="uses_paint">
+              <?php foreach (['', 'Yes', 'No'] as $u): ?>
+                <option value="<?= e($u) ?>" <?= enq_old($old, 'uses_paint') === $u ? 'selected' : '' ?>><?= $u === '' ? '— Select —' : e($u) ?></option>
+              <?php endforeach; ?>
+            </select>
+          </td>
+          <td style="padding-left:.5rem;vertical-align:top">
+            <label class="fl" for="enq-brand">Current brand <span style="font-weight:400;color:var(--mut)">(if any)</span></label>
+            <input class="fi" id="enq-brand" name="current_brand" value="<?= e(enq_old($old, 'current_brand')) ?>">
+          </td>
+        </tr>
+        <tr>
+          <td colspan="2">
+            <label class="fl">Products needed <span style="font-weight:400;color:var(--mut)">(select all that apply)</span></label>
+            <div style="display:flex;flex-wrap:wrap;gap:.35rem .9rem;font-size:.9rem">
+              <?php
+              /* $prodKey/$prodLabel, never $val: a foreach key that shadows a helper
+                 closure's name is the fault recorded in CLAUDE.md. */
+              $chosen = (array)($old['products'] ?? []);
+              foreach (['Aerosol', 'Bulk Paint', 'Robot Paint', 'Other'] as $prodLabel): ?>
+                <label style="display:inline-flex;align-items:center;gap:.3rem">
+                  <input type="checkbox" name="products[]" value="<?= e($prodLabel) ?>"
+                         <?= in_array($prodLabel, $chosen, true) ? 'checked' : '' ?>>
+                  <?= e($prodLabel) ?>
+                </label>
+              <?php endforeach; ?>
+            </div>
+            <input class="fi" name="products_other" style="margin-top:.5rem"
+                   placeholder="Anything else you need — product, colour or quantity"
+                   value="<?= e(enq_old($old, 'products_other')) ?>">
+          </td>
+        </tr>
+        <?php endif; ?>
+
+        <?php if ($stencil): ?>
+        <tr>
+          <td style="padding-right:.5rem;vertical-align:top">
+            <label class="fl" for="enq-needed">Needed by <span style="font-weight:400;color:var(--mut)">(optional)</span></label>
+            <input class="fi" id="enq-needed" name="needed_by" type="date" value="<?= e(enq_old($old, 'needed_by')) ?>">
+          </td>
+          <td style="padding-left:.5rem;vertical-align:top">
+            <label class="fl" for="enq-needspaint">Do you need paint as well?</label>
+            <select class="fi" id="enq-needspaint" name="needs_paint">
+              <?php foreach (['', 'Yes', 'No'] as $np): ?>
+                <option value="<?= e($np) ?>" <?= enq_old($old, 'needs_paint') === $np ? 'selected' : '' ?>><?= $np === '' ? '— Select —' : e($np) ?></option>
+              <?php endforeach; ?>
+            </select>
+          </td>
+        </tr>
+        <tr>
+          <td colspan="2">
+            <label class="fl" for="enq-gallons">Roughly how many gallons? <span style="font-weight:400;color:var(--mut)">(only if you need paint)</span></label>
+            <input class="fi" id="enq-gallons" name="paint_gallons" type="number" min="0" step="1" style="max-width:12rem"
+                   value="<?= e(enq_old($old, 'paint_gallons')) ?>">
+          </td>
+        </tr>
+        <?php endif; ?>
+
         <?php if (!$quote && $about === ''): ?>
         <tr>
           <td colspan="2">
@@ -83,11 +198,29 @@ $co    = config('site.company');
         <?php endif; ?>
         <tr>
           <td colspan="2">
-            <label class="fl" for="enq-message">Message</label>
+            <label class="fl" for="enq-message"><?=
+              $paint ? 'What are you marking?'
+            : ($stencil ? 'What do you need cut?' : 'Message') ?></label>
             <textarea class="fi" id="enq-message" name="message" rows="6" maxlength="5000" required
-                      placeholder="<?= $about !== '' ? 'Tell us about your field or site, the size you need and your artwork.' : 'How can we help?' ?>"></textarea>
+                      placeholder="<?=
+                        $paint ? 'Surface, area, colours and how much you expect to use.'
+                      : ($stencil ? 'Wording or artwork, letter height, material and how many pieces.'
+                      : ($about !== '' ? 'Tell us about your field or site, the size you need and your artwork.' : 'How can we help?')) ?>"></textarea>
           </td>
         </tr>
+        <?php if ($paint || $stencil): ?>
+        <tr>
+          <td colspan="2">
+            <label class="fl" for="enq-heard">How did you hear about us? <span style="font-weight:400;color:var(--mut)">(optional)</span></label>
+            <select class="fi" id="enq-heard" name="hear_about_us" style="max-width:24rem">
+              <option value="">— Select —</option>
+              <?php foreach (['Google Search', 'Social Media', 'Referral from a friend or colleague', 'Trade show or event', 'Existing customer', 'Other'] as $src): ?>
+                <option value="<?= e($src) ?>" <?= enq_old($old, 'hear_about_us') === $src ? 'selected' : '' ?>><?= e($src) ?></option>
+              <?php endforeach; ?>
+            </select>
+          </td>
+        </tr>
+        <?php endif; ?>
         <tr>
           <td colspan="2">
             <label class="fl" for="enq-file">Attach artwork or a sketch
@@ -98,7 +231,7 @@ $co    = config('site.company');
         </tr>
       </table>
 
-      <button class="b b-p" type="submit" style="margin-top:.5rem">Send</button>
+      <button class="b b-p" type="submit" style="margin-top:.5rem"><?= ($paint || $stencil) ? 'Request a quote' : 'Send' ?></button>
     </form>
   <?php endif; ?>
 </div>

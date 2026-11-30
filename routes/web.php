@@ -506,7 +506,7 @@ Router::post('/webhook/square',   [CheckoutController::class, 'webhook'])->name(
 Router::post('/enquire', [SiteController::class, 'enquire'])->name('site.enquire');
 
 // Flat pages the shell links to directly.
-foreach (['about', 'contact', 'quote', 'catalogs', 'privacy', 'terms', 'returns', 'stencil-materials'] as $siteSlug) {
+foreach (['about', 'contact', 'quote', 'paint-quote', 'stencil-quote', 'catalogs', 'privacy', 'terms', 'returns', 'stencil-materials'] as $siteSlug) {
     Router::get('/' . $siteSlug, [SiteController::class, 'page'])->name('site.page.' . $siteSlug);
 }
 
