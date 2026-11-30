@@ -81,6 +81,14 @@ summary for every lead created before this table existed, and for leads typed in
 hand; the lead page folds it away when a submission is present, because then it is the
 same answers with the field names lost.
 
+Rows written by `database/backfill_lead_submissions.php` carry `is_reconstructed = 1`
+(migration 135): they were parsed back out of the notes by `LeadNoteParser`, which is a
+good guess and not a record. The lead page badges them and leaves the notes open beside
+them, because the parse may have dropped something and the notes have not. 14 of the 19
+existing leads were recovered this way on 30 Nov 2026; the other 5 have no
+`source_detail`, so which form they were is unknown and guessing it would invent the one
+thing the backfill exists to recover.
+
 `App\Services\Web\LeadForm` supplies the labels and the field order. A key it has
 never heard of is still shown, appended after the known ones — a field added to a form
 on the website must appear without a deploy here, or the answer goes missing silently.
