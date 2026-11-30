@@ -1872,7 +1872,10 @@ ul, ol { list-style: none; }
 /* Detail list */
 .detail-list { display: grid; grid-template-columns: auto 1fr; gap: var(--space-1) var(--space-4); font-size: .875rem; margin: 0; }
 .detail-list dt { color: var(--color-text-secondary); white-space: nowrap; }
-.detail-list dd { margin: 0; color: var(--color-text-primary); }
+/* min-width:0 is the fix, not overflow-wrap alone: a grid item defaults to
+   min-width:auto, so a long unbroken value - an email address at a long domain -
+   refuses to shrink and runs straight out of the card. Seen on lead 1082. */
+.detail-list dd { margin: 0; color: var(--color-text-primary); min-width: 0; overflow-wrap: anywhere; }
 .detail-list a { color: var(--color-primary); text-decoration: none; }
 .detail-list a:hover { text-decoration: underline; }
 

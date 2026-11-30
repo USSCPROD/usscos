@@ -112,6 +112,7 @@ class LeadController extends Controller
             'tasks'          => $tasks,
             'activity'       => Activity::forLead((int)$id, 50),
             'activity_total' => Activity::countForLead((int)$id),
+            'submissions'    => (new \App\Repositories\LeadSubmissionRepository())->forLead((int)$id),
         ]);
     }
 

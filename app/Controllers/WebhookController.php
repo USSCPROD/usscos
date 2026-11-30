@@ -8,16 +8,43 @@ use App\Core\Controller;
 use App\Core\Database;
 use App\Core\Request;
 use App\Core\Response;
+use App\Repositories\LeadSubmissionRepository;
+use App\Services\Web\LeadForm;
 use App\Services\WebsiteLeadService;
 
 class WebhookController extends Controller
 {
     private WebsiteLeadService $intake;
+    private LeadSubmissionRepository $submissions;
 
     public function __construct()
     {
         parent::__construct();
-        $this->intake = new WebsiteLeadService();
+        $this->intake      = new WebsiteLeadService();
+        $this->submissions = new LeadSubmissionRepository();
+    }
+
+    /**
+     * Keep the form exactly as it arrived, beside the lead it made.
+     *
+     * Never fatal: the lead and its notification have already happened by the time
+     * this runs, and losing the whole enquiry because the record of it would not
+     * save is a worse outcome than losing the record. The failure goes to the log.
+     */
+    private function record(int $leadId, array $d): void
+    {
+        try {
+            $type = (string)($d['form_type'] ?? 'unknown');
+            $this->submissions->create(
+                $leadId,
+                $type,
+                LeadForm::title($type),
+                $d['source_site'] ?? null,
+                $d
+            );
+        } catch (\Throwable $e) {
+            error_log('Lead submission not recorded for lead ' . $leadId . ': ' . $e->getMessage());
+        }
     }
 
     public function lead(Request $request, Response $response): Response
@@ -138,6 +165,8 @@ class WebhookController extends Controller
             'source_site'=> $d['source_site'] ?? null,
         ]);
 
+        $this->record((int)$leadId, $d);
+
         $this->intake->notify(
             $routing['general_email'],
             'New Contact Form Submission — ' . ($d['first_name'] . ' ' . $d['last_name']),
@@ -166,6 +195,8 @@ class WebhookController extends Controller
             'assigned_to'  => $assignedTo,
             'source_site'  => $d['source_site'] ?? null,
         ]);
+
+        $this->record((int)$leadId, $d);
 
         // Notify the assigned rep directly if we have their email, else fallback
         $notifyEmail = $routing['paint_email'];
@@ -225,6 +256,8 @@ class WebhookController extends Controller
             'attachment'   => $d['attachment'] ?? null,
             'source_site'  => $d['source_site'] ?? null,
         ]);
+
+        $this->record((int)$leadId, $d);
 
         $this->intake->notify(
             $routing['stencil_email'],

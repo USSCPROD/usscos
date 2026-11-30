@@ -2,6 +2,7 @@
 $statusBadge = ['new' => 'badge--info', 'contacted' => 'badge--warning', 'qualified' => 'badge--success', 'converted' => 'badge--success', 'dead' => 'badge--neutral'];
 $sourceLabel = ['web' => 'Web', 'referral' => 'Referral', 'trade_show' => 'Trade Show', 'cold_call' => 'Cold Call', 'social' => 'Social Media', 'email_campaign' => 'Email Campaign', 'other' => 'Other'];
 $stageBadge  = ['prospecting' => 'badge--neutral', 'proposal' => 'badge--info', 'negotiation' => 'badge--warning', 'closed_won' => 'badge--success', 'closed_lost' => 'badge--neutral'];
+$submissions = $submissions ?? [];
 $stageLabel  = ['prospecting' => 'Prospecting', 'proposal' => 'Proposal', 'negotiation' => 'Negotiation', 'closed_won' => 'Closed Won', 'closed_lost' => 'Closed Lost'];
 ?>
 
@@ -77,7 +78,18 @@ $stageLabel  = ['prospecting' => 'Prospecting', 'proposal' => 'Proposal', 'negot
             </dl>
 
             <?php if ($lead['notes']): ?>
+                <?php
+                /* When the submission itself is on the page the notes are a lossy copy
+                   of it - the same answers run together as prose. Still shown, because
+                   anyone may have edited them since, but folded away so the record and
+                   its summary do not compete for the same glance. A lead with no stored
+                   submission (anything before migration 134, and every lead typed in by
+                   hand) has nothing else, so there the notes stay open. */
+                $notesFolded = !empty($submissions);
+                ?>
+                <?php if ($notesFolded): ?><details style="margin-top:1.25rem"><summary style="cursor:pointer;font-size:.8rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#6b7280">Notes</summary><?php else: ?>
                 <h3 class="card__section-title" style="margin-top:1.25rem">Notes</h3>
+                <?php endif; ?>
                 <p style="font-size:.9rem;color:#374151;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere"><?php
                     // A website enquiry's artwork is noted as /leads/files/{name}: make
                     // that a download link. Escaped first, so nothing else in the notes is
@@ -108,12 +120,21 @@ $stageLabel  = ['prospecting' => 'Prospecting', 'proposal' => 'Proposal', 'negot
                         ],
                         e($lead['notes']));
                 ?></p>
+                <?php if ($notesFolded): ?></details><?php endif; ?>
             <?php endif; ?>
         </div>
     </div>
 
     <!-- Right: Opportunities + Quotes -->
     <div class="detail-layout__main" style="display:flex;flex-direction:column;gap:1rem">
+        <?php
+        /* The enquiry first. Opportunities and quotes start empty on a new web lead,
+           so leading with them put three empty boxes above the only thing on the page
+           with anything in it. */
+        if (!empty($submissions)) {
+            include BASE_PATH . '/app/Views/partials/lead_submission.php';
+        }
+        ?>
         <div class="card" style="padding:0;overflow:hidden">
             <div style="display:flex;align-items:center;justify-content:space-between;padding:1rem 1.25rem;border-bottom:1px solid #e5e7eb">
                 <h3 style="margin:0;font-size:.95rem;font-weight:700;color:#111">Opportunities</h3>
