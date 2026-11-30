@@ -152,10 +152,13 @@ class WebsiteLeadService
     }
 
     /**
-     * A stencil quote that also needs paint is two sales, and the second one has
-     * no owner unless somebody is told. On the service so BOTH doors raise it:
-     * it was on WebhookController, so the storefront's stencil form created the
-     * lead and silently dropped the paint half of it.
+     * A stencil quote that also needs paint has a second thing to sell, and it is
+     * forgotten unless somebody is told. The task goes to whoever owns the lead —
+     * the stencil assignee — NOT to the paint round robin: one lead has one owner,
+     * and they transfer it if the paint side should go to someone else. Putting a
+     * second rep on the lead was the earlier behaviour and was wrong.
+     * On the service so BOTH doors raise it: it was on WebhookController, so the
+     * storefront's stencil form created the lead and silently dropped the paint half.
      */
     public function paintFollowUpTask(int $leadId, string $contactName, string $gallons, array $routing): void
     {
@@ -167,7 +170,7 @@ class WebsiteLeadService
                 'Follow up on paint interest — ' . $contactName,
                 'This stencil quote request includes a paint need' . $gallons . '. Follow up to discuss paint options.',
                 $leadId,
-                $this->nextPaintRep($routing),
+                $routing['stencil_user_id'] ?? null,
                 'high',
                 'open',
                 1,
@@ -342,7 +345,7 @@ class WebsiteLeadService
 
         $this->notify(
             $isStencil ? $routing['stencil_email'] : $routing['general_email'],
-            ($isStencil ? 'New Stencil Quote Request — ' : 'New Website Enquiry — ') . $name,
+            ($isStencil ? 'New Stencil Quote Request — ' : 'New Website Inquiry — ') . $name,
             '<table style="width:100%;border-collapse:collapse">'
             . $this->row('Name', $name)
             . $this->row('Organization', (string)($d['org'] ?? ''))
@@ -542,7 +545,7 @@ class WebsiteLeadService
         // honest answer - nobody here did this, the website did.
         Activity::log(
             'lead.created',
-            'Enquiry received from ' . ($d['source_site'] ?? 'the website')
+            'Inquiry received from ' . ($d['source_site'] ?? 'the website')
                 . (($d['source'] ?? '') !== '' ? ' (' . $d['source'] . ')' : '')
                 . ' for ' . $company . '.'
                 . (!empty($d['attachment']) ? ' Artwork attached.' : ''),

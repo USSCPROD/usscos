@@ -22,7 +22,7 @@ final class LeadForm
         'company'             => 'Company',
         'email'               => 'Email',
         'phone'               => 'Phone',
-        'about'               => 'Enquiry about',
+        'about'               => 'Inquiry about',
         'address'             => 'Address',
         'address_line1'       => 'Address',
         'proof'               => 'Proof',
