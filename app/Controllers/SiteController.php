@@ -246,12 +246,13 @@ class SiteController extends Controller
         $file    = isset($_FILES['artwork']) && is_array($_FILES['artwork']) ? $_FILES['artwork'] : null;
         $problem = $d['name'] === '' ? 'Please tell us your name.'
             : (!filter_var($d['email'], FILTER_VALIDATE_EMAIL) ? 'Please give an email address we can reply to.'
+            // Location is asked but never required - Chip, 30 Nov 2026. It only
+            // sharpens the shipping estimate, and a quote request turned away for a
+            // missing ZIP is a lost enquiry traded for a figure we can ask for in the
+            // reply. `leads` has no address columns either way: these answers live in
+            // the notes and the stored submission, not in a queryable field.
             : ($d['message'] === '' ? 'Please tell us what you need.'
-            // The quote forms ask where the work is, because a paint or stencil
-            // quote without a location cannot be priced for shipping.
-            : (($formType !== 'contact' && ($d['city'] === '' || $d['state'] === ''))
-                ? 'Please tell us the city and state.'
-                : WebsiteLeadService::fileProblem($file))));
+                : WebsiteLeadService::fileProblem($file)));
 
         if ($problem !== null) {
             return $response->redirect($back . $sep . 'error=' . rawurlencode($problem) . '#enquiry');

@@ -98,23 +98,25 @@ $stencil = $form === 'stencil_quote';
         <?php if ($paint || $stencil): ?>
         <tr>
           <td colspan="2">
-            <label class="fl" for="enq-addr">Street address <span style="font-weight:400;color:var(--mut)">(optional)</span></label>
+            <label class="fl" for="enq-addr">Where is the work? <span style="font-weight:400;color:var(--mut)">(optional — helps us quote shipping)</span></label>
             <input class="fi" id="enq-addr" name="address_line1" autocomplete="address-line1" value="<?= e(enq_old($old, 'address_line1')) ?>">
           </td>
         </tr>
         <tr>
           <td style="padding-right:.5rem;vertical-align:top">
-            <label class="fl" for="enq-city">City</label>
-            <input class="fi" id="enq-city" name="city" autocomplete="address-level2" required value="<?= e(enq_old($old, 'city')) ?>">
+            <label class="fl" for="enq-city">City <span style="font-weight:400;color:var(--mut)">(optional)</span></label>
+            <input class="fi" id="enq-city" name="city" autocomplete="address-level2" value="<?= e(enq_old($old, 'city')) ?>">
           </td>
           <td style="padding-left:.5rem;vertical-align:top">
             <table style="width:100%;border-collapse:separate;border-spacing:0"><tr>
               <td style="width:50%;padding-right:.35rem">
                 <label class="fl" for="enq-state">State</label>
-                <input class="fi" id="enq-state" name="state" autocomplete="address-level1" required value="<?= e(enq_old($old, 'state')) ?>">
+                <input class="fi" id="enq-state" name="state" autocomplete="address-level1" value="<?= e(enq_old($old, 'state')) ?>">
               </td>
               <td style="width:50%;padding-left:.35rem">
-                <label class="fl" for="enq-zip">ZIP</label>
+                <?php /* Free text, never a 5-digit check: a real enquiry came from
+                         Brisbane, and a US-shaped validator would have turned it away. */ ?>
+                <label class="fl" for="enq-zip">ZIP / postcode</label>
                 <input class="fi" id="enq-zip" name="postal_code" autocomplete="postal-code" value="<?= e(enq_old($old, 'postal_code')) ?>">
               </td>
             </tr></table>
