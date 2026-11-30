@@ -127,7 +127,13 @@ class SiteController extends Controller
         ]);
     }
 
-    public function product(Request $request, Response $response, string $sku = ''): Response
+    /**
+     * $stencilForm: this listing was reached as a stencil, so a quote-only one asks
+     * the stencil questions (when it is needed, whether they need paint with it)
+     * rather than the general ones. Set by stencil(); a product reached by SKU keeps
+     * the general form, because /product/{sku} is not necessarily custom work.
+     */
+    public function product(Request $request, Response $response, string $sku = '', bool $stencilForm = false): Response
     {
         $nav     = $this->stockedNav();
         $product = $this->shop->productBySku($sku);
@@ -155,6 +161,7 @@ class SiteController extends Controller
             'error'    => (string)($request->raw('error') ?? ''),
             'docs'     => $this->shop->documentsFor((int)$product['id']),
             'videos'   => $this->shop->videosFor($product),
+            'form'     => $stencilForm ? 'stencil_quote' : 'contact',
         ]);
     }
 
@@ -171,7 +178,8 @@ class SiteController extends Controller
             return $this->view('site.404', ['title' => 'Not found', 'nav' => $this->stockedNav()], 404);
         }
 
-        return $this->product($request, $response, $sku);
+        // Reached as a stencil, so a quote-only listing here is custom stencil work.
+        return $this->product($request, $response, $sku, true);
     }
 
     /**
