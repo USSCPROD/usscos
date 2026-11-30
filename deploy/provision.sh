@@ -32,8 +32,25 @@ apt-get update -qq
 apt-get upgrade -y -qq
 
 say "Installing nginx, PHP 8.3, MySQL, and tools"
-apt-get install -y -qq software-properties-common
-add-apt-repository -y ppa:ondrej/php >/dev/null 2>&1 || true
+# PHP comes from Ondřej Surý's repository. His Launchpad PPA (ppa:ondrej/php) was frozen
+# in Nov 2026 and points here instead - see docs/PHP_SOURCE_SWITCH.md. Ubuntu's own
+# php8.3 is 8.3.6 plus backported fixes, well behind what the code is tested on.
+apt-get install -y -qq software-properties-common lsb-release ca-certificates curl
+curl -sSLo /tmp/debsuryorg-archive-keyring.deb https://packages.sury.org/debsuryorg-archive-keyring.deb
+dpkg -i /tmp/debsuryorg-archive-keyring.deb >/dev/null
+echo "deb [signed-by=/usr/share/keyrings/debsuryorg-archive-keyring.gpg] https://packages.sury.org/php/ $(lsb_release -sc) main" \
+    > /etc/apt/sources.list.d/php.list
+# Take only PHP from sury.org. Unpinned, it also replaces Ubuntu's libpcre2-8-0, which
+# nginx, git and the base system share - PHP only needs >= 10.32 and Ubuntu ships 10.42.
+cat > /etc/apt/preferences.d/sury-php-only <<'PIN'
+Package: *
+Pin: origin packages.sury.org
+Pin-Priority: 100
+
+Package: php* libgd3 debsuryorg-*
+Pin: origin packages.sury.org
+Pin-Priority: 500
+PIN
 apt-get update -qq
 
 # librsvg2-bin provides rsvg-convert, which turns a stencil proof SVG into the PDF a

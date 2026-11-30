@@ -44,7 +44,8 @@ git clone https://github.com/USSCPROD/usscos.git /tmp/usscos
 bash /tmp/usscos/deploy/provision.sh
 ```
 
-That installs nginx, PHP 8.3-FPM, MySQL, Composer, certbot, ufw, and fail2ban; creates
+That installs nginx, PHP 8.3-FPM (from packages.sury.org, pinned to PHP packages only;
+see [PHP_SOURCE_SWITCH.md](PHP_SOURCE_SWITCH.md)), MySQL, Composer, certbot, ufw, and fail2ban; creates
 the `deploy` user and the directory layout; creates the database; and enables the
 firewall. It prints the generated database password and also saves it to
 `/root/.usscos-db-password`.
