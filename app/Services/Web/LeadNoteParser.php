@@ -27,6 +27,7 @@ final class LeadNoteParser
      * over several lines until the next label.
      */
     private const LABELS = [
+        'About'                        => ['about',               false],
         'Currently uses marking paint' => ['uses_paint',          false],
         'Current brand'                => ['current_brand',       false],
         'Products needed'              => ['products',            true],

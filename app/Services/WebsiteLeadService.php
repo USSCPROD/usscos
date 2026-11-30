@@ -57,6 +57,13 @@ class WebsiteLeadService
         $routing = $this->routing();
 
         $payload = array_filter([
+            /*
+             * Which listing it was sent from. These forms are embedded on the stencil
+             * listings as well as standing on their own page, and without this a quote
+             * raised from the endzone listing arrives saying only "stencil quote" -
+             * the one thing the person answering most needs to know.
+             */
+            'about'         => trim((string)($d['about'] ?? '')),
             'first_name'    => $parts[0] ?? '',
             'last_name'     => $parts[1] ?? '',
             'company'       => trim((string)($d['org'] ?? '')),
@@ -235,6 +242,9 @@ class WebsiteLeadService
     public static function paintNotes(array $d): string
     {
         $lines = [];
+        // The listing it came from, when it came from one. First, because it is the
+        // subject the rest of the answers are about.
+        if (!empty($d['about'])) $lines[] = 'About: ' . $d['about'];
         if (!empty($d['uses_paint']))    $lines[] = 'Currently uses marking paint: ' . $d['uses_paint'];
         if (!empty($d['current_brand'])) $lines[] = 'Current brand: ' . $d['current_brand'];
         if (!empty($d['products']))      $lines[] = 'Products needed: ' . implode(', ', (array)$d['products']);
@@ -246,6 +256,7 @@ class WebsiteLeadService
     public static function stencilNotes(array $d): string
     {
         $lines = [];
+        if (!empty($d['about'])) $lines[] = 'About: ' . $d['about'];
         if (!empty($d['project_description'])) $lines[] = $d['project_description'];
         if (!empty($d['needed_by']))           $lines[] = 'Needed by: ' . $d['needed_by'];
         if (!empty($d['needs_paint']))         $lines[] = 'Needs paint: ' . $d['needs_paint'];
