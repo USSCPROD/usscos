@@ -73,6 +73,7 @@ class WebsiteLeadService
             'city'          => (string)($d['city'] ?? ''),
             'state'         => (string)($d['state'] ?? ''),
             'postal_code'   => (string)($d['postal_code'] ?? ''),
+            'country'       => (string)($d['country'] ?? ''),
             'hear_about_us' => (string)($d['hear_about_us'] ?? ''),
         ] + ($stencil ? [
             'project_description' => trim((string)($d['message'] ?? '')),
@@ -111,6 +112,7 @@ class WebsiteLeadService
             'city'          => $payload['city'] ?? null,
             'state'         => $payload['state'] ?? null,
             'postal_code'   => $payload['postal_code'] ?? null,
+            'country'       => $payload['country'] ?? null,
             'source'        => $stencil ? 'Website — Stencil Quote Request' : 'Website — Paint Quote Request',
             'notes'         => $stencil ? self::stencilNotes($payload) : self::paintNotes($payload),
             'assigned_to'   => $assignedTo,
@@ -491,6 +493,9 @@ class WebsiteLeadService
             trim((string)($d['address_line1'] ?? '')),
             trim((string)($d['address_line2'] ?? '')),
             $cityLine,
+            // Last line, as an address is written. Blank for a US enquiry, which is
+            // most of them, so the block looks exactly as it always has.
+            trim((string)($d['country'] ?? '')),
         ], static fn ($part) => $part !== '');
 
         if ($addressParts) {

@@ -223,7 +223,7 @@ class SiteController extends Controller
         ];
 
         foreach ([
-            'address_line1', 'city', 'state', 'postal_code',
+            'address_line1', 'city', 'state', 'postal_code', 'country',
             'uses_paint', 'current_brand', 'paint_color', 'products_other', 'hear_about_us',
             'needed_by', 'needs_paint', 'paint_gallons',
         ] as $extra) {

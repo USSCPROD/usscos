@@ -132,12 +132,28 @@ $stencil = $form === 'stencil_quote';
                 </datalist>
               </td>
               <td style="width:50%;padding-left:.35rem">
-                <?php /* Free text, never a 5-digit check: a real enquiry came from
-                         Brisbane, and a US-shaped validator would have turned it away. */ ?>
+                <?php /* Free text, never a 5-digit check: enquiries come from Canada
+                         and further afield, and a US-shaped validator turns them away. */ ?>
                 <label class="fl" for="enq-zip">ZIP / postcode</label>
                 <input class="fi" id="enq-zip" name="postal_code" autocomplete="postal-code" value="<?= e(enq_old($old, 'postal_code')) ?>">
               </td>
             </tr></table>
+          </td>
+        </tr>
+        <tr>
+          <td colspan="2">
+            <?php /* Asked, because without it an overseas enquiry has to put its
+                     answer in the State box: the Brisbane lead on record reads
+                     "St Lucia, AL 4067", where AL is Alabama. Blank means US,
+                     which is the common case and needs no typing. */ ?>
+            <label class="fl" for="enq-country">Country <span style="font-weight:400;color:var(--mut)">(leave blank if US)</span></label>
+            <input class="fi" id="enq-country" name="country" list="enq-countries" style="max-width:24rem"
+                   autocomplete="country-name" value="<?= e(enq_old($old, 'country')) ?>">
+            <datalist id="enq-countries">
+              <?php foreach (['Canada', 'Mexico', 'United Kingdom', 'Australia', 'New Zealand', 'Ireland'] as $countryName): ?>
+                <option value="<?= e($countryName) ?>"></option>
+              <?php endforeach; ?>
+            </datalist>
           </td>
         </tr>
         <?php endif; ?>

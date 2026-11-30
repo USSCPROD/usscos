@@ -29,7 +29,8 @@ final class LeadForm
         'address_line2'       => 'Address 2',
         'city'                => 'City',
         'state'               => 'State',
-        'postal_code'         => 'ZIP',
+        'postal_code'         => 'ZIP / postcode',
+        'country'             => 'Country',
         'subject'             => 'Subject',
         'message'             => 'Message',
         'uses_paint'          => 'Currently uses marking paint',
@@ -59,10 +60,10 @@ final class LeadForm
         // 'address' is the single recovered block a reconstruction yields, where a
         // captured submission has the separate line1/city/state/postal_code fields.
         'paint_quote'   => ['about', 'first_name', 'last_name', 'company', 'email', 'phone',
-                            'address', 'address_line1', 'address_line2', 'city', 'state', 'postal_code',
+                            'address', 'address_line1', 'address_line2', 'city', 'state', 'postal_code', 'country',
                             'uses_paint', 'current_brand', 'paint_color', 'products', 'hear_about_us', 'message', 'notes'],
         'stencil_quote' => ['about', 'first_name', 'last_name', 'company', 'email', 'phone',
-                            'address', 'address_line1', 'address_line2', 'city', 'state', 'postal_code',
+                            'address', 'address_line1', 'address_line2', 'city', 'state', 'postal_code', 'country',
                             'project_description', 'needed_by', 'needs_paint', 'paint_gallons',
                             'attachment', 'proof', 'hear_about_us'],
     ];
