@@ -246,7 +246,7 @@ class WebhookController extends Controller
         // If they need paint, create a follow-up task for the paint rep
         if (!empty($d['needs_paint']) && $d['needs_paint'] === 'yes') {
             $gallons = !empty($d['paint_gallons']) ? ' (~' . (int)$d['paint_gallons'] . ' gal)' : '';
-            $this->createPaintFollowUpTask($leadId, $d['first_name'] . ' ' . $d['last_name'], $gallons, $routing);
+            $this->intake->paintFollowUpTask($leadId, $d['first_name'] . ' ' . $d['last_name'], $gallons, $routing);
         }
     }
 
@@ -255,23 +255,6 @@ class WebhookController extends Controller
     // -------------------------------------------------------------------------
 
 
-    private function createPaintFollowUpTask(int $leadId, string $contactName, string $gallons, array $routing): void
-    {
-        Database::insert(
-            'INSERT INTO tasks
-                (title, description, lead_id, assigned_to, priority, status, created_by, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, NOW(), NOW())',
-            [
-                'Follow up on paint interest — ' . $contactName,
-                'This stencil quote request includes a paint need' . $gallons . '. Follow up to discuss paint options.',
-                $leadId,
-                $this->intake->nextPaintRep($routing),
-                'high',
-                'open',
-                1,
-            ]
-        );
-    }
 
     // -------------------------------------------------------------------------
     // Routing settings

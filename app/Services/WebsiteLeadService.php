@@ -113,6 +113,13 @@ class WebsiteLeadService
 
         $this->recordSubmission($id, $formType, $payload, self::thisHost());
 
+        if ($stencil && strcasecmp((string)($payload['needs_paint'] ?? ''), 'yes') === 0) {
+            $gallons = !empty($payload['paint_gallons'])
+                ? ' (~' . (int)$payload['paint_gallons'] . ' gal)'
+                : '';
+            $this->paintFollowUpTask($id, $name, $gallons, $routing);
+        }
+
         $notifyEmail = $stencil ? $routing['stencil_email'] : $routing['paint_email'];
         if (!$stencil && $assignedTo) {
             $rep = \App\Core\Database::selectOne('SELECT email FROM users WHERE id = ?', [$assignedTo]);
@@ -132,6 +139,30 @@ class WebsiteLeadService
         );
 
         return $id;
+    }
+
+    /**
+     * A stencil quote that also needs paint is two sales, and the second one has
+     * no owner unless somebody is told. On the service so BOTH doors raise it:
+     * it was on WebhookController, so the storefront's stencil form created the
+     * lead and silently dropped the paint half of it.
+     */
+    public function paintFollowUpTask(int $leadId, string $contactName, string $gallons, array $routing): void
+    {
+        \App\Core\Database::insert(
+            'INSERT INTO tasks
+                (title, description, lead_id, assigned_to, priority, status, created_by, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, NOW(), NOW())',
+            [
+                'Follow up on paint interest — ' . $contactName,
+                'This stencil quote request includes a paint need' . $gallons . '. Follow up to discuss paint options.',
+                $leadId,
+                $this->nextPaintRep($routing),
+                'high',
+                'open',
+                1,
+            ]
+        );
     }
 
     /**
