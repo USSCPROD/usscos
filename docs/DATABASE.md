@@ -69,6 +69,20 @@ the log is the only branch carrying things somebody *did*.
 and its history predate the log, and migrating it is a separate decision — both render in
 the customer timeline either way.
 
+### Leads
+
+`leads` gained `address_line1`, `address_line2`, `city`, `state`, `postal_code` and
+`country` in migration 136. Before that the quote forms asked for an address and there
+was nowhere to put it, so it lived only in the notes paragraph. All six are nullable —
+location is optional on every form that asks for it — and `country` has no default,
+because writing `US` into every row would invent an answer nobody gave.
+
+The address is still written into the notes block as well, so an old lead and a new one
+read the same way on screen. `database/backfill_lead_address.php` filled 7 of the
+existing leads from their stored submissions, splitting the `City, ST ZIP` line into
+columns; a line that does not match that pattern is left as street rather than guessed
+at, because an empty column reads as unknown and a wrong one does not.
+
 ### Website enquiries
 
 `lead_submissions` (migration 134) holds the web form exactly as it arrived, as JSON,
