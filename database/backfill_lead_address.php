@@ -77,13 +77,29 @@ foreach ($rows as $row) {
 
     /*
      * A reconstructed submission has one 'address' block rather than separate
-     * fields, because that is all the notes held. Its first line is the street;
-     * the rest was "City, ST ZIP", which is not split back out here - inventing a
-     * city boundary from a comma is exactly the kind of guess that puts "GA 30004"
-     * in a city column and then gets filtered on.
+     * fields, because that is all the notes held. Split it: the last line is
+     * "City, ST ZIP" and the lines before it are the street.
+     *
+     * Only when that last line actually matches the pattern. Columns exist here so
+     * somebody can filter on state, and a line shovelled into address_line2
+     * because it did not parse leaves those columns empty - which is the whole
+     * thing this backfill is for. A line that does not match is left as street
+     * rather than guessed at: "GA 30004" sitting in a city column is worse than an
+     * empty one, because an empty column reads as unknown and a wrong one does not.
      */
     if (!$set && trim((string)($payload['address'] ?? '')) !== '' && trim((string)($row['address_line1'] ?? '')) === '') {
         $lines = array_values(array_filter(array_map('trim', explode("\n", (string)$payload['address']))));
+
+        // "Myrtle Beach, SC 29579" — city, two-letter state, then the postcode,
+        // which is left as text: one of these leads is Australian.
+        $last = $lines ? end($lines) : '';
+        if (count($lines) > 1 && preg_match('/^(.+?),\s*([A-Za-z]{2})\s+([A-Za-z0-9][A-Za-z0-9 -]{2,9})$/', $last, $m)) {
+            $set['city']        = trim($m[1]);
+            $set['state']       = strtoupper($m[2]);
+            $set['postal_code'] = trim($m[3]);
+            $lines = array_slice($lines, 0, -1);
+        }
+
         if ($lines) {
             $set['address_line1'] = $lines[0];
             if (count($lines) > 1) {
