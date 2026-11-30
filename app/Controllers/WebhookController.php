@@ -160,7 +160,8 @@ class WebhookController extends Controller
             'email'      => $d['email'],
             'phone'      => $d['phone'] ?? null,
             'source'     => 'Website — Contact Form',
-            'notes'      => WebsiteLeadService::contactNotes($d),
+            // No notes: the submission record holds every answer (see siteQuote).
+            'notes'      => null,
             'assigned_to'=> $routing['general_user_id'] ?? null,
             'source_site'=> $d['source_site'] ?? null,
         ]);

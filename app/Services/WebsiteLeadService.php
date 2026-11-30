@@ -252,6 +252,11 @@ class WebsiteLeadService
     // copying them - and two copies of a format drift the first time one is edited.
     // -------------------------------------------------------------------------
 
+    /**
+     * No longer called when a form arrives — no website form writes notes any more.
+     * Kept because it is the shape the reconstructed leads' notes are written in,
+     * and LeadNoteParser reads that shape back.
+     */
     public static function contactNotes(array $d): string
     {
         $lines = ['Subject: ' . ($d['subject'] ?? '')];
@@ -260,7 +265,7 @@ class WebsiteLeadService
     }
 
     /**
-     * No longer called when a quote arrives — see stencilNotes() below. Kept for the
+     * No longer called when a quote arrives — see contactNotes() above. Kept for the
      * same reason: it is the shape the reconstructed leads' notes are written in.
      */
     public static function paintNotes(array $d): string
@@ -279,7 +284,7 @@ class WebsiteLeadService
     }
 
     /**
-     * No longer called when a stencil quote arrives — quote leads keep their notes
+     * No longer called when a stencil quote arrives — web leads keep their notes
      * empty for staff to write in. Kept because it is the shape the 14 reconstructed
      * leads' notes are in, and LeadNoteParser reads it back.
      */
@@ -311,22 +316,6 @@ class WebsiteLeadService
 
         $attachment = $file !== null ? $this->storeArtwork($file) : null;
 
-        $lines = [];
-
-        if ($about !== '') {
-            $lines[] = 'About: ' . $about;
-        }
-
-        if ($topic !== '') {
-            // "Subject: ", not "Topic: ": the same label contactNotes() writes and the
-            // only one LeadNoteParser recognises. Shop contact leads wrote "Topic: "
-            // and so parsed back with their subject swallowed into the message.
-            $lines[] = 'Subject: ' . $topic;
-        }
-
-        $lines[] = '';
-        $lines[] = trim((string)($d['message'] ?? ''));
-
         $routing = $this->routing();
 
         $id = $this->createLead([
@@ -337,12 +326,11 @@ class WebsiteLeadService
             'phone'       => trim((string)($d['phone'] ?? '')) ?: null,
             'source'      => $isStencil ? 'Website — Stencil Quote Request' : 'Website — Contact Form',
             /*
-             * A stencil quote keeps its notes empty — the submission row below
-             * holds the same answers. A contact enquiry still writes them: its
-             * record is the subject and the message, and the notes are where
-             * whoever answers it replies in the lead's own words.
+             * No notes, contact form included. Every answer is in the submission
+             * row below it, so the notes stay empty for whatever somebody here
+             * learns afterwards.
              */
-            'notes'       => $isStencil ? null : implode("\n", $lines),
+            'notes'       => null,
             'assigned_to' => $isStencil ? ($routing['stencil_user_id'] ?? null) : ($routing['general_user_id'] ?? null),
             'attachment'  => $attachment,
             // Not detected: this form IS on this host, so the host is the answer.
