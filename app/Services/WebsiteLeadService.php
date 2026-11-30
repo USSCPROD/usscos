@@ -120,14 +120,15 @@ class WebsiteLeadService
             'country'       => $payload['country'] ?? null,
             'source'        => $stencil ? 'Website — Stencil Quote Request' : 'Website — Paint Quote Request',
             /*
-             * A stencil quote writes NO notes. Every answer is in the submission
-             * record above it, printed as the form asked it, so copying it into the
-             * notes said the same thing twice and left no empty space for the one
-             * thing notes are for: what somebody here learns afterwards. null, not
-             * '', so createLead leaves the field alone entirely (the address block
-             * included) rather than writing an opening paragraph nobody typed.
+             * A quote request writes NO notes, paint or stencil. Every answer is in
+             * the submission record above it, printed as the form asked it, so
+             * copying it into the notes said the same thing twice and left no empty
+             * space for the one thing notes are for: what somebody here learns
+             * afterwards. null, not '', so createLead leaves the field alone
+             * entirely (the address block included) rather than opening it with a
+             * paragraph nobody typed.
              */
-            'notes'         => $stencil ? null : self::paintNotes($payload),
+            'notes'         => null,
             'assigned_to'   => $assignedTo,
             'attachment'    => $attachment,
             // Not detected: this form IS on this host, so the host is the answer.
@@ -258,6 +259,10 @@ class WebsiteLeadService
         return implode("\n", $lines);
     }
 
+    /**
+     * No longer called when a quote arrives — see stencilNotes() below. Kept for the
+     * same reason: it is the shape the reconstructed leads' notes are written in.
+     */
     public static function paintNotes(array $d): string
     {
         $lines = [];
@@ -274,7 +279,7 @@ class WebsiteLeadService
     }
 
     /**
-     * No longer called when a stencil quote arrives — those leads keep their notes
+     * No longer called when a stencil quote arrives — quote leads keep their notes
      * empty for staff to write in. Kept because it is the shape the 14 reconstructed
      * leads' notes are in, and LeadNoteParser reads it back.
      */
@@ -331,7 +336,13 @@ class WebsiteLeadService
             'email'       => trim((string)($d['email'] ?? '')),
             'phone'       => trim((string)($d['phone'] ?? '')) ?: null,
             'source'      => $isStencil ? 'Website — Stencil Quote Request' : 'Website — Contact Form',
-            'notes'       => implode("\n", $lines),
+            /*
+             * A stencil quote keeps its notes empty — the submission row below
+             * holds the same answers. A contact enquiry still writes them: its
+             * record is the subject and the message, and the notes are where
+             * whoever answers it replies in the lead's own words.
+             */
+            'notes'       => $isStencil ? null : implode("\n", $lines),
             'assigned_to' => $isStencil ? ($routing['stencil_user_id'] ?? null) : ($routing['general_user_id'] ?? null),
             'attachment'  => $attachment,
             // Not detected: this form IS on this host, so the host is the answer.

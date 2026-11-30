@@ -191,7 +191,8 @@ class WebhookController extends Controller
             'state'        => $d['state'] ?? null,
             'postal_code'  => $d['postal_code'] ?? null,
             'source'       => 'Website — Paint Quote Request',
-            'notes'        => WebsiteLeadService::paintNotes($d),
+            // No notes: the submission record holds every answer (see siteQuote).
+            'notes'        => null,
             'assigned_to'  => $assignedTo,
             'source_site'  => $d['source_site'] ?? null,
         ]);
