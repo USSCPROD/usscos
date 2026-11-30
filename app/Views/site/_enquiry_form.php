@@ -46,7 +46,7 @@ $stencil = $form === 'stencil_quote';
     </p>
   <?php else: ?>
     <h2 style="margin:0 0 .35rem;font-size:1.25rem"><?=
-        $paint ? 'Request a paint quote'
+        $paint ? 'Request a quote'
       : ($stencil ? 'Request a stencil quote'
       : ($quote ? 'Request a quote' : 'Send us a message')) ?></h2>
     <p style="margin:0 0 1.1rem;color:var(--mut);font-size:.9rem">

@@ -318,11 +318,21 @@ class SiteController extends Controller
         // Contact and the quote forms are all the enquiry form, asking different
         // questions. The three usscos.com carried, served from here.
         $forms = [
-            'contact'       => ['Contact us',            'contact'],
-            'quote'         => ['Request a quote',       'contact'],
-            'paint-quote'   => ['Request a paint quote', 'paint_quote'],
+            'contact'       => ['Contact us',              'contact'],
+            // "Quote request" in the nav points here, so this is the quote request
+            // form itself, not a general message box with quote wording.
+            'quote'         => ['Request a quote',         'paint_quote'],
             'stencil-quote' => ['Request a stencil quote', 'stencil_quote'],
         ];
+
+        /*
+         * /paint-quote was the address this form went up at earlier today, before
+         * /quote became it. Redirected rather than served twice: two addresses for
+         * one form split inbound links and give search two pages to choose between.
+         */
+        if ($slug === 'paint-quote') {
+            return $response->redirect('/quote');
+        }
 
         if (isset($forms[$slug])) {
             [$heading, $formType] = $forms[$slug];
