@@ -26,7 +26,7 @@ if (!function_exists('lead_submission_rows')) {
 
             echo '<tr>'
                 . '<td style="padding:.5rem 1rem .5rem 1.25rem;border-top:1px solid #f1f3f5;'
-                . 'font-size:.82rem;color:#6b7280;white-space:nowrap;vertical-align:top;width:1%">'
+                . 'font-size:.82rem;color:#6b7280;vertical-align:top;width:190px">'
                 . e($f['label']) . '</td>'
                 . '<td style="padding:.5rem 1.25rem .5rem 0;border-top:1px solid #f1f3f5;'
                 . 'font-size:.9rem;color:#111;overflow-wrap:anywhere">';
@@ -64,6 +64,10 @@ if (!function_exists('lead_submission_rows')) {
             <?php endif; ?>
         </span>
     </div>
+    <?php /* table-layout:fixed is what keeps a long unbroken value - an email at a
+       long domain - from stretching the table past the card. It also means a
+       width:1% label column collapses to nothing and the labels print on top of
+       the values, so the label column is given a real width. */ ?>
     <table style="width:100%;border-collapse:collapse;table-layout:fixed">
         <?php lead_submission_rows($fields); ?>
     </table>
