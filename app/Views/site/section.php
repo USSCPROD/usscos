@@ -149,6 +149,36 @@
     </div>
   <?php endif; ?>
 
+  <?php
+  /*
+   * The stencil quote form, on the stencils pages.
+   *
+   * Below the listings, not above them: somebody who can find the stencil they want
+   * should buy it, and a quote form at the top of a catalogue page invites an enquiry
+   * for something already on sale further down. It is here for the ones we do not
+   * stock - custom wording, odd sizes, artwork.
+   */
+  if (($section['slug'] ?? '') === 'stencils'):
+      $stencilAbout = $active !== null ? (string)$active['label'] : '';
+      $stencilBack  = '/shop/stencils' . ($active !== null ? '/' . $active['slug'] : '');
+  ?>
+    <div style="margin-top:3rem;padding-top:2rem;border-top:1px solid var(--line)">
+      <h2 style="margin:0 0 .35rem;font-size:1.3rem">Need something we don't stock?</h2>
+      <p style="margin:0 0 1.25rem;color:var(--mut);max-width:62ch;font-size:.95rem">
+        Custom wording, a logo, an odd size or a material we haven't listed — tell us what you
+        need cut and we'll quote it.
+      </p>
+      <?= view('site._enquiry_form', [
+          'about' => $stencilAbout,
+          'back'  => $stencilBack,
+          'sent'  => $sent ?? '',
+          'error' => $error ?? '',
+          'quote' => true,
+          'form'  => 'stencil_quote',
+      ]) ?>
+    </div>
+  <?php endif; ?>
+
   <?php if (!empty($copy)): ?>
     <!-- The category's long copy. Written by us (categories.website_copy), so printed as HTML. -->
     <section class="rt" style="margin-top:3rem;padding-top:2rem;border-top:1px solid var(--line);max-width:62rem;font-size:.95rem;color:#374151;line-height:1.7">

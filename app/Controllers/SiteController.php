@@ -124,6 +124,10 @@ class SiteController extends Controller
             'products' => $this->shop->section(
                 $section['categories'] ?? [], $section['brands'] ?? [], 60, 0, $section['name_like'] ?? []
             ),
+            // For the enquiry form the stencils section carries. ?sent=1 and ?error=
+            // come back to the page the form posted from, so it has to read them.
+            'sent'     => (string)($request->raw('sent') ?? ''),
+            'error'    => (string)($request->raw('error') ?? ''),
         ]);
     }
 
