@@ -58,6 +58,13 @@ if (!function_exists('lead_submission_rows')) {
             <?= e(\App\Services\Web\LeadForm::title($sub['form_type'], $sub['form_label'])) ?>
         </h3>
         <span style="font-size:.8rem;color:#6b7280;text-align:right">
+            <?php if (!empty($sub['is_reconstructed'])): ?>
+                <?php /* Said plainly, not hidden in a tooltip: these fields were parsed
+                         back out of the notes long after the fact, and anyone reading a
+                         figure off them should know the questions were inferred. */ ?>
+                <span class="badge badge--neutral" style="margin-right:.4rem"
+                      title="Parsed from the lead's notes, not captured when the form was sent">Reconstructed</span>
+            <?php endif; ?>
             <?= date('M j, Y g:i a', strtotime((string)$sub['submitted_at'])) ?>
             <?php if (!empty($sub['source_site'])): ?>
                 &middot; <?= e($sub['source_site']) ?>

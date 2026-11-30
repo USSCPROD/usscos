@@ -22,7 +22,9 @@ final class LeadForm
         'company'             => 'Company',
         'email'               => 'Email',
         'phone'               => 'Phone',
+        'address'             => 'Address',
         'address_line1'       => 'Address',
+        'proof'               => 'Proof',
         'address_line2'       => 'Address 2',
         'city'                => 'City',
         'state'               => 'State',
@@ -52,13 +54,15 @@ final class LeadForm
     /** The field order per form, so the record reads like the form did. */
     private const ORDER = [
         'contact'       => ['first_name', 'last_name', 'company', 'email', 'phone', 'subject', 'message'],
+        // 'address' is the single recovered block a reconstruction yields, where a
+        // captured submission has the separate line1/city/state/postal_code fields.
         'paint_quote'   => ['first_name', 'last_name', 'company', 'email', 'phone',
-                            'address_line1', 'address_line2', 'city', 'state', 'postal_code',
-                            'uses_paint', 'current_brand', 'products', 'hear_about_us', 'notes'],
+                            'address', 'address_line1', 'address_line2', 'city', 'state', 'postal_code',
+                            'uses_paint', 'current_brand', 'products', 'hear_about_us', 'message', 'notes'],
         'stencil_quote' => ['first_name', 'last_name', 'company', 'email', 'phone',
-                            'address_line1', 'address_line2', 'city', 'state', 'postal_code',
+                            'address', 'address_line1', 'address_line2', 'city', 'state', 'postal_code',
                             'project_description', 'needed_by', 'needs_paint', 'paint_gallons',
-                            'attachment', 'hear_about_us'],
+                            'attachment', 'proof', 'hear_about_us'],
     ];
 
     public const TITLES = [

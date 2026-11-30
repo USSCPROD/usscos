@@ -33,7 +33,7 @@ class LeadSubmissionRepository
     public function forLead(int $leadId): array
     {
         $rows = Database::select(
-            'SELECT id, form_type, form_label, source_site, payload, submitted_at
+            'SELECT id, form_type, form_label, source_site, payload, is_reconstructed, submitted_at
                FROM lead_submissions
               WHERE lead_id = ?
               ORDER BY submitted_at DESC, id DESC',

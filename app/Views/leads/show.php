@@ -85,7 +85,10 @@ $stageLabel  = ['prospecting' => 'Prospecting', 'proposal' => 'Proposal', 'negot
                    its summary do not compete for the same glance. A lead with no stored
                    submission (anything before migration 134, and every lead typed in by
                    hand) has nothing else, so there the notes stay open. */
-                $notesFolded = !empty($submissions);
+                /* A RECONSTRUCTED submission came out of these very notes and may have
+                   dropped something, so there the notes stay open - they are the
+                   original. Only a genuine captured submission earns the fold. */
+                $notesFolded = (bool)array_filter($submissions, fn($s) => empty($s['is_reconstructed']));
                 ?>
                 <?php if ($notesFolded): ?><details style="margin-top:1.25rem"><summary style="cursor:pointer;font-size:.8rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#6b7280">Notes</summary><?php else: ?>
                 <h3 class="card__section-title" style="margin-top:1.25rem">Notes</h3>
