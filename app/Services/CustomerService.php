@@ -345,6 +345,10 @@ class CustomerService extends Service
         // one in, which the view shows as unknown rather than as empty answers.
         $profile_app = (new \App\Repositories\CustomerProfileRepository())->forCustomer((int)$id);
 
+        // What else to ask them about: what similar customers buy, and gaps between
+        // their profile and their orders.
+        $crossSell = (new \App\Services\CrossSellService())->forCustomer((int)$id);
+
         // Other delivery addresses. The account's own ship-to is on $customer.
         $locations = (new \App\Repositories\CustomerLocationRepository())->forCustomer((int)$id);
 
@@ -358,6 +362,7 @@ class CustomerService extends Service
             'app_profile'  => $profile_app,
             'issues'       => $issues,
             'locations'    => $locations,
+            'cross_sell'   => $crossSell,
             'invoices'     => $invoices,
             'sales_orders' => $salesOrders,
             'payments'     => $payments,

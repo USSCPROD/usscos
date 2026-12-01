@@ -197,6 +197,56 @@ $ciVal  = 'padding:.45rem .9rem;font-size:.9rem;font-weight:600;text-align:right
             </table>
             <?php endif; ?>
         </div>
+
+<?php
+/* Worth asking about.
+   Sits directly under what they already buy, because the suggestion only means
+   anything next to the thing it was derived from. Every line carries the evidence with
+   the actual numbers in it: "9 of the 11 customers who buy X also buy this" is a claim
+   somebody can check and argue with, which "recommended" is not. */
+$xsell = $cross_sell['items'] ?? [];
+if (!empty($xsell)):
+?>
+<div style="<?= $ciCard ?>;margin-top:1rem">
+    <div style="<?= $ciHead ?>">Worth Asking About</div>
+    <table style="width:100%;border-collapse:collapse">
+        <?php foreach ($xsell as $sug): ?>
+        <tr style="border-bottom:1px solid #f3f4f6">
+            <td style="padding:.5rem .9rem">
+                <?php if (!empty($sug['product_id'])): ?>
+                    <a href="/products/<?= (int)$sug['product_id'] ?>" style="color:#222b59;font-weight:500;font-size:.85rem;text-decoration:none">
+                        <?= e($sug['name']) ?>
+                    </a>
+                    <?php if (!empty($sug['sku'])): ?>
+                        <div style="font-size:.72rem;color:#9ca3af;font-family:monospace"><?= e($sug['sku']) ?></div>
+                    <?php endif; ?>
+                <?php else: ?>
+                    <span style="font-weight:500;font-size:.85rem;color:#222b59"><?= e($sug['name']) ?></span>
+                <?php endif; ?>
+                <div style="font-size:.74rem;color:#6b7280;margin-top:.15rem"><?= e($sug['reason']) ?></div>
+            </td>
+            <td style="padding:.5rem .9rem;text-align:right;white-space:nowrap;vertical-align:top">
+                <?php if ($sug['kind'] === 'profile'): ?>
+                    <?php /* A fact somebody recorded beats a statistic about strangers,
+                             and the badge says which this is. */ ?>
+                    <span class="badge badge--success">They told us</span>
+                <?php else: ?>
+                    <span style="font-size:.8rem;font-weight:600;color:#374151"><?= (int)round($sug['confidence'] * 100) ?>%</span>
+                    <div style="font-size:.7rem;color:#9ca3af">of similar buyers</div>
+                <?php endif; ?>
+            </td>
+        </tr>
+        <?php endforeach; ?>
+    </table>
+    <?php if (!empty($cross_sell['computed_at'])): ?>
+        <div style="padding:.4rem .9rem .6rem;font-size:.7rem;color:#9ca3af">
+            <?php /* An old table quietly recommending yesterday's range is the failure
+                     mode here, so the date is on the screen. */ ?>
+            From buying patterns as at <?= e(date('M j, Y', strtotime((string)$cross_sell['computed_at']))) ?>.
+        </div>
+    <?php endif; ?>
+</div>
+<?php endif; ?>
     </td>
 
     <!-- Revenue trend -->
