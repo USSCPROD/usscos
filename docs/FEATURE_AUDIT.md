@@ -1,6 +1,7 @@
 # Feature Audit — 1 Dec 2026
 
-> Updated 1 Dec 2026: contacts are now **built** (migration 137). The table below is
+> Updated 1 Dec 2026: contacts (migration 137) and application profiles (migration 138)
+> are now **built**. The table below is
 > left as it was found, with the status line corrected, so the gap list stays readable
 > as a record of where things stood.
 
@@ -39,7 +40,7 @@ Most of the sales and order machinery is built. The gaps cluster in three places
 | Feature | Status | Where it stands |
 |---|---|---|
 | Companies and contacts | **Partial → contacts built** | `customer_contacts` (migration 137) holds multiple people per account with roles, titles and their own numbers; the account's own contact stays on `customers`. Still **no multiple locations / ship-to addresses**. |
-| Customer application profiles | **Missing** | `customer_types` classifies the account; nothing records surfaces, equipment, formulations, colors, pack sizes or buying schedule. |
+| Customer application profiles | **Built** | `customer_profiles` (migration 138): surfaces, what they mark, equipment, products, pack sizes and buying season, plus colors, equipment detail, site count, incumbent brand, buying pattern and notes. Profile tab on the customer page. |
 | Customer activity history | **Built** | `activity_log` plus `customer_notes`, shown on the customer record. |
 | Lead management | **Built** | Capture, `source` + `source_site`, duplicate check on convert, assignment, `status` including `qualified`. |
 | Sales opportunities | **Built** | Stage, `expected_value`, `probability`, `next_step`, `next_step_date`, `expected_close`, owner, `lost_reason_code`. |
@@ -132,7 +133,7 @@ order history, quotes, opportunities, follow-up tasks, Microsoft 365 email, cust
 issues, search, permissions, dashboard — four items are not built:
 
 1. ~~**Contacts** (multiple people per company, with roles)~~ — built 1 Dec 2026
-2. **Application profiles** (what they mark, with what, in what)
+2. ~~**Application profiles** (what they mark, with what, in what)~~ — built 1 Dec 2026
 3. **Customer issues** (complaints and shipping problems, owned and resolved)
 4. **Microsoft 365 email**
 
