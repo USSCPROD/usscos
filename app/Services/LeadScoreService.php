@@ -136,7 +136,16 @@ final class LeadScoreService
          * knows, scored at zero so the list does not quietly bury them.
          */
         $country = trim((string)($lead['country'] ?? ''));
-        if ($country !== '' && strtoupper($country) !== 'US' && strtoupper($country) !== 'USA') {
+
+        /*
+         * The forms take country as free text, so "US", "USA", "United States" and
+         * "U.S.A." all arrive — and a check for the first two alone told a lead from
+         * Dawsonville, Georgia that it was outside the US. Normalise before deciding.
+         */
+        $normalised = strtoupper(preg_replace('/[^A-Z]/i', '', $country) ?? '');
+        $isUS       = in_array($normalised, ['US', 'USA', 'UNITEDSTATES', 'UNITEDSTATESOFAMERICA', 'AMERICA'], true);
+
+        if ($country !== '' && !$isUS) {
             $points[] = [0, 'Outside the US (' . $country . ') — ships differently, not worth less'];
         }
 
