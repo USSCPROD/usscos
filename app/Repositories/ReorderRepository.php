@@ -22,7 +22,7 @@ final class ReorderRepository
      * Voided invoices are excluded; an order that was cancelled never established a
      * rhythm.
      */
-    public function historyForAll(?int $repId = null): array
+    public function historyForAll(?int $repId = null, string $search = ''): array
     {
         $params = [];
         $where  = ['c.is_active = 1', "i.status <> 'void'"];
@@ -30,6 +30,11 @@ final class ReorderRepository
         if ($repId !== null) {
             $where[]         = 'c.rep_id = :rep_id';
             $params['rep_id'] = $repId;
+        }
+
+        if (trim($search) !== '') {
+            $where[]          = 'c.company_name LIKE :search';
+            $params['search'] = '%' . trim($search) . '%';
         }
 
         return Database::select(

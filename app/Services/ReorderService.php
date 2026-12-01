@@ -72,14 +72,14 @@ final class ReorderService
      *
      * @return array{due: array, soon: array, counts: array}
      */
-    public function queue(?int $repId = null): array
+    public function queue(?int $repId = null, string $search = ''): array
     {
         $due    = [];
         $soon   = [];
         $lapsed = 0;
         $today  = new \DateTimeImmutable('today');
 
-        foreach ($this->repo->historyForAll($repId) as $row) {
+        foreach ($this->repo->historyForAll($repId, $search) as $row) {
             $item = $this->assess($row);
 
             if ($item === null) {

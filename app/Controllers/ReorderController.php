@@ -36,12 +36,19 @@ class ReorderController extends Controller
         $user   = Auth::user();
         $repId  = $mine ? ((int)($user['id'] ?? 0) ?: null) : null;
 
-        $queue = $this->service->queue($repId);
+        $filters = [
+            'status'      => 'open',
+            'assigned_to' => null,
+            'search'      => trim((string)($request->query('q') ?? '')),
+        ];
+
+        $queue = $this->service->queue($repId, $filters['search']);
 
         return $this->view('reorders.index', [
-            'title'  => 'Reorder Reminders',
-            'mine'   => $mine,
-            'counts' => $queue['counts'],
+            'title'   => 'Reorder Reminders',
+            'mine'    => $mine,
+            'filters' => $filters,
+            'counts'  => $queue['counts'],
             ...$queue,
         ]);
     }

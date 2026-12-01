@@ -98,7 +98,13 @@ if (!function_exists('reorder_row')) {
             as a prompt to call, not a forecast.
         </p>
     </div>
-    <div style="display:flex;gap:.4rem">
+    <div style="display:flex;gap:.4rem;align-items:center">
+        <form method="GET" action="/reorders" style="display:flex;gap:.4rem">
+            <input type="hidden" name="who" value="<?= $mine ? 'mine' : 'all' ?>">
+            <input class="form-input" name="q" placeholder="Find a customer…" style="max-width:14rem"
+                   value="<?= e((string)($filters['search'] ?? '')) ?>">
+            <button class="btn btn--secondary btn--sm" type="submit">Search</button>
+        </form>
         <a href="/reorders?who=mine" class="btn btn--sm <?= $mine ? 'btn--primary' : 'btn--secondary' ?>">My accounts</a>
         <a href="/reorders?who=all"  class="btn btn--sm <?= $mine ? 'btn--secondary' : 'btn--primary' ?>">Everyone</a>
     </div>
