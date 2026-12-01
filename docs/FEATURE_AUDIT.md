@@ -63,7 +63,7 @@ Most of the sales and order machinery is built. The gaps cluster in three places
 | Product information access | **Built** | `product_documents`, images, components, packing rules. |
 | Inventory and shipment visibility | **Built** | `product_stock`, locations, transfers, counts, fulfillment and `shipment_tracking`. |
 | Reorder reminders | **Built** | `/reorders` queue (migration 142). Derived from invoice cadence, overridable by a rep, confirmable with the customer — the source is shown, since the three are not equally good evidence. Snooze and mute per account. |
-| Seasonal account planning | **Missing** | No season model, no pre-season reminders. |
+| Seasonal account planning | **Built** | Seasonality detected from the months a customer actually buys in; a season beats the mean gap but never beats a person. Grouped by month on `/reorders` with a 45-day lead. |
 | Inactive and declining accounts | **Partial** | `SalesDashboardService::quiet()` flags 90 days silent. No "missed an expected order", no declining-volume detection. |
 | Related product opportunities | **Missing** | No cross-sell or affinity logic. |
 | Customer issue tracking | **Built** | `customer_issues` + `customer_issue_updates` (migration 139): type, priority, owner, status, what was promised and by when, batch/lot, links to order, invoice and product, and a threaded update history. Queue at `/issues`; panel on the customer page. |
@@ -146,7 +146,7 @@ description predicted:
 | Growing Account | 91 days | Mar 2027 | Outside the horizon, correctly absent |
 | Seasonal School | 180 days | **8 Feb 2027** | **Wrong by a month — see below** |
 
-### The seasonal finding
+### The seasonal finding — fixed 1 Dec 2026, see below
 
 The school buys in **March and August**. The gaps alternate 153 days and 212 days, and
 the mean of those is 180 — which lands the prediction on **8 February**, in the gap
@@ -159,6 +159,37 @@ argument for **seasonal account planning** being its own feature rather than som
 the cadence average can cover, and it is worth building before a season rather than
 after one. A mean gap is only honest when the gaps are roughly equal — which is true of
 a contractor and false of a school, and USSC sells to both.
+
+### How seasonality is decided
+
+Built the same day the finding above was recorded. A customer is seasonal when:
+
+- they have **four or more orders over at least two years**;
+- the months holding a tenth or more of their orders number **two or three** — one is an
+  annual order, which the mean already handles; four is a quarterly buyer, who is
+  regular rather than seasonal;
+- those months account for **80%** of their buying; and
+- **every one of those months has happened in at least two different years.**
+
+That last rule is the one that matters, and it was added after spot-checking. Without
+it, four orders spread across January, November and December came back as a seasonal
+pattern — which is not a pattern, it is four orders. A season is a thing that came
+round again; if March only ever happened once, there is no evidence it will happen next
+March.
+
+Two earlier versions were wrong in instructive ways, both caught against real data
+rather than in review:
+
+1. **"The three busiest months covering 75%"** — a quarterly buyer uses four months
+   evenly, so its top three reach exactly 75% by arithmetic. The quarterly test account
+   was duly filed as seasonal.
+2. **No recurrence test** — 161 accounts were flagged, most of them thin.
+
+With the rules above, **10 accounts** in the current book qualify. That number is small
+because the extract covers about two and a half years, so a month has had few chances to
+repeat; it is not evidence that seasonality is rare here. Expect it to grow
+substantially once real history is imported — which is also the moment to re-check that
+these rules still behave.
 
 ---
 
