@@ -37,7 +37,15 @@ declare(strict_types=1);
 
 define('BASE_PATH', dirname(__DIR__));
 
+/*
+ * The minimum to reach the database the way the application does. Deliberately NOT
+ * bootstrap/app.php: that one also loads the routes and starts a session, neither of
+ * which a command-line script has any business doing.
+ */
 require BASE_PATH . '/vendor/autoload.php';
+
+(Dotenv\Dotenv::createImmutable(BASE_PATH))->load();
+App\Core\Config::load(BASE_PATH . '/config');
 
 use App\Core\Database;
 
