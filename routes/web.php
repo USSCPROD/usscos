@@ -138,6 +138,12 @@ Router::group(['middleware' => ['auth', 'company', 'internal', 'warehouse', 'csr
     Router::get('/customers/{id}/edit',      [CustomerController::class, 'edit'])->name('customers.edit');
     Router::post('/customers/{id}/edit',     [CustomerController::class, 'update'])->name('customers.update');
     Router::post('/customers/{id}/note',     [CustomerController::class, 'storeNote'])->name('customers.note');
+
+    // Contacts: the other people at a customer. The method's parameter names must match
+    // the placeholders exactly - they are spread as named arguments.
+    Router::post('/customers/{id}/contacts',                      [CustomerController::class, 'storeContact'])->name('customers.contacts.store');
+    Router::post('/customers/{id}/contacts/{contactId}/edit',     [CustomerController::class, 'updateContact'])->name('customers.contacts.update');
+    Router::post('/customers/{id}/contacts/{contactId}/toggle',   [CustomerController::class, 'toggleContact'])->name('customers.contacts.toggle');
     Router::get('/customers/{id}/pricing',   [CustomerController::class, 'pricing'])->name('customers.pricing');
     Router::post('/customers/{id}/pricing',  [CustomerController::class, 'storePrice'])->name('customers.pricing.store');
     Router::post('/customers/{id}/pricing/{priceId}/delete', [CustomerController::class, 'deletePrice'])->name('customers.pricing.delete');

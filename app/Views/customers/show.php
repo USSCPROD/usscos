@@ -328,6 +328,10 @@ $ciVal  = 'padding:.45rem .9rem;font-size:.9rem;font-weight:600;text-align:right
                     style="padding:.75rem 1.25rem;font-size:.875rem;font-weight:600;border:none;background:none;cursor:pointer;border-bottom:2px solid #0A3D91;margin-bottom:-2px;color:#0A3D91">
                     Notes <?php if (count($notes)): ?><span style="font-size:.75rem;background:#222b59;color:#fff;border-radius:999px;padding:.1rem .5rem;margin-left:.3rem"><?= count($notes) ?></span><?php endif; ?>
                 </button>
+                <button type="button" id="tab-contacts" onclick="switchTab('contacts')"
+                    style="padding:.75rem 1.25rem;font-size:.875rem;font-weight:600;border:none;background:none;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-2px;color:#6b7280">
+                    Contacts <?php if (!empty($contacts)): ?><span style="font-size:.75rem;background:#222b59;color:#fff;border-radius:999px;padding:.1rem .5rem;margin-left:.3rem"><?= count($contacts) ?></span><?php endif; ?>
+                </button>
                 <button type="button" id="tab-all" onclick="switchTab('all')"
                     style="padding:.75rem 1.25rem;font-size:.875rem;font-weight:600;border:none;background:none;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-2px;color:#6b7280">
                     All Activity
@@ -399,6 +403,118 @@ $ciVal  = 'padding:.45rem .9rem;font-size:.9rem;font-weight:600;text-align:right
                         <?php endforeach; ?>
                     </div>
                 <?php endif; ?>
+            </div>
+
+            <!-- Contacts tab -->
+            <?php
+            /* The other people at this account. The account's own contact — the name on
+               the invoice and in QuickBooks — is shown first, read-only, with a link to
+               the customer edit form: one editable copy of that person, not two.
+
+               $roleKey/$roleLabel below, never $val: a foreach key that shadows a helper
+               closure's name is the fault recorded in CLAUDE.md. */
+            $contacts   = $contacts ?? [];
+            $roleLabels = \App\Repositories\CustomerContactRepository::ROLES;
+            $acctName   = trim((string)($c['first_name'] ?? '') . ' ' . (string)($c['last_name'] ?? ''));
+            ?>
+            <div id="panel-contacts" style="display:none">
+
+                <?php if ($acctName !== '' || !empty($c['email'])): ?>
+                <div style="padding:1rem 1.25rem;border-bottom:1px solid #e5e7eb;background:#fafafa">
+                    <div style="font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#6b7280;margin-bottom:.35rem">
+                        Account contact
+                    </div>
+                    <div style="display:flex;align-items:baseline;gap:.6rem;flex-wrap:wrap">
+                        <span style="font-weight:600;color:#111"><?= e($acctName ?: '—') ?></span>
+                        <?php if (!empty($c['email'])): ?>
+                            <a href="mailto:<?= e($c['email']) ?>" style="font-size:.88rem"><?= e($c['email']) ?></a>
+                        <?php endif; ?>
+                        <?php if (!empty($c['phone'])): ?>
+                            <a href="tel:<?= e($c['phone']) ?>" style="font-size:.88rem"><?= e($c['phone']) ?></a>
+                        <?php endif; ?>
+                        <a href="/customers/<?= (int)$c['id'] ?>/edit" style="font-size:.82rem;margin-left:auto">Edit on the account →</a>
+                    </div>
+                    <p class="text-muted" style="margin:.4rem 0 0;font-size:.78rem">
+                        This is the name on invoices and in QuickBooks. Everyone else at this
+                        company goes below.
+                    </p>
+                </div>
+                <?php endif; ?>
+
+                <?php if (empty($contacts)): ?>
+                    <div style="padding:2rem;text-align:center;color:#9ca3af;font-size:.9rem">
+                        No other contacts yet. Add whoever raises the PO, decides, or pays the bill.
+                    </div>
+                <?php else: ?>
+                <div style="padding:.75rem 1.25rem;display:flex;flex-direction:column;gap:.6rem">
+                    <?php foreach ($contacts as $ct):
+                        $ctName = trim((string)$ct['first_name'] . ' ' . (string)($ct['last_name'] ?? ''));
+                        $gone   = !$ct['is_active'];
+                    ?>
+                    <div style="border:1px solid #e5e7eb;border-radius:7px;padding:.85rem 1rem;background:<?= $gone ? '#fafafa' : '#fff' ?>;<?= $gone ? 'opacity:.65' : '' ?>">
+                        <div style="display:flex;align-items:center;gap:.5rem;flex-wrap:wrap">
+                            <span style="font-weight:600;color:#111"><?= e($ctName) ?></span>
+                            <?php if (!empty($ct['is_primary'])): ?>
+                                <span class="badge badge--info">Primary</span>
+                            <?php endif; ?>
+                            <?php if ($gone): ?>
+                                <span class="badge badge--neutral">No longer here</span>
+                            <?php endif; ?>
+                            <?php if (!empty($ct['contact_role'])): ?>
+                                <span style="font-size:.8rem;color:#6b7280"><?= e($roleLabels[$ct['contact_role']] ?? $ct['contact_role']) ?></span>
+                            <?php endif; ?>
+                            <?php if (!empty($ct['job_title'])): ?>
+                                <span style="font-size:.8rem;color:#9ca3af"><?= e($ct['job_title']) ?></span>
+                            <?php endif; ?>
+                        </div>
+
+                        <div style="display:flex;gap:1.1rem;flex-wrap:wrap;margin-top:.35rem;font-size:.88rem">
+                            <?php if (!empty($ct['email'])): ?>
+                                <a href="mailto:<?= e($ct['email']) ?>"><?= e($ct['email']) ?></a>
+                            <?php endif; ?>
+                            <?php if (!empty($ct['phone'])): ?>
+                                <a href="tel:<?= e($ct['phone']) ?>"><?= e($ct['phone']) ?><?= !empty($ct['phone_ext']) ? ' ext ' . e($ct['phone_ext']) : '' ?></a>
+                            <?php endif; ?>
+                            <?php if (!empty($ct['mobile'])): ?>
+                                <a href="tel:<?= e($ct['mobile']) ?>"><?= e($ct['mobile']) ?> (mobile)</a>
+                            <?php endif; ?>
+                        </div>
+
+                        <?php if (!empty($ct['notes'])): ?>
+                            <div style="font-size:.86rem;color:#374151;line-height:1.5;margin-top:.4rem;white-space:pre-wrap"><?= e($ct['notes']) ?></div>
+                        <?php endif; ?>
+
+                        <details style="margin-top:.5rem">
+                            <summary style="cursor:pointer;font-size:.8rem;color:#6b7280">Edit</summary>
+                            <form method="POST" action="/customers/<?= (int)$c['id'] ?>/contacts/<?= (int)$ct['id'] ?>/edit" style="margin-top:.6rem">
+                                <?= csrf_field() ?>
+                                <?= view('customers._contact_fields', ['ct' => $ct, 'roleLabels' => $roleLabels]) ?>
+                                <div style="display:flex;gap:.5rem;justify-content:flex-end;margin-top:.6rem">
+                                    <button type="submit" class="btn btn--primary btn--sm">Save</button>
+                                </div>
+                            </form>
+                            <form method="POST" action="/customers/<?= (int)$c['id'] ?>/contacts/<?= (int)$ct['id'] ?>/toggle" style="margin-top:.4rem;text-align:right">
+                                <?= csrf_field() ?>
+                                <button type="submit" class="btn btn--secondary btn--sm">
+                                    <?= $gone ? 'Still here after all' : 'Mark as gone' ?>
+                                </button>
+                            </form>
+                        </details>
+                    </div>
+                    <?php endforeach; ?>
+                </div>
+                <?php endif; ?>
+
+                <details style="padding:1rem 1.25rem;border-top:1px solid #e5e7eb;background:#fafafa">
+                    <summary style="cursor:pointer;font-size:.85rem;font-weight:700;color:#0A3D91">+ Add a contact</summary>
+                    <form method="POST" action="/customers/<?= (int)$c['id'] ?>/contacts" style="margin-top:.75rem">
+                        <?= csrf_field() ?>
+                        <?= view('customers._contact_fields', ['ct' => [], 'roleLabels' => $roleLabels]) ?>
+                        <div style="display:flex;justify-content:flex-end;margin-top:.6rem">
+                            <button type="submit" class="btn btn--primary btn--sm">Add contact</button>
+                        </div>
+                    </form>
+                </details>
             </div>
 
             <!-- All Activity tab -->
@@ -701,8 +817,11 @@ $ciVal  = 'padding:.45rem .9rem;font-size:.9rem;font-weight:600;text-align:right
 <script>
 var _activeTab = 'notes';
 if (window.location.hash === '#notes') _activeTab = 'notes';
+// Saving a contact redirects back to #contacts, so the page reopens on that tab
+// instead of dropping the person back on Notes with no sign anything happened.
+if (window.location.hash === '#contacts') _activeTab = 'contacts';
 function switchTab(name) {
-    var tabs = ['notes','all','invoices','salesorders','quotes','payments','tasks'];
+    var tabs = ['notes','contacts','all','invoices','salesorders','quotes','payments','tasks'];
     var active = '#0A3D91', inactive = '#6b7280';
     tabs.forEach(function(t) {
         var btn   = document.getElementById('tab-' + t);

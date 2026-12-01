@@ -10,6 +10,7 @@ use App\Core\Request;
 use App\Core\Response;
 use App\Core\Database;
 use App\Core\Session;
+use App\Repositories\CustomerContactRepository;
 use App\Repositories\CustomerPriceRepository;
 use App\Repositories\CustomerRepository;
 use App\Services\Activity;
@@ -269,5 +270,76 @@ class CustomerController extends Controller
         $repo->addNote((int)$id, (int)Auth::user()['id'], $type, $body);
 
         return $response->redirect('/customers/' . (int)$id . '#notes');
+    }
+
+    // ── Contacts ────────────────────────────────────────────────────────────
+    //
+    // The people at a customer, as opposed to the single contact the account itself
+    // carries. Thin on purpose: read input, call the repository, redirect back to the
+    // tab the person was looking at.
+
+    public function storeContact(Request $request, Response $response, string $id = '0'): Response
+    {
+        $customerId = (int)$id;
+
+        if (trim((string)($_POST['first_name'] ?? '')) === '') {
+            Session::flash('error', 'A contact needs at least a first name.');
+            return $response->redirect('/customers/' . $customerId . '#contacts');
+        }
+
+        $contactId = (new CustomerContactRepository())->create($customerId, $_POST, (int)(Auth::user()['id'] ?? 0) ?: null);
+
+        Activity::log(
+            'customer.contact_added',
+            'Added contact ' . trim((string)$_POST['first_name'] . ' ' . (string)($_POST['last_name'] ?? '')) . '.',
+            ['subject_type' => 'Customer', 'subject_id' => $customerId, 'customer_id' => $customerId]
+        );
+
+        unset($contactId);
+
+        return $response->redirect('/customers/' . $customerId . '#contacts');
+    }
+
+    public function updateContact(Request $request, Response $response, string $id = '0', string $contactId = '0'): Response
+    {
+        $customerId = (int)$id;
+        $repo       = new CustomerContactRepository();
+        $contact    = $repo->find((int)$contactId);
+
+        // Scoped to this customer, so a contact id from another account cannot be
+        // edited by changing the number in the address bar.
+        if ($contact === null || (int)$contact['customer_id'] !== $customerId) {
+            Session::flash('error', 'That contact is not on this customer.');
+            return $response->redirect('/customers/' . $customerId . '#contacts');
+        }
+
+        if (trim((string)($_POST['first_name'] ?? '')) === '') {
+            Session::flash('error', 'A contact needs at least a first name.');
+            return $response->redirect('/customers/' . $customerId . '#contacts');
+        }
+
+        $repo->update((int)$contactId, $customerId, $_POST);
+
+        return $response->redirect('/customers/' . $customerId . '#contacts');
+    }
+
+    /**
+     * Mark a contact as gone, or bring them back. Not a delete: who was spoken to and
+     * when is worth keeping after the person has left.
+     */
+    public function toggleContact(Request $request, Response $response, string $id = '0', string $contactId = '0'): Response
+    {
+        $customerId = (int)$id;
+        $repo       = new CustomerContactRepository();
+        $contact    = $repo->find((int)$contactId);
+
+        if ($contact === null || (int)$contact['customer_id'] !== $customerId) {
+            Session::flash('error', 'That contact is not on this customer.');
+            return $response->redirect('/customers/' . $customerId . '#contacts');
+        }
+
+        $repo->setActive((int)$contactId, $customerId, !$contact['is_active']);
+
+        return $response->redirect('/customers/' . $customerId . '#contacts');
     }
 }

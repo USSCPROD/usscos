@@ -338,8 +338,12 @@ class CustomerService extends Service
 
         $tasks = (new \App\Repositories\TaskRepository())->getForRecord('customer', (int)$id);
 
+        // The other people at this account. The account's own contact is on $customer.
+        $contacts = (new \App\Repositories\CustomerContactRepository())->forCustomer((int)$id);
+
         return [
             'customer'     => $customer,
+            'contacts'     => $contacts,
             'invoices'     => $invoices,
             'sales_orders' => $salesOrders,
             'payments'     => $payments,
