@@ -49,6 +49,15 @@ chown -R deploy:www-data storage public/uploads 2>/dev/null || true
 find storage public/uploads -type d -exec chmod 2775 {} + 2>/dev/null || true
 find storage public/uploads -type f -exec chmod 0664 {} + 2>/dev/null || true
 
+say "Running the tests"
+# Warn and continue, not a hard gate. A failing test should be impossible to miss, but
+# it must never be the reason an urgent fix cannot go out at five to five.
+#
+# They need pdo_sqlite (php8.3-sqlite3, added 1 Dec 2026) and build their own in-memory
+# fixtures — nothing here touches the live database.
+TEST_OUTPUT="$(php tests/run.php 2>&1)" && TESTS_OK=1 || TESTS_OK=0
+echo "$TEST_OUTPUT" | sed 's/^/    /'
+
 say "Reloading PHP-FPM"
 sudo systemctl reload php8.3-fpm
 
@@ -60,6 +69,17 @@ if [[ -n "$(git --no-pager diff --name-only "$BEFORE" "$AFTER" -- database/migra
     git --no-pager diff --name-only "$BEFORE" "$AFTER" -- database/migrations | sed 's/^/       /'
     echo
     echo "     Back up first, then run:  php database/migrate.php"
+fi
+
+if [[ "$TESTS_OK" -eq 0 ]]; then
+    # Last, and loud: the final thing on screen is what gets read. Said after the
+    # deploy because the deploy already happened — this is a warning, not a result.
+    echo
+    echo "  ╔══════════════════════════════════════════════════════════════╗"
+    echo "  ║  TESTS FAILED — deployed anyway, as configured.              ║"
+    echo "  ║  Scroll up for which, or run:  php tests/run.php             ║"
+    echo "  ╚══════════════════════════════════════════════════════════════╝"
+    echo
 fi
 
 say "Deployed."
