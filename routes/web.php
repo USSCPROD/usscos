@@ -141,6 +141,7 @@ Router::group(['middleware' => ['auth', 'company', 'internal', 'warehouse', 'csr
 
     // Contacts: the other people at a customer. The method's parameter names must match
     // the placeholders exactly - they are spread as named arguments.
+    Router::post('/customers/{id}/profile',                       [CustomerController::class, 'saveProfile'])->name('customers.profile.save');
     Router::post('/customers/{id}/contacts',                      [CustomerController::class, 'storeContact'])->name('customers.contacts.store');
     Router::post('/customers/{id}/contacts/{contactId}/edit',     [CustomerController::class, 'updateContact'])->name('customers.contacts.update');
     Router::post('/customers/{id}/contacts/{contactId}/toggle',   [CustomerController::class, 'toggleContact'])->name('customers.contacts.toggle');

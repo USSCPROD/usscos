@@ -332,6 +332,10 @@ $ciVal  = 'padding:.45rem .9rem;font-size:.9rem;font-weight:600;text-align:right
                     style="padding:.75rem 1.25rem;font-size:.875rem;font-weight:600;border:none;background:none;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-2px;color:#6b7280">
                     Contacts <?php if (!empty($contacts)): ?><span style="font-size:.75rem;background:#222b59;color:#fff;border-radius:999px;padding:.1rem .5rem;margin-left:.3rem"><?= count($contacts) ?></span><?php endif; ?>
                 </button>
+                <button type="button" id="tab-profile" onclick="switchTab('profile')"
+                    style="padding:.75rem 1.25rem;font-size:.875rem;font-weight:600;border:none;background:none;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-2px;color:#6b7280">
+                    Profile
+                </button>
                 <button type="button" id="tab-all" onclick="switchTab('all')"
                     style="padding:.75rem 1.25rem;font-size:.875rem;font-weight:600;border:none;background:none;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-2px;color:#6b7280">
                     All Activity
@@ -512,6 +516,149 @@ $ciVal  = 'padding:.45rem .9rem;font-size:.9rem;font-weight:600;text-align:right
                         <?= view('customers._contact_fields', ['ct' => [], 'roleLabels' => $roleLabels]) ?>
                         <div style="display:flex;justify-content:flex-end;margin-top:.6rem">
                             <button type="submit" class="btn btn--primary btn--sm">Add contact</button>
+                        </div>
+                    </form>
+                </details>
+            </div>
+
+            <!-- Application profile tab -->
+            <?php
+            /* What this customer marks, with what, and when they buy it. The order
+               history says what was bought; it cannot say that their fields are
+               synthetic or that they run a robot, and that is what a rep needs before
+               picking up the phone.
+
+               $optKey/$optLabel and $fieldKey below, never $val: a foreach key that
+               shadows a helper closure's name is the fault recorded in CLAUDE.md. */
+            $profileRepo = \App\Repositories\CustomerProfileRepository::class;
+            $ap          = $app_profile ?? null;
+            $apEmpty     = $profileRepo::isEmpty($ap);
+            ?>
+            <div id="panel-profile" style="display:none">
+
+                <?php if ($apEmpty): ?>
+                    <div style="padding:1.5rem 1.25rem;border-bottom:1px solid #e5e7eb;background:#fafafa;color:#6b7280;font-size:.9rem">
+                        Nothing recorded yet. Fill this in after a call and the next person
+                        to pick up this account knows what they run before they dial.
+                    </div>
+                <?php else: ?>
+                    <div style="padding:1.1rem 1.25rem;border-bottom:1px solid #e5e7eb">
+                        <table style="width:100%;border-collapse:collapse">
+                            <?php foreach ($profileRepo::LABELS as $fieldKey => $fieldLabel):
+                                $chosen = $profileRepo::labelsFor($fieldKey, $ap[$fieldKey] ?? []);
+                                if (!$chosen) continue;
+                            ?>
+                            <tr>
+                                <td style="padding:.35rem 1rem .35rem 0;font-size:.78rem;text-transform:uppercase;letter-spacing:.04em;color:#6b7280;vertical-align:top;width:170px">
+                                    <?= e($fieldLabel) ?>
+                                </td>
+                                <td style="padding:.35rem 0;font-size:.9rem;color:#111">
+                                    <?php foreach ($chosen as $one): ?>
+                                        <span style="display:inline-block;background:#eef2ff;color:#222b59;border-radius:4px;padding:.12rem .5rem;margin:0 .25rem .25rem 0;font-size:.82rem"><?= e($one) ?></span>
+                                    <?php endforeach; ?>
+                                </td>
+                            </tr>
+                            <?php endforeach; ?>
+
+                            <?php foreach ([
+                                'colors'           => 'Colors',
+                                'equipment_detail' => 'Equipment detail',
+                                'field_count'      => 'Fields / sites',
+                                'competitor_brand' => 'Buys today from',
+                                'buying_pattern'   => 'Buying pattern',
+                            ] as $fieldKey => $fieldLabel):
+                                $text = trim((string)($ap[$fieldKey] ?? ''));
+                                if ($text === '') continue;
+                            ?>
+                            <tr>
+                                <td style="padding:.35rem 1rem .35rem 0;font-size:.78rem;text-transform:uppercase;letter-spacing:.04em;color:#6b7280;vertical-align:top">
+                                    <?= e($fieldLabel) ?>
+                                </td>
+                                <td style="padding:.35rem 0;font-size:.9rem;color:#111"><?= e($text) ?></td>
+                            </tr>
+                            <?php endforeach; ?>
+                        </table>
+
+                        <?php if (trim((string)($ap['notes'] ?? '')) !== ''): ?>
+                            <div style="margin-top:.75rem;padding-top:.75rem;border-top:1px solid #f1f3f5;font-size:.9rem;color:#374151;line-height:1.6;white-space:pre-wrap"><?= e($ap['notes']) ?></div>
+                        <?php endif; ?>
+
+                        <?php
+                        $apWho  = trim((string)($ap['updated_by_first'] ?? '') . ' ' . (string)($ap['updated_by_last'] ?? ''));
+                        $apWhen = $ap['updated_at'] ?? '';
+                        if ($apWhen):
+                        ?>
+                        <p class="text-muted" style="margin:.75rem 0 0;font-size:.78rem">
+                            <?php /* Said plainly: a profile is somebody's answer on a day, and
+                                     how old it is changes how much to trust it. */ ?>
+                            Last updated <?= e(date('M j, Y', strtotime((string)$apWhen))) ?><?= $apWho !== '' ? ' by ' . e($apWho) : '' ?>.
+                        </p>
+                        <?php endif; ?>
+                    </div>
+                <?php endif; ?>
+
+                <details style="padding:1rem 1.25rem;background:#fafafa" <?= $apEmpty ? 'open' : '' ?>>
+                    <summary style="cursor:pointer;font-size:.85rem;font-weight:700;color:#0A3D91">
+                        <?= $apEmpty ? 'Fill in the profile' : 'Edit the profile' ?>
+                    </summary>
+
+                    <form method="POST" action="/customers/<?= (int)$c['id'] ?>/profile" style="margin-top:.9rem">
+                        <?= csrf_field() ?>
+
+                        <?php foreach ($profileRepo::LISTS as $fieldKey => $options):
+                            $chosen = (array)($ap[$fieldKey] ?? []);
+                        ?>
+                        <div style="margin-bottom:.9rem">
+                            <label class="form-label" style="font-size:.78rem"><?= e($profileRepo::LABELS[$fieldKey] ?? $fieldKey) ?></label>
+                            <div style="display:flex;flex-wrap:wrap;gap:.3rem .9rem;font-size:.88rem">
+                                <?php foreach ($options as $optKey => $optLabel): ?>
+                                    <label style="display:inline-flex;align-items:center;gap:.3rem;cursor:pointer">
+                                        <input type="checkbox" name="<?= e($fieldKey) ?>[]" value="<?= e($optKey) ?>"
+                                               <?= in_array($optKey, $chosen, true) ? 'checked' : '' ?>>
+                                        <?= e($optLabel) ?>
+                                    </label>
+                                <?php endforeach; ?>
+                            </div>
+                        </div>
+                        <?php endforeach; ?>
+
+                        <table style="width:100%;border-collapse:collapse">
+                            <tr>
+                                <td style="width:50%;padding:.25rem .4rem .25rem 0;vertical-align:top">
+                                    <label class="form-label" style="font-size:.78rem">Colors</label>
+                                    <input class="form-input" name="colors" placeholder="White, Carolina blue…" value="<?= e((string)($ap['colors'] ?? '')) ?>">
+                                </td>
+                                <td style="width:50%;padding:.25rem 0 .25rem .4rem;vertical-align:top">
+                                    <label class="form-label" style="font-size:.78rem">Equipment detail</label>
+                                    <input class="form-input" name="equipment_detail" placeholder="Robot make and model, sprayer…" value="<?= e((string)($ap['equipment_detail'] ?? '')) ?>">
+                                </td>
+                            </tr>
+                            <tr>
+                                <td style="padding:.25rem .4rem .25rem 0;vertical-align:top">
+                                    <label class="form-label" style="font-size:.78rem">Fields / sites</label>
+                                    <input class="form-input" name="field_count" placeholder="About 12" value="<?= e((string)($ap['field_count'] ?? '')) ?>">
+                                </td>
+                                <td style="padding:.25rem 0 .25rem .4rem;vertical-align:top">
+                                    <label class="form-label" style="font-size:.78rem">Buys today from</label>
+                                    <input class="form-input" name="competitor_brand" placeholder="If they buy elsewhere" value="<?= e((string)($ap['competitor_brand'] ?? '')) ?>">
+                                </td>
+                            </tr>
+                            <tr>
+                                <td colspan="2" style="padding:.25rem 0;vertical-align:top">
+                                    <label class="form-label" style="font-size:.78rem">Buying pattern</label>
+                                    <input class="form-input" name="buying_pattern" placeholder="Every March, before the season" value="<?= e((string)($ap['buying_pattern'] ?? '')) ?>">
+                                </td>
+                            </tr>
+                            <tr>
+                                <td colspan="2" style="padding:.25rem 0;vertical-align:top">
+                                    <label class="form-label" style="font-size:.78rem">Notes</label>
+                                    <textarea class="form-input" name="notes" rows="3" style="resize:vertical"><?= e((string)($ap['notes'] ?? '')) ?></textarea>
+                                </td>
+                            </tr>
+                        </table>
+
+                        <div style="display:flex;justify-content:flex-end;margin-top:.7rem">
+                            <button type="submit" class="btn btn--primary btn--sm">Save profile</button>
                         </div>
                     </form>
                 </details>
@@ -820,8 +967,9 @@ if (window.location.hash === '#notes') _activeTab = 'notes';
 // Saving a contact redirects back to #contacts, so the page reopens on that tab
 // instead of dropping the person back on Notes with no sign anything happened.
 if (window.location.hash === '#contacts') _activeTab = 'contacts';
+if (window.location.hash === '#profile')  _activeTab = 'profile';
 function switchTab(name) {
-    var tabs = ['notes','contacts','all','invoices','salesorders','quotes','payments','tasks'];
+    var tabs = ['notes','contacts','profile','all','invoices','salesorders','quotes','payments','tasks'];
     var active = '#0A3D91', inactive = '#6b7280';
     tabs.forEach(function(t) {
         var btn   = document.getElementById('tab-' + t);

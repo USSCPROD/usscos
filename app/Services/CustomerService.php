@@ -341,9 +341,15 @@ class CustomerService extends Service
         // The other people at this account. The account's own contact is on $customer.
         $contacts = (new \App\Repositories\CustomerContactRepository())->forCustomer((int)$id);
 
+        // What they mark, with what, and when they buy. null when nobody has filled
+        // one in, which the view shows as unknown rather than as empty answers.
+        $profile_app = (new \App\Repositories\CustomerProfileRepository())->forCustomer((int)$id);
+
         return [
             'customer'     => $customer,
             'contacts'     => $contacts,
+            // `profile` is already taken by the buying-pattern aggregates above.
+            'app_profile'  => $profile_app,
             'invoices'     => $invoices,
             'sales_orders' => $salesOrders,
             'payments'     => $payments,

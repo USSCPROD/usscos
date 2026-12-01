@@ -12,6 +12,7 @@ use App\Core\Database;
 use App\Core\Session;
 use App\Repositories\CustomerContactRepository;
 use App\Repositories\CustomerPriceRepository;
+use App\Repositories\CustomerProfileRepository;
 use App\Repositories\CustomerRepository;
 use App\Services\Activity;
 use App\Services\CustomerService;
@@ -361,5 +362,32 @@ class CustomerController extends Controller
         $repo->setActive((int)$contactId, $customerId, !$contact['is_active']);
 
         return $response->redirect('/customers/' . $customerId . '#contacts');
+    }
+
+    /**
+     * The application profile: what they mark, with what, and when they buy.
+     *
+     * One save for the whole panel. The repository drops any option it does not
+     * recognise, so a hand-posted value cannot put junk in the JSON.
+     */
+    public function saveProfile(Request $request, Response $response, string $id = '0'): Response
+    {
+        $customerId = (int)$id;
+
+        (new CustomerProfileRepository())->save(
+            $customerId,
+            $_POST,
+            (int)(Auth::user()['id'] ?? 0) ?: null
+        );
+
+        Activity::log(
+            'customer.profile_saved',
+            'Updated the application profile.',
+            ['subject_type' => 'Customer', 'subject_id' => $customerId, 'customer_id' => $customerId]
+        );
+
+        Session::flash('success', 'Profile saved.');
+
+        return $response->redirect('/customers/' . $customerId . '#profile');
     }
 }
