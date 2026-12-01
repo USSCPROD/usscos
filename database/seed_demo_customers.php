@@ -473,7 +473,9 @@ try {
                     $i === 0 ? 'Call about the spring order' : 'Send the updated price list',
                     MARK . ' — sample task.',
                     $customerId, $userId,
-                    $i === 0 ? 'high' : 'normal',
+                    // tasks.priority is low|medium|high|urgent — there is no 'normal'
+                    // here, though customer_issues does use that word.
+                    $i === 0 ? 'high' : 'medium',
                     'open',
                     date('Y-m-d', strtotime('+' . (1 + $i * 6) . ' days')),
                     $userId,
