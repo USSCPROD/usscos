@@ -1,4 +1,18 @@
 <?php
+/*
+ * Menu items for things that are planned but not built.
+ *
+ * Reports, Banking, Payroll, Production, AI Assistant and Settings had links in this
+ * menu with no route behind them, so clicking one gave a 404 — which reads as "the
+ * system is broken" rather than "that part is not written yet", and did it in front of
+ * whoever happened to click.
+ *
+ * The markup is kept rather than deleted: each is a real intention, and this is one
+ * word away from coming back. Flip this to true as each one gets a page, or better,
+ * move the item out of the guard when its route exists.
+ */
+$showUnbuilt = false;
+
 if (\App\Services\CompanyAccess::current() !== 'ussc') {
     ?>
     <div style="padding:1rem"><strong>Technical Coatings</strong></div>
@@ -273,6 +287,7 @@ function isActiveExcept(string $prefix, array $children): string {
         <span class="sidebar__link-text">Vendors</span>
     </a>
 
+    <?php if ($showUnbuilt): /* Production — no route yet */ ?>
     <a href="/production" class="sidebar__link <?= isActive('/production') ?>">
         <svg class="sidebar__icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
             <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
@@ -280,6 +295,7 @@ function isActiveExcept(string $prefix, array $children): string {
         </svg>
         <span class="sidebar__link-text">Production</span>
     </a>
+    <?php endif; ?>
 
     <!-- Finance -->
     <div class="sidebar__section-label">Finance</div>
@@ -291,19 +307,23 @@ function isActiveExcept(string $prefix, array $children): string {
         <span class="sidebar__link-text">Accounting</span>
     </a>
 
+    <?php if ($showUnbuilt): /* Banking — no route yet */ ?>
     <a href="/banking" class="sidebar__link <?= isActive('/banking') ?>">
         <svg class="sidebar__icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
             <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/>
         </svg>
         <span class="sidebar__link-text">Banking</span>
     </a>
+    <?php endif; ?>
 
+    <?php if ($showUnbuilt): /* Payroll — no route yet */ ?>
     <a href="/payroll" class="sidebar__link <?= isActive('/payroll') ?>">
         <svg class="sidebar__icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
             <path stroke-linecap="round" stroke-linejoin="round" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/>
         </svg>
         <span class="sidebar__link-text">Payroll</span>
     </a>
+    <?php endif; ?>
 
     <?php endif; // end Operations + Finance, internal roles only ?>
 
@@ -311,12 +331,14 @@ function isActiveExcept(string $prefix, array $children): string {
     <?php if (!$restricted): ?>
     <div class="sidebar__section-label">Tools</div>
 
+    <?php if ($showUnbuilt): /* Reports — no route yet */ ?>
     <a href="/reports" class="sidebar__link <?= isActive('/reports') ?>">
         <svg class="sidebar__icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
             <path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
         </svg>
         <span class="sidebar__link-text">Reports</span>
     </a>
+    <?php endif; ?>
 
     <a href="/documents" class="sidebar__link <?= isActive('/documents') ?>">
         <svg class="sidebar__icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
@@ -325,12 +347,14 @@ function isActiveExcept(string $prefix, array $children): string {
         <span class="sidebar__link-text">Documents</span>
     </a>
 
+    <?php if ($showUnbuilt): /* AI Assistant — no route yet */ ?>
     <a href="/ai" class="sidebar__link <?= isActive('/ai') ?>">
         <svg class="sidebar__icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
             <path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/>
         </svg>
         <span class="sidebar__link-text">AI Assistant</span>
     </a>
+    <?php endif; ?>
 
     <!--
         The storefront, which lives at /shop on this host. The old href was /website,
@@ -364,6 +388,7 @@ function isActiveExcept(string $prefix, array $children): string {
         <span class="sidebar__link-text">Admin</span>
     </a>
 
+    <?php if ($showUnbuilt): /* Settings — no route yet */ ?>
     <a href="/settings" class="sidebar__link <?= isActive('/settings') ?>">
         <svg class="sidebar__icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
             <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
@@ -371,6 +396,7 @@ function isActiveExcept(string $prefix, array $children): string {
         </svg>
         <span class="sidebar__link-text">Settings</span>
     </a>
+    <?php endif; ?>
     <?php endif; // end Tools ?>
 
     <?php if ($restricted): ?>
