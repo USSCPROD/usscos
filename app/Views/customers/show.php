@@ -313,6 +313,84 @@ $ciVal  = 'padding:.45rem .9rem;font-size:.9rem;font-weight:600;text-align:right
                 <?php else: ?>
                     <p class="text-muted text-sm">Same as billing / not set.</p>
                 <?php endif; ?>
+
+                <?php
+                /* Other places this customer takes delivery. Here, in the Address tab,
+                   rather than as an eleventh tab across the top: addresses belong with
+                   addresses, and the person looking for one is already here.
+
+                   The account's ship-to above is not in this list — it is always
+                   offered on an order, and it is edited on the customer record. */
+                $locs = $locations ?? [];
+                ?>
+                <div id="locations" style="margin-top:1.5rem;padding-top:1.1rem;border-top:1px solid #e5e7eb">
+                    <div style="font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#6b7280;margin-bottom:.5rem">
+                        Other Ship-To Locations
+                        <?php if (!empty($locs)): ?><span style="color:#9ca3af">(<?= count($locs) ?>)</span><?php endif; ?>
+                    </div>
+
+                    <?php if (empty($locs)): ?>
+                        <p class="text-muted text-sm" style="margin:0 0 .75rem">
+                            None. Add the schools, yards or stores this account ships to and they
+                            can be picked on a quote or an order instead of typed out.
+                        </p>
+                    <?php else: ?>
+                        <?php foreach ($locs as $loc):
+                            $locGone = !$loc['is_active'];
+                            $locCity = trim(trim(($loc['city'] ?? '') . ', ' . ($loc['state'] ?? '') . ' ' . ($loc['postal_code'] ?? '')), ' ,');
+                        ?>
+                        <div style="border:1px solid #e5e7eb;border-radius:6px;padding:.6rem .75rem;margin-bottom:.5rem;background:<?= $locGone ? '#fafafa' : '#fff' ?>;<?= $locGone ? 'opacity:.65' : '' ?>">
+                            <div style="display:flex;align-items:center;gap:.4rem;flex-wrap:wrap">
+                                <span style="font-weight:600;font-size:.88rem;color:#111"><?= e($loc['label']) ?></span>
+                                <?php if (!empty($loc['is_default'])): ?><span class="badge badge--info">Default</span><?php endif; ?>
+                                <?php if ($locGone): ?><span class="badge badge--neutral">Closed</span><?php endif; ?>
+                            </div>
+                            <div style="font-size:.84rem;color:#374151;line-height:1.5;margin-top:.2rem">
+                                <?php if (!empty($loc['attn'])): ?><?= e($loc['attn']) ?><br><?php endif; ?>
+                                <?php if (!empty($loc['address_1'])): ?><?= e($loc['address_1']) ?><br><?php endif; ?>
+                                <?php if (!empty($loc['address_2'])): ?><?= e($loc['address_2']) ?><br><?php endif; ?>
+                                <?php if ($locCity !== ''): ?><?= e($locCity) ?><?php endif; ?>
+                                <?php if (!empty($loc['country'])): ?><br><?= e($loc['country']) ?><?php endif; ?>
+                            </div>
+                            <?php if (!empty($loc['phone'])): ?>
+                                <div style="font-size:.84rem;margin-top:.15rem"><a href="tel:<?= e($loc['phone']) ?>"><?= e($loc['phone']) ?></a></div>
+                            <?php endif; ?>
+                            <?php if (!empty($loc['notes'])): ?>
+                                <?php /* Delivery instructions belong to the place, not to
+                                         one order: "box truck only", "gate code 4417". */ ?>
+                                <div style="font-size:.82rem;color:#92400e;background:#fffbeb;border:1px solid #fde68a;border-radius:4px;padding:.35rem .5rem;margin-top:.35rem;white-space:pre-wrap"><?= e($loc['notes']) ?></div>
+                            <?php endif; ?>
+
+                            <details style="margin-top:.4rem">
+                                <summary style="cursor:pointer;font-size:.78rem;color:#6b7280">Edit</summary>
+                                <form method="POST" action="/customers/<?= (int)$c['id'] ?>/locations/<?= (int)$loc['id'] ?>/edit" style="margin-top:.5rem">
+                                    <?= csrf_field() ?>
+                                    <?= view('customers._location_fields', ['loc' => $loc]) ?>
+                                    <div style="display:flex;justify-content:flex-end;margin-top:.5rem">
+                                        <button type="submit" class="btn btn--primary btn--sm">Save</button>
+                                    </div>
+                                </form>
+                                <form method="POST" action="/customers/<?= (int)$c['id'] ?>/locations/<?= (int)$loc['id'] ?>/toggle" style="margin-top:.35rem;text-align:right">
+                                    <?= csrf_field() ?>
+                                    <button type="submit" class="btn btn--secondary btn--sm"><?= $locGone ? 'Reopen' : 'Mark closed' ?></button>
+                                </form>
+                            </details>
+                        </div>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+
+                    <details style="margin-top:.4rem">
+                        <summary style="cursor:pointer;font-size:.82rem;font-weight:700;color:#0A3D91">+ Add a location</summary>
+                        <form method="POST" action="/customers/<?= (int)$c['id'] ?>/locations" style="margin-top:.6rem">
+                            <?= csrf_field() ?>
+                            <?= view('customers._location_fields', ['loc' => []]) ?>
+                            <div style="display:flex;justify-content:flex-end;margin-top:.5rem">
+                                <button type="submit" class="btn btn--primary btn--sm">Add location</button>
+                            </div>
+                        </form>
+                    </details>
+                </div>
+
             </div>
 
         </div>
@@ -1072,6 +1150,9 @@ if (window.location.hash === '#notes') _activeTab = 'notes';
 if (window.location.hash === '#contacts') _activeTab = 'contacts';
 if (window.location.hash === '#profile')  _activeTab = 'profile';
 if (window.location.hash === '#issues')   _activeTab = 'issues';
+// Saving a location returns to #locations, which lives in the Address info tab on
+// the left - without this the page comes back on Contact and looks like nothing saved.
+if (window.location.hash === '#locations') { try { switchInfoTab('address'); } catch (e) {} }
 function switchTab(name) {
     var tabs = ['notes','contacts','profile','issues','all','invoices','salesorders','quotes','payments','tasks'];
     var active = '#0A3D91', inactive = '#6b7280';

@@ -150,6 +150,9 @@ Router::group(['middleware' => ['auth', 'company', 'internal', 'warehouse', 'csr
     Router::post('/issues/{id}/edit',            [IssueController::class, 'update'])->name('issues.update');
     Router::post('/issues/{id}/update',          [IssueController::class, 'addUpdate'])->name('issues.addupdate');
 
+    Router::post('/customers/{id}/locations',                     [CustomerController::class, 'storeLocation'])->name('customers.locations.store');
+    Router::post('/customers/{id}/locations/{locationId}/edit',   [CustomerController::class, 'updateLocation'])->name('customers.locations.update');
+    Router::post('/customers/{id}/locations/{locationId}/toggle', [CustomerController::class, 'toggleLocation'])->name('customers.locations.toggle');
     Router::post('/customers/{id}/profile',                       [CustomerController::class, 'saveProfile'])->name('customers.profile.save');
     Router::post('/customers/{id}/contacts',                      [CustomerController::class, 'storeContact'])->name('customers.contacts.store');
     Router::post('/customers/{id}/contacts/{contactId}/edit',     [CustomerController::class, 'updateContact'])->name('customers.contacts.update');

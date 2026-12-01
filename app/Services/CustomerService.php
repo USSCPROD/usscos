@@ -345,6 +345,9 @@ class CustomerService extends Service
         // one in, which the view shows as unknown rather than as empty answers.
         $profile_app = (new \App\Repositories\CustomerProfileRepository())->forCustomer((int)$id);
 
+        // Other delivery addresses. The account's own ship-to is on $customer.
+        $locations = (new \App\Repositories\CustomerLocationRepository())->forCustomer((int)$id);
+
         // Complaints and shipping problems, open ones first.
         $issues = (new \App\Repositories\CustomerIssueRepository())->forCustomer((int)$id);
 
@@ -354,6 +357,7 @@ class CustomerService extends Service
             // `profile` is already taken by the buying-pattern aggregates above.
             'app_profile'  => $profile_app,
             'issues'       => $issues,
+            'locations'    => $locations,
             'invoices'     => $invoices,
             'sales_orders' => $salesOrders,
             'payments'     => $payments,

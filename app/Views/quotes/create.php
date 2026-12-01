@@ -112,6 +112,12 @@ $currentUser = \App\Core\Auth::user();
                 <div id="shipSameBox" style="padding:.75rem 1rem;min-height:110px;background:#f8f9fb;border:1px solid #d1d5db;border-radius:6px;font-size:.9rem;color:#9ca3af">
                     Same as billing address
                 </div>
+                                <?php /* Saved ship-to locations. Hidden until a customer is chosen and
+                         they have some: an empty dropdown on every quote is clutter, and
+                         most accounts ship to one place. */ ?>
+                <select id="shipLocationPicker" style="<?= qInpStyle() ?>;display:none;margin-bottom:.4rem">
+                    <option value="">— Pick a saved location —</option>
+                </select>
                 <div id="shipEditBox" style="display:none">
                     <div style="display:flex;flex-direction:column;gap:.4rem">
                         <input type="text" name="ship_name"      placeholder="Name / Attn"  style="<?= qInpStyle() ?>">
@@ -124,6 +130,7 @@ $currentUser = \App\Core\Auth::user();
                         </div>
                     </div>
                 </div>
+                <div id="shipLocationNote" style="display:none;font-size:.82rem;color:#92400e;background:#fffbeb;border:1px solid #fde68a;border-radius:4px;padding:.4rem .55rem;margin-top:.4rem;white-space:pre-wrap"></div>
             </td>
         </tr>
     </table>
@@ -505,6 +512,7 @@ function qThStyle(): string {
             billBox.innerHTML='<span style="color:#9ca3af">Select a customer above</span>';
             oppSelect.innerHTML='<option value="">— Select customer first —</option>';
             oppSelect.disabled=true; oppSelect.style.color='#6b7280';
+            renderShipLocations([]);
             csearch.focus();
         });
         fetch('/customers/'+c.id+'/json').then(r=>r.json()).then(cd=>{
@@ -515,6 +523,7 @@ function qThStyle(): string {
             if(cd.bill_city) h+='<br>'+esc(cd.bill_city)+(cd.bill_state?', '+esc(cd.bill_state):'')+' '+esc(cd.bill_zip||'');
             if(cd.phone) h+='<br><span style="color:#9ca3af">'+esc(cd.phone)+'</span>';
             billBox.innerHTML=h;
+            renderShipLocations(cd.locations);
             if(cd.payment_term_id){
                 const sel=document.querySelector('[name="payment_term_id"]');
                 if(sel) sel.value=cd.payment_term_id;
@@ -642,6 +651,67 @@ sel.innerHTML='<option value="">— None —</option>';
 })();
 
 
+
+
+    /*
+     * Ship-to locations.
+     *
+     * The dropdown FILLS the address fields; it does not replace them, and the order
+     * stores the address it was given rather than a pointer to the location. An order
+     * shipped to an address has to still say that address in five years, after somebody
+     * has edited or closed the location it came from.
+     */
+    let _shipLocations = [];
+
+    function renderShipLocations(list) {
+        _shipLocations = Array.isArray(list) ? list : [];
+        const sel = document.getElementById('shipLocationPicker');
+        if (!sel) return;
+
+        if (!_shipLocations.length) { sel.style.display = 'none'; return; }
+
+        /* Its own escaper on purpose: this block is appended to a page that defines
+           esc() more than once, in scopes that are not all the same one. Depending on
+           which esc() happens to be visible here is how a page breaks later. */
+        const escLoc = t => String(t == null ? '' : t)
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+
+        sel.innerHTML = '<option value="">— Pick a saved location —</option>' +
+            _shipLocations.map((l, i) =>
+                '<option value="' + i + '">' + escLoc(l.label) +
+                (l.city ? ' — ' + escLoc(l.city) + (l.state ? ', ' + escLoc(l.state) : '') : '') +
+                (l.is_default ? ' (default)' : '') + '</option>'
+            ).join('');
+        sel.style.display = '';
+    }
+
+    document.addEventListener('change', function (ev) {
+        if (!ev.target || ev.target.id !== 'shipLocationPicker') return;
+        const loc = _shipLocations[parseInt(ev.target.value, 10)];
+        if (!loc) return;
+
+        // Picking a location means shipping somewhere other than the billing address.
+        const same = document.getElementById('sameAsBilling');
+        if (same && same.checked) { same.checked = false; same.dispatchEvent(new Event('change')); }
+
+        const put = (name, value) => {
+            const el = document.querySelector('[name="' + name + '"]');
+            if (el) el.value = value || '';
+        };
+        put('ship_name',      loc.attn || loc.label);
+        put('ship_address_1', loc.address_1);
+        put('ship_address_2', loc.address_2);
+        put('ship_city',      loc.city);
+        put('ship_state',     loc.state);
+        put('ship_zip',       loc.postal_code);
+
+        // Delivery instructions belong to the place. Surfaced where the person filling
+        // the order will see them, not left on a screen nobody opens while ordering.
+        if (loc.notes) {
+            const box = document.getElementById('shipLocationNote');
+            if (box) { box.textContent = loc.notes; box.style.display = ''; }
+        }
+    });
 
 </script>
 

@@ -12,6 +12,7 @@ use App\Core\Database;
 use App\Core\Session;
 use App\Repositories\CustomerContactRepository;
 use App\Repositories\CustomerPriceRepository;
+use App\Repositories\CustomerLocationRepository;
 use App\Repositories\CustomerProfileRepository;
 use App\Repositories\CustomerRepository;
 use App\Services\Activity;
@@ -166,7 +167,14 @@ class CustomerController extends Controller
         } catch (\RuntimeException) {
             return $this->json([]);
         }
-        return $this->json($data['customer']);
+        /*
+         * The order forms fetch this when a customer is chosen, and use `locations` to
+         * fill the ship-to block. Active ones only: a closed site should not be
+         * offered, while the orders that went there stay readable.
+         */
+        return $this->json($data['customer'] + [
+            'locations' => (new CustomerLocationRepository())->pickerFor((int)$id),
+        ]);
     }
 
     /**
@@ -389,5 +397,68 @@ class CustomerController extends Controller
         Session::flash('success', 'Profile saved.');
 
         return $response->redirect('/customers/' . $customerId . '#profile');
+    }
+    // ── Ship-to locations ───────────────────────────────────────────────────
+    //
+    // The other places a customer takes delivery. The account's own ship-to stays on
+    // the customer record and is not one of these.
+
+    public function storeLocation(Request $request, Response $response, string $id = '0'): Response
+    {
+        $customerId = (int)$id;
+
+        if (trim((string)($_POST['label'] ?? '')) === '') {
+            Session::flash('error', 'A location needs a name — it is what people pick from the list.');
+            return $response->redirect('/customers/' . $customerId . '#locations');
+        }
+
+        (new CustomerLocationRepository())->create($customerId, $_POST, (int)(Auth::user()['id'] ?? 0) ?: null);
+
+        Activity::log(
+            'customer.location_added',
+            'Added ship-to location: ' . trim((string)$_POST['label']) . '.',
+            ['subject_type' => 'Customer', 'subject_id' => $customerId, 'customer_id' => $customerId]
+        );
+
+        return $response->redirect('/customers/' . $customerId . '#locations');
+    }
+
+    public function updateLocation(Request $request, Response $response, string $id = '0', string $locationId = '0'): Response
+    {
+        $customerId = (int)$id;
+        $repo       = new CustomerLocationRepository();
+        $location   = $repo->find((int)$locationId);
+
+        // Scoped to this customer, so an id from another account cannot be edited by
+        // changing the number in the address bar.
+        if ($location === null || (int)$location['customer_id'] !== $customerId) {
+            Session::flash('error', 'That location is not on this customer.');
+            return $response->redirect('/customers/' . $customerId . '#locations');
+        }
+
+        if (trim((string)($_POST['label'] ?? '')) === '') {
+            Session::flash('error', 'A location needs a name.');
+            return $response->redirect('/customers/' . $customerId . '#locations');
+        }
+
+        $repo->update((int)$locationId, $customerId, $_POST);
+
+        return $response->redirect('/customers/' . $customerId . '#locations');
+    }
+
+    public function toggleLocation(Request $request, Response $response, string $id = '0', string $locationId = '0'): Response
+    {
+        $customerId = (int)$id;
+        $repo       = new CustomerLocationRepository();
+        $location   = $repo->find((int)$locationId);
+
+        if ($location === null || (int)$location['customer_id'] !== $customerId) {
+            Session::flash('error', 'That location is not on this customer.');
+            return $response->redirect('/customers/' . $customerId . '#locations');
+        }
+
+        $repo->setActive((int)$locationId, $customerId, !$location['is_active']);
+
+        return $response->redirect('/customers/' . $customerId . '#locations');
     }
 }
