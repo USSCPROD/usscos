@@ -9,9 +9,14 @@ $tabCount = ['unlinked' => $counts['unlinked'] ?? 0, 'linked' => $counts['linked
 ?>
 <div class="page-header">
     <div class="page-header__left">
-        <h1 class="page-title">Website accounts</h1>
-        <p class="page-subtitle">People who signed up on the website. Link each one to the customer it orders for:
-            that sets its prices, and linking to a parent covers its sub-accounts.</p>
+        <h1 class="page-title">Website logins</h1>
+        <?php /* NOT a separate kind of customer, and the old name said otherwise.
+                 Ordering online already creates a customer record — this list is only
+                 the sign-in credentials, and linking one says whose prices it gets. */ ?>
+        <p class="page-subtitle">Sign-ins people created on the website. There is no such thing as a
+            website customer: anyone who orders online is listed under <a href="/customers">Customers</a>
+            like everybody else. Linking a sign-in to its customer is what sets the prices it sees, and
+            linking to a parent covers its sub-accounts.</p>
     </div>
 </div>
 

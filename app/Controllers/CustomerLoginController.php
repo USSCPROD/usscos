@@ -44,7 +44,7 @@ class CustomerLoginController extends Controller
         $search = trim((string)$request->raw('q', ''));
 
         return $this->view('website_accounts.index', [
-            'title'  => 'Website accounts',
+            'title'  => 'Website logins',
             'logins' => $this->logins->listForStaff($filter, mb_substr($search, 0, 100)),
             'counts' => $this->logins->counts(),
             'filter' => $filter,
