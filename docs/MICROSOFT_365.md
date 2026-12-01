@@ -2,6 +2,18 @@
 
 Written 1 Dec 2026. Nothing below is built yet.
 
+> **Parked 1 Dec 2026.** Phase 1 is deferred — the plan is settled, the work is not
+> scheduled. Pick this up by reading this file; every decision in it is recorded with
+> its reasoning, so nothing needs re-deciding.
+>
+> **Do not have Shane create the client secret yet.** Its expiry clock starts the moment
+> it is made, and an expired secret stops every connected mailbox at once. The
+> registration and the secret belong at the start of the work, not before it. If he
+> wants to get ahead, the useful things to settle now are the tenant questions —
+> Conditional Access, whether user consent is permitted, and whether connecting should
+> be restricted to a sales group — because those can change the design and cost nothing
+> to ask early.
+
 Shane is the Microsoft 365 administrator. Every step that needs a tenant-level decision
 is his, and they are gathered in one place at the bottom so he can do them in a sitting.
 

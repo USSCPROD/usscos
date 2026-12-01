@@ -1,7 +1,8 @@
 # Feature Audit — 1 Dec 2026
 
 > Updated 1 Dec 2026: contacts (137), application profiles (138) and customer issues
-> (139) are now **built**. Microsoft 365 is the one first-release item still open. The table below is
+> (139) are now **built**. Microsoft 365 is the one first-release item still open, and is deliberately parked —
+> planned in `docs/MICROSOFT_365.md`, not scheduled. The table below is
 > left as it was found, with the status line corrected, so the gap list stays readable
 > as a record of where things stood.
 
