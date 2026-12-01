@@ -64,7 +64,7 @@ Most of the sales and order machinery is built. The gaps cluster in three places
 | Inventory and shipment visibility | **Built** | `product_stock`, locations, transfers, counts, fulfillment and `shipment_tracking`. |
 | Reorder reminders | **Built** | `/reorders` queue (migration 142). Derived from invoice cadence, overridable by a rep, confirmable with the customer — the source is shown, since the three are not equally good evidence. Snooze and mute per account. |
 | Seasonal account planning | **Built** | Seasonality detected from the months a customer actually buys in; a season beats the mean gap but never beats a person. Grouped by month on `/reorders` with a 45-day lead. |
-| Inactive and declining accounts | **Partial** | `SalesDashboardService::quiet()` flags 90 days silent. No "missed an expected order", no declining-volume detection. |
+| Inactive and declining accounts | **Built** | `/at-risk`: gone quiet, slowing down and spending less, kept apart as three signals. Silence measured against the account's own cadence, not a flat 90 days. Ranked by revenue at risk. |
 | Related product opportunities | **Missing** | No cross-sell or affinity logic. |
 | Customer issue tracking | **Built** | `customer_issues` + `customer_issue_updates` (migration 139): type, priority, owner, status, what was promised and by when, batch/lot, links to order, invoice and product, and a threaded update history. Queue at `/issues`; panel on the customer page. |
 
@@ -190,6 +190,42 @@ because the extract covers about two and a half years, so a month has had few ch
 repeat; it is not evidence that seasonality is rare here. Expect it to grow
 substantially once real history is imported — which is also the moment to re-check that
 these rules still behave.
+
+---
+
+## The anchor problem (1 Dec 2026)
+
+Both the reorder queue and the at-risk page have to answer "compared to when", and the
+honest answer is **not today**. The invoice import runs to **June 2026** at about 1,500
+invoices a month; every month after it holds a dozen or so — orders raised in USSCOS
+itself plus a few late rows.
+
+Measured against today, the last twelve months are half empty, and the whole book reads
+as having stopped buying and spending 40% less. That is a fact about the import and
+nothing about the business.
+
+`AccountRiskRepository::anchorDate()` therefore anchors on the last month of **dense**
+trading, judged against the median of the twelve busiest months. The page says which
+date it used, in words, at the top. Once the real history is imported the anchor lands
+on the current month and the rule stops mattering — but it should be re-checked then
+rather than assumed.
+
+Three bugs found by reading the output rather than the code, all of the same family —
+arithmetic that is correct and meaningless:
+
+- **`MAX(invoice_date)` as the anchor** put six near-empty months inside "the last
+  twelve", flagging 905 accounts as gone quiet. With the dense-month anchor: 318.
+- **A zero-day cadence.** BSN Sports has 7,000-odd invoices, so its mean gap rounds to
+  zero, and twice zero is zero — it was permanently "gone quiet" the moment it stopped
+  ordering for an afternoon. There is now a 30-day floor, and the screen says
+  "continuously" rather than "every 0 days".
+- **Unsigned silence.** `diff()->format('%a')` gives distance without direction, so an
+  account that had ordered *more recently* than the anchor was reported as 135 days
+  silent. Ordering since the anchor is zero days of silence.
+
+After all three: **318 gone quiet, 187 slowing, 355 spending less, $2.0M of last year's
+revenue not repeating** — about a tenth of a $20M business, which is the right order of
+magnitude for a figure like this.
 
 ---
 
