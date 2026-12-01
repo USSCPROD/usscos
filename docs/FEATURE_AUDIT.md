@@ -65,7 +65,7 @@ Most of the sales and order machinery is built. The gaps cluster in three places
 | Reorder reminders | **Built** | `/reorders` queue (migration 142). Derived from invoice cadence, overridable by a rep, confirmable with the customer — the source is shown, since the three are not equally good evidence. Snooze and mute per account. |
 | Seasonal account planning | **Built** | Seasonality detected from the months a customer actually buys in; a season beats the mean gap but never beats a person. Grouped by month on `/reorders` with a 45-day lead. |
 | Inactive and declining accounts | **Built** | `/at-risk`: gone quiet, slowing down and spending less, kept apart as three signals. Silence measured against the account's own cadence, not a flat 90 days. Ranked by revenue at risk. |
-| Related product opportunities | **Missing** | No cross-sell or affinity logic. |
+| Related product opportunities | **Built** | `product_affinity` (migration 143), rebuilt by `database/build_product_affinity.php`. "Worth asking about" on the customer page, with the evidence and the numbers behind each line. Profile gaps rank above statistics. |
 | Customer issue tracking | **Built** | `customer_issues` + `customer_issue_updates` (migration 139): type, priority, owner, status, what was promised and by when, batch/lot, links to order, invoice and product, and a threaded update history. Queue at `/issues`; panel on the customer page. |
 
 ## Microsoft 365
@@ -226,6 +226,40 @@ arithmetic that is correct and meaningless:
 After all three: **318 gone quiet, 187 slowing, 355 spending less, $2.0M of last year's
 revenue not repeating** — about a tenth of a $20M business, which is the right order of
 magnitude for a figure like this.
+
+---
+
+## Related products: what the numbers had to be stopped from doing
+
+Three failure modes, all of them the kind that produce a plausible screen:
+
+**Recommending the best-seller to everyone.** The fix is *lift* — how much more likely
+somebody is to buy B given they buy A, against how likely anyone is to buy B. A product
+nearly everybody buys has a lift near 1 and recommends itself to nobody.
+
+**Ranking by lift.** Lift is the right gate and the wrong sort order: the rarer the
+product, the higher it scores. Sorting by it put seven customers who buy every colour of
+iGo machine paint at the top of the book with a lift of 483. The list is ordered by
+**confidence** instead — the share of people who buy the anchor and also buy the
+suggestion — which is also the sentence a rep can say out loud: *"35 of the 54 customers
+who buy this also buy that."* The anchor needs 20 buyers and 10 in common before it is
+stored at all.
+
+**Doing it live.** Written as one query at page load it ran for **75 seconds** and
+returned a lift of 457 for a product with 288 buyers — wrong, and unreadable, because
+nothing in a stack of CTEs can be inspected halfway. It is now precomputed in plain PHP
+loops that print their working, in **0.33 seconds** for the whole book, and the page
+does an indexed lookup.
+
+Rebuild after any bulk import:
+
+```
+php database/build_product_affinity.php            # reports, writes nothing
+php database/build_product_affinity.php --commit
+```
+
+The page shows the date the patterns were computed, because an old table quietly
+recommending last year's range is the failure nobody notices.
 
 ---
 
