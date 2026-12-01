@@ -32,6 +32,18 @@ final class ReorderService
     /** Past this, a gap says the relationship lapsed rather than that it is slow. */
     private const MAX_INTERVAL_DAYS = 550;
 
+    /**
+     * Below this, there is no reorder to remind anybody about.
+     *
+     * The first run surfaced BSN SPORTS with 7,077 orders and a computed gap of zero
+     * days, and TRUMARK ordering "every 3 days". Those are not customers with a
+     * rhythm — they are continuous accounts, and the arithmetic on them produces an
+     * expected date of "the day they last ordered", which is noise dressed as a
+     * prompt. Somebody buying weekly does not need reminding; they need looking at
+     * when they STOP, which is the at-risk list's job.
+     */
+    private const MIN_INTERVAL_DAYS = 14;
+
     /** How far ahead the queue looks when showing what is coming. */
     public const HORIZON_DAYS = 30;
 
@@ -153,7 +165,11 @@ final class ReorderService
                 ->diff(new \DateTimeImmutable((string)$lastOrder))->days;
 
             if ($span > 0) {
-                $interval = (int)round($span / ($orderCount - 1));
+                $candidate = (int)round($span / ($orderCount - 1));
+
+                // Zero is what a high-volume account computes to, and it would make
+                // the expected date equal to the last order date.
+                $interval = $candidate >= self::MIN_INTERVAL_DAYS ? $candidate : null;
             }
         }
 
@@ -171,7 +187,10 @@ final class ReorderService
             $source   = in_array($row['source'] ?? '', ['rep', 'customer'], true)
                 ? (string)$row['source']
                 : 'rep';
-        } elseif ($interval !== null && $lastOrder !== null && $interval <= self::MAX_INTERVAL_DAYS) {
+        } elseif ($interval !== null
+                  && $lastOrder !== null
+                  && $interval >= self::MIN_INTERVAL_DAYS
+                  && $interval <= self::MAX_INTERVAL_DAYS) {
             $expected = (new \DateTimeImmutable((string)$lastOrder))
                 ->modify('+' . $interval . ' days')
                 ->format('Y-m-d');
@@ -186,9 +205,13 @@ final class ReorderService
                 'order_count'   => $orderCount,
                 'interval_days' => $interval,
                 'last_order_date' => $lastOrder,
-                'why_not'       => $orderCount < self::MIN_ORDERS
-                    ? 'Only ' . $orderCount . ' order' . ($orderCount === 1 ? '' : 's') . ' on record — not a rhythm yet'
-                    : 'No pattern in the orders we hold',
+                'why_not'       => match (true) {
+                    $orderCount < self::MIN_ORDERS => 'Only ' . $orderCount . ' order'
+                        . ($orderCount === 1 ? '' : 's') . ' on record — not a rhythm yet',
+                    $interval !== null && $interval < self::MIN_INTERVAL_DAYS =>
+                        'Orders continuously — nothing to remind anybody about',
+                    default => 'No pattern in the orders we hold',
+                },
                 'is_muted'      => $muted,
                 'snoozed_until' => $row['snoozed_until'] ?? null,
                 'notes'         => $row['notes'] ?? null,
