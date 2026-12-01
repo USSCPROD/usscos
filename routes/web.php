@@ -19,6 +19,7 @@ use App\Controllers\IssueController;
 use App\Controllers\LeadController;
 use App\Controllers\OpportunityController;
 use App\Controllers\QuoteController;
+use App\Controllers\ReorderController;
 use App\Controllers\PaymentController;
 use App\Controllers\ProductController;
 use App\Controllers\JobBinderController;
@@ -143,6 +144,12 @@ Router::group(['middleware' => ['auth', 'company', 'internal', 'warehouse', 'csr
 
     // Contacts: the other people at a customer. The method's parameter names must match
     // the placeholders exactly - they are spread as named arguments.
+    // Reorder reminders: who is due to buy again.
+    Router::get('/reorders',                     [ReorderController::class, 'index'])->name('reorders.index');
+    Router::post('/reorders/{id}',               [ReorderController::class, 'save'])->name('reorders.save');
+    Router::post('/reorders/{id}/snooze',        [ReorderController::class, 'snooze'])->name('reorders.snooze');
+    Router::post('/reorders/{id}/mute',          [ReorderController::class, 'mute'])->name('reorders.mute');
+
     // Customer issues: something went wrong and somebody here owns putting it right.
     Router::get('/issues',                       [IssueController::class, 'index'])->name('issues.index');
     Router::post('/issues',                      [IssueController::class, 'store'])->name('issues.store');

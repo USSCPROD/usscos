@@ -198,6 +198,13 @@ function isActiveExcept(string $prefix, array $children): string {
         <span class="sidebar__link-text">Tasks</span>
     </a>
 
+    <a href="/reorders" class="sidebar__link <?= isActive('/reorders') ?>">
+        <svg class="sidebar__icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+        </svg>
+        <span class="sidebar__link-text">Reorders</span>
+    </a>
+
     <a href="/issues" class="sidebar__link <?= isActive('/issues') ?>">
         <svg class="sidebar__icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
             <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M5 19h14a2 2 0 001.84-2.75L13.74 4a2 2 0 00-3.48 0l-7.1 12.25A2 2 0 004.99 19z"/>
