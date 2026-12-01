@@ -56,7 +56,7 @@ Most of the sales and order machinery is built. The gaps cluster in three places
 | Feature | Status | Where it stands |
 |---|---|---|
 | Connected order history | **Built** | Sales orders, invoices, line items with actual prices, returns, fulfillment and tracking. |
-| Quotes and revisions | **Partial** | Quotes, line items, customer pricing, freight, `expiry_date`, attachments, status. **No revision history** — editing a quote overwrites it, so an earlier quoted version is not preserved. |
+| Quotes and revisions | **Built** | Quotes, line items, customer pricing, freight, `expiry_date`, attachments, status, and revision history: an edit freezes the version it replaces into `quote_revisions` as a JSON snapshot (migration 140), with whether the customer was ever sent it. |
 | Quote-to-order tracking | **Built** | `quotes.sales_order_id`, convert route, `/opportunities/win-loss` with lost reasons. |
 | Customer pricing | **Built** | `customer_product_prices`, distributor links, payment terms, credit limit. Quantity breaks and a discount-approval threshold are not modelled. |
 | Product information access | **Built** | `product_documents`, images, components, packing rules. |
@@ -138,8 +138,8 @@ issues, search, permissions, dashboard — four items are not built:
 3. ~~**Customer issues** (complaints and shipping problems, owned and resolved)~~ — built 1 Dec 2026
 4. **Microsoft 365 email**
 
-And one is half-built: **quote revisions**, where the missing half is preserving the
-superseded version.
+~~And one is half-built: **quote revisions**~~ — built 1 Dec 2026. An edit now freezes
+the superseded version, and the history records which versions the customer was sent.
 
 The first three are each a table, a screen and a panel on the customer record. The
 fourth is a different size of job — an Entra registration, per-user OAuth, token
