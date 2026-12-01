@@ -94,6 +94,7 @@ Router::group(['middleware' => ['auth', 'company', 'internal', 'warehouse', 'csr
     Router::get('/quotes/create',             [QuoteController::class, 'create'])->name('quotes.create');
     Router::post('/quotes',                   [QuoteController::class, 'store'])->name('quotes.store');
     Router::get('/quotes/{id}',               [QuoteController::class, 'show'])->name('quotes.show');
+    Router::get('/quotes/{id}/revisions/{revisionNumber}', [QuoteController::class, 'revision'])->name('quotes.revision');
     Router::get('/quotes/{id}/edit',          [QuoteController::class, 'edit'])->name('quotes.edit');
     Router::post('/quotes/{id}/edit',         [QuoteController::class, 'update'])->name('quotes.update');
     Router::post('/quotes/{id}/status',          [QuoteController::class, 'updateStatus'])->name('quotes.status');

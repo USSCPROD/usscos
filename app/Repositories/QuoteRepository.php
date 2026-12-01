@@ -170,10 +170,23 @@ class QuoteRepository
                 tax_amount      = :tax_amount,
                 total_amount    = :total_amount,
                 memo            = :memo,
-                internal_notes  = :internal_notes
+                internal_notes  = :internal_notes,
+                revision_number = :revision_number,
+                -- An edit replaces what the customer was sent, so the new version is
+                -- unsent until somebody emails it again. Leaving the old timestamp
+                -- here would have the history claim a version went out that never did.
+                emailed_at      = NULL
             WHERE id = :id
         ");
         $stmt->execute(array_merge($data, [':id' => $id]));
+    }
+
+
+    /** Stamp the quote as sent. The current revision is the one the customer has. */
+    public function markEmailed(int $id): void
+    {
+        $stmt = $this->pdo->prepare('UPDATE quotes SET emailed_at = NOW() WHERE id = :id');
+        $stmt->execute([':id' => $id]);
     }
 
     public function setStatus(int $id, string $status, ?string $acceptedDate = null): void

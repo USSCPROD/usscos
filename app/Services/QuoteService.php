@@ -7,6 +7,7 @@ namespace App\Services;
 use App\Core\Database;
 use App\Repositories\OpportunityRepository;
 use App\Repositories\QuoteRepository;
+use App\Repositories\QuoteRevisionRepository;
 use App\Repositories\CustomerRepository;
 use App\Repositories\SalesOrderRepository;
 
@@ -16,6 +17,7 @@ class QuoteService
     private CustomerRepository    $customers;
     private SalesOrderRepository  $soRepo;
     private OpportunityRepository $opps;
+    private QuoteRevisionRepository $revisions;
 
     public function __construct()
     {
@@ -23,6 +25,7 @@ class QuoteService
         $this->customers = new CustomerRepository();
         $this->soRepo    = new SalesOrderRepository();
         $this->opps      = new OpportunityRepository();
+        $this->revisions = new QuoteRevisionRepository();
     }
 
     public function create(): array
@@ -131,40 +134,76 @@ class QuoteService
         ];
     }
 
-    public function update(int $id, array $post): void
+    public function update(int $id, array $post, ?int $userId = null): void
     {
         $lines  = $this->parseLines($post);
         $totals = $this->calcTotals($lines, (float)($post['tax_rate_pct'] ?? 0));
 
-        $this->quotes->update($id, [
-            ':po_number'       => ($post['po_number'] ?? '') ?: null,
-            ':payment_term_id' => ($post['payment_term_id'] ?? '') !== '' ? (int)$post['payment_term_id'] : null,
-            ':ship_via_id'     => ($post['ship_via_id'] ?? '') !== '' ? (int)$post['ship_via_id'] : null,
-            ':tax_rate_id'     => ($post['tax_rate_id'] ?? '') !== '' ? (int)$post['tax_rate_id'] : null,
-            ':quote_date'      => $post['quote_date'],
-            ':expiry_date'     => ($post['expiry_date'] ?? '') ?: null,
-            ':rep_id'          => ($post['rep_id'] ?? '') !== '' ? (int)$post['rep_id'] : null,
-            ':ship_name'       => ($post['ship_name'] ?? '') ?: null,
-            ':ship_address_1'  => ($post['ship_address_1'] ?? '') ?: null,
-            ':ship_address_2'  => ($post['ship_address_2'] ?? '') ?: null,
-            ':ship_city'       => ($post['ship_city'] ?? '') ?: null,
-            ':ship_state'      => ($post['ship_state'] ?? '') ?: null,
-            ':ship_zip'        => ($post['ship_zip'] ?? '') ?: null,
-            ':subtotal'        => $totals['subtotal'],
-            ':discount_amount' => $totals['discount'],
-            ':tax_amount'      => $totals['tax'],
-            ':total_amount'    => $totals['total'],
-            ':memo'            => ($post['memo'] ?? '') ?: null,
-            ':internal_notes'  => ($post['internal_notes'] ?? '') ?: null,
-        ]);
+        /*
+         * Freeze what is about to be replaced.
+         *
+         * Read BEFORE the write, and both inside one transaction: a snapshot taken
+         * afterwards would record the new version under the old number, which is worse
+         * than no history at all because it would look like history.
+         */
+        $before      = $this->quotes->findWithDetails($id);
+        $beforeLines = $before !== null ? $this->quotes->getLineItems($id) : [];
+        $revision    = (int)($before['revision_number'] ?? 1);
 
-        $this->quotes->replaceLineItems($id, $lines);
+        Database::beginTransaction();
+
+        try {
+            if ($before !== null) {
+                $this->revisions->snapshot($before, $beforeLines, $userId);
+            }
+
+            $this->quotes->update($id, [
+                ':po_number'       => ($post['po_number'] ?? '') ?: null,
+                ':payment_term_id' => ($post['payment_term_id'] ?? '') !== '' ? (int)$post['payment_term_id'] : null,
+                ':ship_via_id'     => ($post['ship_via_id'] ?? '') !== '' ? (int)$post['ship_via_id'] : null,
+                ':tax_rate_id'     => ($post['tax_rate_id'] ?? '') !== '' ? (int)$post['tax_rate_id'] : null,
+                ':quote_date'      => $post['quote_date'],
+                ':expiry_date'     => ($post['expiry_date'] ?? '') ?: null,
+                ':rep_id'          => ($post['rep_id'] ?? '') !== '' ? (int)$post['rep_id'] : null,
+                ':ship_name'       => ($post['ship_name'] ?? '') ?: null,
+                ':ship_address_1'  => ($post['ship_address_1'] ?? '') ?: null,
+                ':ship_address_2'  => ($post['ship_address_2'] ?? '') ?: null,
+                ':ship_city'       => ($post['ship_city'] ?? '') ?: null,
+                ':ship_state'      => ($post['ship_state'] ?? '') ?: null,
+                ':ship_zip'        => ($post['ship_zip'] ?? '') ?: null,
+                ':subtotal'        => $totals['subtotal'],
+                ':discount_amount' => $totals['discount'],
+                ':tax_amount'      => $totals['tax'],
+                ':total_amount'    => $totals['total'],
+                ':memo'            => ($post['memo'] ?? '') ?: null,
+                ':internal_notes'  => ($post['internal_notes'] ?? '') ?: null,
+                ':revision_number' => $revision + 1,
+            ]);
+
+            $this->quotes->replaceLineItems($id, $lines);
+
+            Database::commit();
+        } catch (\Throwable $e) {
+            Database::rollback();
+            throw $e;
+        }
 
         // Keep opportunity value in sync
         $quote = $this->quotes->findWithDetails($id);
         if ($quote && !empty($quote['opportunity_id'])) {
             $this->opps->updateValue((int)$quote['opportunity_id'], $totals['total']);
         }
+    }
+
+    /** The history of a quote, for the panel on its page. */
+    public function revisions(int $quoteId): array
+    {
+        return $this->revisions->forQuote($quoteId);
+    }
+
+    public function revision(int $quoteId, int $revisionNumber): ?array
+    {
+        return $this->revisions->find($quoteId, $revisionNumber);
     }
 
     public function list(int $page, int $perPage, string $search, string $status, string $sort): array

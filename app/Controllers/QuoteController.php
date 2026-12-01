@@ -98,7 +98,8 @@ class QuoteController extends Controller
         }
 
         return $this->view('quotes.show', [
-            'title' => 'Quote ' . $data['quote']['quote_number'],
+            'title'     => 'Quote ' . $data['quote']['quote_number'],
+            'revisions' => $this->service->revisions((int)$id),
             ...$data,
         ]);
     }
@@ -138,7 +139,7 @@ class QuoteController extends Controller
                 return $response->redirect('/quotes/' . (int)$id);
             }
 
-            $this->service->update((int)$id, $_POST);
+            $this->service->update((int)$id, $_POST, (int)(Auth::user()['id'] ?? 0) ?: null);
         } catch (\PDOException $e) {
             // PDOException extends RuntimeException: without this a real
             // database error is swallowed by the catch below.
@@ -277,6 +278,12 @@ class QuoteController extends Controller
 
         if ($sent) {
             $repo = new \App\Repositories\QuoteRepository();
+
+            // Stamp which version the customer actually has. When this quote is next
+            // edited the stamp travels into the revision, so the history can answer
+            // "which one did they see" rather than only "what did it say".
+            $repo->markEmailed((int)$id);
+
             if ($quote['status'] === 'draft') {
                 $repo->setStatus((int)$id, 'sent');
                 $this->advanceLeadStatus($quote, 'sent');
@@ -421,5 +428,29 @@ class QuoteController extends Controller
             </p>
         </div>
         </body></html>';
+    }
+
+    /**
+     * One past version of a quote, as it stood.
+     *
+     * Rendered from the snapshot alone — no joins back to products or prices. A
+     * revision that reads back differently because a product was renamed is not a
+     * record of what was quoted.
+     */
+    public function revision(Request $request, Response $response, string $id = '0', string $revisionNumber = '0'): Response
+    {
+        $revision = $this->service->revision((int)$id, (int)$revisionNumber);
+
+        if ($revision === null) {
+            return $this->view('errors.404', ['title' => 'Not Found'], 404);
+        }
+
+        return $this->view('quotes.revision', [
+            'title'    => 'Quote revision ' . (int)$revisionNumber,
+            'revision' => $revision,
+            'quote'    => $revision['quote_snapshot'],
+            'lines'    => $revision['line_snapshot'],
+            'quote_id' => (int)$id,
+        ]);
     }
 }

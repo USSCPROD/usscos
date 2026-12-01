@@ -367,6 +367,74 @@ $showEmail  = in_array($q['status'], ['draft', 'sent']);
 
 </div>
 
+<?php
+/* Revision history.
+   Only shown once there is one: a panel reading "no previous versions" on every quote
+   that has never been edited is noise on the majority of quotes. */
+$revs = $revisions ?? [];
+if (!empty($revs)):
+?>
+<div class="card" style="padding:0;overflow:hidden;margin-top:1rem">
+    <div style="padding:1rem 1.25rem;border-bottom:1px solid #e5e7eb;display:flex;align-items:center;gap:.6rem">
+        <h3 style="margin:0;font-size:.95rem;font-weight:700;color:#111">Earlier versions</h3>
+        <span class="badge badge--neutral"><?= count($revs) ?></span>
+        <span style="font-size:.8rem;color:#6b7280;margin-left:auto">
+            This quote is on revision <?= (int)($q['revision_number'] ?? 1) ?>
+        </span>
+    </div>
+
+    <div class="table-wrap">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Version</th>
+                    <th>Replaced</th>
+                    <th>By</th>
+                    <th class="text-right">Lines</th>
+                    <th class="text-right">Total</th>
+                    <th>Customer saw it?</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                <?php foreach ($revs as $rev):
+                    $revWho = trim(($rev['first_name'] ?? '') . ' ' . ($rev['last_name'] ?? ''));
+                    $revDiff = (float)($rev['total_amount'] ?? 0) - (float)($q['total_amount'] ?? 0);
+                ?>
+                <tr onclick="window.location='/quotes/<?= (int)$q['id'] ?>/revisions/<?= (int)$rev['revision_number'] ?>'" style="cursor:pointer">
+                    <td class="text-sm">Revision <?= (int)$rev['revision_number'] ?></td>
+                    <td class="text-sm text-muted"><?= e(date('M j, Y g:i a', strtotime((string)$rev['created_at']))) ?></td>
+                    <td class="text-sm text-muted"><?= $revWho !== '' ? e($revWho) : '—' ?></td>
+                    <td class="text-sm text-right text-muted"><?= (int)$rev['line_count'] ?></td>
+                    <td class="text-sm text-right">
+                        <?= money((float)($rev['total_amount'] ?? 0)) ?>
+                        <?php if (abs($revDiff) >= 0.01): ?>
+                            <?php /* Against the CURRENT total, which is the comparison
+                                     somebody actually wants: "we came down $420". */ ?>
+                            <div style="font-size:.75rem;color:<?= $revDiff > 0 ? '#16a34a' : '#b91c1c' ?>">
+                                <?= $revDiff > 0 ? '−' : '+' ?><?= money(abs($revDiff)) ?> since
+                            </div>
+                        <?php endif; ?>
+                    </td>
+                    <td class="text-sm">
+                        <?php if (!empty($rev['emailed_at'])): ?>
+                            <span class="badge badge--info">Sent <?= e(date('M j', strtotime((string)$rev['emailed_at']))) ?></span>
+                        <?php else: ?>
+                            <span style="color:#9ca3af">Never sent</span>
+                        <?php endif; ?>
+                    </td>
+                    <td class="text-right">
+                        <a href="/quotes/<?= (int)$q['id'] ?>/revisions/<?= (int)$rev['revision_number'] ?>"
+                           class="btn btn--secondary btn--xs" onclick="event.stopPropagation()">View</a>
+                    </td>
+                </tr>
+                <?php endforeach; ?>
+            </tbody>
+        </table>
+    </div>
+</div>
+<?php endif; ?>
+
 <!-- Email Modal -->
 <div id="emailModal" style="display:none;position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.5);align-items:center;justify-content:center">
     <div style="background:#fff;border-radius:10px;box-shadow:0 20px 60px rgba(0,0,0,.3);width:100%;max-width:540px;overflow:hidden">
