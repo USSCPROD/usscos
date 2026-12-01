@@ -55,9 +55,16 @@ final class AccountRiskRepository
             return date('Y-m-d');
         }
 
+        /*
+         * The yardstick is a typical BUSY month, not a typical month. Taking the median
+         * across every month in the file includes the thin early years and the tail,
+         * which dragged the median down far enough that a 19-invoice month cleared the
+         * bar — and the anchor stayed where it should not have been.
+         */
         $counts = array_map(static fn ($r) => (int)$r['n'], $months);
-        sort($counts);
-        $median = $counts[(int)floor((count($counts) - 1) / 2)];
+        rsort($counts);
+        $busiest = array_slice($counts, 0, 12);
+        $median  = $busiest[(int)floor((count($busiest) - 1) / 2)];
 
         // A month has to carry at least this much of a median month to count as real
         // trading rather than a tail.

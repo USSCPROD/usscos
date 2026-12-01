@@ -83,7 +83,11 @@ $counts = $counts ?? [];
                         <div style="font-size:.78rem;color:#9ca3af"><?= (int)$item['silent_days'] ?> days ago</div>
                     </td>
                     <td class="text-sm text-muted">
-                        <?= $item['interval_days'] !== null ? 'every ' . (int)$item['interval_days'] . ' days' : '—' ?>
+                        <?php /* An account with thousands of orders computes a gap of
+                                 zero days. "every 0 days" is not an answer; say what it
+                                 actually is. */ ?>
+                        <?= $item['interval_days'] === null ? '—'
+                            : ((int)$item['interval_days'] < 1 ? 'continuously' : 'every ' . (int)$item['interval_days'] . ' days') ?>
                     </td>
                     <td class="text-sm text-right text-muted"><?= money((float)$item['revenue_prior']) ?></td>
                     <td class="text-sm text-right">
