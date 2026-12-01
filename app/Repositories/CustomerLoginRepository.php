@@ -13,13 +13,26 @@ use App\Core\Database;
 class CustomerLoginRepository
 {
     /** What a signed-in login carries: the person, and the company they act for. */
-    private const WITH_CUSTOMER = "
-        SELECT l.*, c.company_name AS customer_name, c.customer_type AS customer_type,
-               c.parent_id AS customer_parent_id, pc.company_name AS parent_name,
-               pc.customer_type AS parent_type, c.is_active AS customer_active
+    /*
+     * Split into its columns and its tables, so a caller that needs ONE MORE COLUMN can
+     * add it without the addition landing in the wrong clause.
+     *
+     * It was one string ending at the joins, and listForStaff() appended
+     * ", (SELECT …) AS linked_by_name" to it. That did not extend the select list — it
+     * added a second table to the FROM clause, where l.linked_by is out of scope, and
+     * the Website accounts page returned a 500 from 19 Nov until it was reported.
+     */
+    private const CUSTOMER_COLUMNS = "
+        l.*, c.company_name AS customer_name, c.customer_type AS customer_type,
+        c.parent_id AS customer_parent_id, pc.company_name AS parent_name,
+        pc.customer_type AS parent_type, c.is_active AS customer_active";
+
+    private const CUSTOMER_TABLES = "
         FROM customer_logins l
         LEFT JOIN customers c  ON c.id = l.customer_id
         LEFT JOIN customers pc ON pc.id = c.parent_id";
+
+    private const WITH_CUSTOMER = "SELECT " . self::CUSTOMER_COLUMNS . self::CUSTOMER_TABLES;
 
     public function find(int $id): array|false
     {
@@ -154,8 +167,15 @@ class CustomerLoginRepository
 
         $params[] = $limit;
 
-        return Database::select(self::WITH_CUSTOMER . ", (SELECT u.first_name FROM users u WHERE u.id = l.linked_by) AS linked_by_name
-            WHERE {$where} ORDER BY l.asked_trade DESC, l.created_at DESC LIMIT ?", $params);
+        // The extra column goes in the select list, and who linked the account is a
+        // plain join rather than a correlated subquery run once per row.
+        return Database::select(
+            "SELECT " . self::CUSTOMER_COLUMNS . ", lu.first_name AS linked_by_name"
+            . self::CUSTOMER_TABLES . "
+            LEFT JOIN users lu ON lu.id = l.linked_by
+            WHERE {$where} ORDER BY l.asked_trade DESC, l.created_at DESC LIMIT ?",
+            $params
+        );
     }
 
     public function counts(): array
