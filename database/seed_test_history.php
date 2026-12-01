@@ -370,7 +370,7 @@ try {
                  VALUES
                     (:customer_id, :invoice_number, :status, :invoice_date, :due_date,
                      :subtotal, 0, 0, :total,
-                     :paid, 0, :memo, :rep_id, :created_at, :created_at)',
+                     :paid, 0, :memo, :rep_id, :created_at, :updated_at)',
                 [
                     'customer_id'    => $customerId,
                     'invoice_number' => (string)$nextNum++,
@@ -384,7 +384,10 @@ try {
                     'paid'           => $line,
                     'memo'           => 'SYNTHETIC TEST DATA',
                     'rep_id'         => $repId,
+                    // Twice under two names: a named parameter may appear only once
+                    // per query, which is why this is not :created_at used twice.
                     'created_at'     => $date . ' 10:00:00',
+                    'updated_at'     => $date . ' 10:00:00',
                 ]
             );
 
