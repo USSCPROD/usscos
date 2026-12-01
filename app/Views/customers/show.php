@@ -47,10 +47,18 @@ $isAtRisk = isset($stats['days_since']) && $stats['days_since'] !== null && $sta
         <?php if ($c['quickbooks_name'] !== $c['company_name']): ?>
             <p class="page-subtitle">QB: <?= e($c['quickbooks_name']) ?></p>
         <?php endif; ?>
+
+        <?php /* Editing the record and viewing its prices belong to the ACCOUNT, so
+                 they sit under its name. The buttons on the right create new documents
+                 — a quote, an order, an invoice — and mixing the two groups put "Edit"
+                 one careless click from "New Invoice". */ ?>
+        <div style="display:flex;gap:.75rem;margin-top:.5rem">
+            <a href="/customers/<?= (int)$c['id'] ?>/edit" style="font-size:.85rem;font-weight:600">Edit this customer</a>
+            <span style="color:#d1d5db">·</span>
+            <a href="/customers/<?= (int)$c['id'] ?>/pricing" style="font-size:.85rem;font-weight:600">Pricing</a>
+        </div>
     </div>
     <div class="page-header__right">
-        <a href="/customers/<?= (int)$c['id'] ?>/edit" class="btn btn--secondary">Edit</a>
-        <a href="/customers/<?= (int)$c['id'] ?>/pricing" class="btn btn--secondary">Pricing</a>
         <a href="/quotes/create?customer_id=<?= (int)$c['id'] ?>" class="btn btn--secondary">New Quote</a>
         <a href="/sales-orders/create?customer_id=<?= (int)$c['id'] ?>" class="btn btn--secondary">New Sales Order</a>
         <a href="/customers/<?= (int)$c['id'] ?>/payment" class="btn btn--secondary">Receive Payment</a>

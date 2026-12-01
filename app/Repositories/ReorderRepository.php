@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Repositories;
 
 use App\Core\Database;
+use App\Services\AccessScope;
 
 /**
  * The raw material for reorder reminders (migration 142).
@@ -28,8 +29,23 @@ final class ReorderRepository
         $where  = ['c.is_active = 1', "i.status <> 'void'"];
 
         if ($repId !== null) {
-            $where[]         = 'c.rep_id = :rep_id';
+            $where[]          = 'c.rep_id = :rep_id';
             $params['rep_id'] = $repId;
+        }
+
+            /*
+             * The same access rule the rest of the app uses, applied here too.
+             *
+             * This screen used to filter on an unchecked `who` parameter, so a rep
+             * could ask for everyone's accounts by changing the address bar — and it
+             * filtered on customers.rep_id, which is the OLD column; ownership lives on
+             * sales_rep_id. Both are fixed by asking AccessScope rather than
+             * re-implementing the rule.
+             */
+        [$scopeSql, $scopeParams] = AccessScope::customerConditionNamed('c');
+        if ($scopeSql !== '') {
+            $where[] = $scopeSql;
+            $params += $scopeParams;
         }
 
         if (trim($search) !== '') {
@@ -84,6 +100,13 @@ final class ReorderRepository
             $params['rep_id'] = $repId;
         }
 
+        // Scoped like everything else: see historyForAll().
+        [$scopeSql, $scopeParams] = AccessScope::customerConditionNamed('c');
+        if ($scopeSql !== '') {
+            $where[] = $scopeSql;
+            $params += $scopeParams;
+        }
+
         if (trim($search) !== '') {
             $where[]          = 'c.company_name LIKE :search';
             $params['search'] = '%' . trim($search) . '%';
@@ -118,6 +141,11 @@ final class ReorderRepository
     /** The same figures for one customer, for the panel on their page. */
     public function historyFor(int $customerId): ?array
     {
+        // A rep must not read another rep's account by its number.
+        if (!AccessScope::canSeeCustomer($customerId)) {
+            return null;
+        }
+
         $row = Database::selectOne(
             'SELECT c.id AS customer_id, c.company_name,
                     COUNT(i.id) AS order_count,

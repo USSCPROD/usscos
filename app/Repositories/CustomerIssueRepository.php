@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Repositories;
 
 use App\Core\Database;
+use App\Services\AccessScope;
 
 /**
  * Customer issues and their updates (migration 139).
@@ -67,6 +68,17 @@ final class CustomerIssueRepository
         if (!empty($filters['customer_id'])) {
             $where[]               = 'i.customer_id = :customer_id';
             $params['customer_id'] = (int)$filters['customer_id'];
+        }
+
+        /*
+         * Scoped like every other customer list. A complaint names a customer, what
+         * went wrong and what we promised them, so an unscoped queue hands a rep the
+         * whole book's problems.
+         */
+        [$scopeSql, $scopeParams] = AccessScope::customerConditionNamed('c');
+        if ($scopeSql !== '') {
+            $where[] = $scopeSql;
+            $params += $scopeParams;
         }
 
         if (trim((string)($filters['search'] ?? '')) !== '') {
@@ -136,7 +148,12 @@ final class CustomerIssueRepository
             [$id]
         );
 
-        return $row === false ? null : $row;
+        if ($row === false) {
+            return null;
+        }
+
+        // Not by guessing the number either.
+        return AccessScope::canSeeCustomer((int)$row['customer_id']) ? $row : null;
     }
 
     /** Issues on one customer, for the panel on their page. */

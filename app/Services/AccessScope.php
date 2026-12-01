@@ -89,6 +89,30 @@ class AccessScope
         return ["{$alias}.sales_rep_id = ?", [$repId]];
     }
 
+
+    /**
+     * As customerCondition(), but with a named placeholder.
+     *
+     * The reorder, at-risk and issue queues bind by name, and PDO will not mix the two
+     * styles in one statement.
+     *
+     * @return array{0:string,1:array<string,int>}
+     */
+    public static function customerConditionNamed(string $alias = 'c', string $key = ':scope_rep'): array
+    {
+        if (!self::isRestricted()) {
+            return ['', []];
+        }
+
+        $repId = self::repId();
+
+        if ($repId === null) {
+            return ['1=0', []];      // fail closed
+        }
+
+        return ["{$alias}.sales_rep_id = {$key}", [$key => $repId]];
+    }
+
     /**
      * A condition restricting a query on any table with a `customer_id`.
      *

@@ -11,6 +11,7 @@ use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
 use App\Repositories\CustomerIssueRepository;
+use App\Services\AccessScope;
 use App\Services\Activity;
 
 /**
@@ -75,6 +76,12 @@ class IssueController extends Controller
         if ($customerId === 0 || $summary === '') {
             Session::flash('error', 'An issue needs a customer and a one-line summary.');
             return $response->redirect($_POST['back'] ?? '/issues');
+        }
+
+        // The customer id arrives in the post body, so it is checked rather than trusted.
+        if (!AccessScope::canSeeCustomer($customerId)) {
+            Session::flash('error', 'That customer is not on your accounts.');
+            return $response->redirect('/issues');
         }
 
         $id = $this->repo->create($_POST, (int)(Auth::user()['id'] ?? 0) ?: null);

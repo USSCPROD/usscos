@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Repositories;
 
 use App\Core\Database;
+use App\Services\AccessScope;
 
 /**
  * The figures behind "we are losing this account" (no migration — all derived).
@@ -96,6 +97,17 @@ final class AccountRiskRepository
         if ($repId !== null) {
             $where[]          = 'c.rep_id = :rep_id';
             $params['rep_id'] = $repId;
+        }
+
+        /*
+         * The same access rule the rest of the app uses. Without it a rep could ask
+         * for everyone's accounts by changing `who` in the address bar — and this page
+         * carries revenue figures for the whole book.
+         */
+        [$scopeSql, $scopeParams] = AccessScope::customerConditionNamed('c');
+        if ($scopeSql !== '') {
+            $where[] = $scopeSql;
+            $params += $scopeParams;
         }
 
         if (trim($search) !== '') {
