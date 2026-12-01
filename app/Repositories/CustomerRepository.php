@@ -706,12 +706,19 @@ class CustomerRepository extends Repository
             $daysSince = (int)floor((time() - strtotime($lastActivity)) / 86400);
         }
 
+        /*
+         * Revenue and the average come from the same purchase rule as the count, or the
+         * card reads "7 orders" beside "$75" and nobody can make those two agree. A
+         * sales order is a purchase; the money on it is revenue the same way.
+         */
+        $purchases = (new PurchaseHistoryRepository())->summary($customerId);
+
         return [
-            'lifetime_revenue' => (float)$invStats['lifetime_revenue'],
+            'lifetime_revenue' => (float)($purchases['lifetime_revenue'] ?? 0),
             'invoice_count'    => (int)$invStats['invoice_count'],
             'so_count'         => (int)$soStats['so_count'],
-            'order_count'      => (int)$soStats['so_count'] + $standaloneCount,
-            'avg_invoice'      => (float)$invStats['avg_invoice'],
+            'order_count'      => (int)($purchases['order_count'] ?? 0),
+            'avg_invoice'      => (float)($purchases['avg_order_value'] ?? 0),
             'last_activity'    => $lastActivity,
             'days_since'       => $daysSince,
         ];
