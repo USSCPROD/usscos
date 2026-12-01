@@ -28,6 +28,18 @@ $kindLabel   = ['text' => 'Custom stencil', 'endzone' => 'Endzone', 'midfield' =
     <?php endif; ?>
   </div>
 
+  <?php /* Put where somebody looks when something has gone wrong, which is their own
+           account page — not buried on a contact form they have to go and find. */ ?>
+  <div style="border:1px solid var(--line);border-radius:10px;padding:1rem 1.25rem;margin:0 0 1.5rem;background:var(--soft);display:flex;align-items:center;gap:1rem;flex-wrap:wrap">
+    <div style="flex:1;min-width:16rem">
+      <strong style="font-size:1rem">Something arrive damaged or wrong?</strong>
+      <p style="margin:.2rem 0 0;font-size:.9rem;color:#374151">
+        Tell us here and send photographs — it is the quickest way to get it put right.
+      </p>
+    </div>
+    <a class="b b-s" href="/account/problem">Report a problem</a>
+  </div>
+
   <?php if ($trade || $quotes): ?>
   <h2 id="quotes" style="font-size:1.25rem;margin:0 0 .6rem">Saved quotes</h2>
   <?php if (!$quotes): ?>

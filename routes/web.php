@@ -158,6 +158,7 @@ Router::group(['middleware' => ['auth', 'company', 'internal', 'warehouse', 'csr
     // Customer issues: something went wrong and somebody here owns putting it right.
     Router::get('/issues',                       [IssueController::class, 'index'])->name('issues.index');
     Router::post('/issues',                      [IssueController::class, 'store'])->name('issues.store');
+    Router::get('/issues/{id}/photo',            [IssueController::class, 'photo'])->name('issues.photo');
     Router::get('/issues/{id}',                  [IssueController::class, 'show'])->name('issues.show');
     Router::post('/issues/{id}/edit',            [IssueController::class, 'update'])->name('issues.update');
     Router::post('/issues/{id}/update',          [IssueController::class, 'addUpdate'])->name('issues.addupdate');
@@ -522,6 +523,8 @@ Router::get('/account/forgot',                [AccountController::class, 'forgot
 Router::post('/account/forgot',               [AccountController::class, 'forgot'])->name('account.forgot.post');
 Router::get('/account/reset',                 [AccountController::class, 'resetPage'])->name('account.reset');
 Router::post('/account/reset',                [AccountController::class, 'reset'])->name('account.reset.post');
+Router::get('/account/problem',                [AccountController::class, 'problemPage'])->name('account.problem');
+Router::post('/account/problem',               [AccountController::class, 'reportProblem'])->name('account.problem.post');
 Router::post('/account/password',             [AccountController::class, 'password'])->name('account.password');
 Router::post('/account/designs',              [AccountController::class, 'saveDesign'])->name('account.designs.save');
 Router::post('/account/designs/{id}/delete',  [AccountController::class, 'deleteDesign'])->name('account.designs.delete');

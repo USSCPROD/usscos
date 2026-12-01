@@ -408,4 +408,92 @@ class AccountController extends Controller
         return array_values(array_map(static fn($i) => array_intersect_key((array)$i, $keys),
             array_slice(array_filter($items, 'is_array'), 0, CartService::MAX_LINES)));
     }
+
+    // ── Reporting a problem ──────────────────────────────────────────────────
+
+    /**
+     * The form: what went wrong, which order, and photographs.
+     *
+     * Behind the customer sign-in, so the claim already knows who they are — no
+     * "please confirm your account number", and nothing a stranger can file.
+     */
+    public function problemPage(Request $request, Response $response): Response
+    {
+        $login = \App\Services\Web\CustomerAccounts::current();
+
+        if (!$login) {
+            return $response->redirect('/account/sign-in?next=' . rawurlencode('/account/problem'));
+        }
+
+        $claims = new \App\Services\Web\DamageClaim();
+
+        return $this->view('site.account_problem', [
+            'title'  => 'Report a problem',
+            'nav'    => (new SiteController())->navForDesigner(),
+            'login'  => $login,
+            'orders' => $claims->recentOrders($login),
+            /*
+             * A sign-in that is not linked to a customer cannot raise a claim: there is
+             * no account to attach it to. The page says so and offers the phone, which
+             * is better than a form that fails on submit.
+             */
+            'linked' => (int)($login['customer_id'] ?? 0) > 0,
+            'error'  => (string)($request->raw('error') ?? ''),
+            'sent'   => $request->raw('sent') !== null,
+        ]);
+    }
+
+    public function reportProblem(Request $request, Response $response): Response
+    {
+        $login = \App\Services\Web\CustomerAccounts::current();
+
+        if (!$login) {
+            return $response->redirect('/account/sign-in?next=' . rawurlencode('/account/problem'));
+        }
+
+        $detail = trim((string)($_POST['detail'] ?? ''));
+
+        if ($detail === '') {
+            return $response->redirect('/account/problem?error=' . rawurlencode('Tell us what happened.'));
+        }
+
+        try {
+            $issueId = (new \App\Services\Web\DamageClaim())
+                ->file($login, $_POST, $_FILES['photos'] ?? []);
+        } catch (\PDOException $e) {
+            throw $e;
+        } catch (\RuntimeException $e) {
+            return $response->redirect('/account/problem?error=' . rawurlencode($e->getMessage()));
+        }
+
+        $this->notifyStaff($login, $issueId, $detail);
+
+        return $response->redirect('/account/problem?sent=1');
+    }
+
+    /**
+     * Tell somebody here, now.
+     *
+     * A claim that sits unread until someone opens the queue is the failure this whole
+     * feature is meant to prevent, so a send that fails must not lose it — the issue is
+     * already saved by the time this runs.
+     */
+    private function notifyStaff(array $login, int $issueId, string $detail): void
+    {
+        try {
+            $routing = (new \App\Services\WebsiteLeadService())->routing();
+            $to      = $routing['general_email'] ?? 'sales@usscproducts.com';
+
+            $body = '<p>A customer reported a problem from their account.</p>'
+                . '<p><strong>' . e((string)($login['name'] ?? '')) . '</strong><br>'
+                . e((string)($login['email'] ?? '')) . '</p>'
+                . '<p>' . nl2br(e($detail)) . '</p>'
+                . '<p><a href="' . e(rtrim((string)env('APP_URL', 'https://os.usscos.com'), '/'))
+                . '/issues/' . $issueId . '">Open issue #' . $issueId . '</a></p>';
+
+            (new \App\Services\WebsiteLeadService())->notify($to, 'Customer reported a problem', $body);
+        } catch (\Throwable $e) {
+            error_log('Damage claim notification failed for issue ' . $issueId . ': ' . $e->getMessage());
+        }
+    }
 }

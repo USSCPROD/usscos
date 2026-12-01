@@ -60,6 +60,7 @@ class IssueController extends Controller
             'title'   => 'Issue #' . (int)$id,
             'issue'   => $issue,
             'updates' => $this->repo->updates((int)$id),
+            'photos'  => \App\Services\Web\DamageClaim::photos((int)$id),
             'users'   => self::users(),
         ]);
     }
@@ -158,5 +159,35 @@ class IssueController extends Controller
         return Database::select(
             'SELECT id, first_name, last_name FROM users WHERE is_active = 1 ORDER BY last_name, first_name'
         );
+    }
+    /**
+     * A photograph the customer sent with a claim.
+     *
+     * Served through here rather than from the web root: an image a stranger uploaded,
+     * served from our own origin, is their file running as us. Staff-only, and the
+     * issue is checked so a rep cannot read another rep's customer's photos.
+     */
+    public function photo(Request $request, Response $response, string $id = '0'): Response
+    {
+        $issue = $this->repo->find((int)$id);
+
+        if ($issue === null) {
+            return $this->view('errors.404', ['title' => 'Not Found'], 404);
+        }
+
+        $name = (string)($request->query('f') ?? '');
+        $path = \App\Services\Web\DamageClaim::photoPath($name);
+
+        // And the file has to belong to THIS issue, not merely exist.
+        $owned = array_filter(
+            \App\Services\Web\DamageClaim::photos((int)$id),
+            static fn ($p) => $p['stored_name'] === $name
+        );
+
+        if ($path === null || $owned === []) {
+            return $this->view('errors.404', ['title' => 'Not Found'], 404);
+        }
+
+        return $response->download($path, $name);
     }
 }

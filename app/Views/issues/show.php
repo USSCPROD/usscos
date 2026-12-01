@@ -36,6 +36,11 @@ $owner    = trim(($i['owner_first'] ?? '') . ' ' . ($i['owner_last'] ?? ''));
         </h1>
         <p class="text-muted" style="margin:.25rem 0 0;font-size:.9rem">
             <a href="/customers/<?= (int)$i['customer_id'] ?>"><?= e($i['company_name']) ?></a>
+            <?php if (($i['source'] ?? 'staff') === 'customer'): ?>
+                <?php /* Worth saying out loud: the customer is already waiting for an
+                         answer on this one, which is not true of an issue we raised. */ ?>
+                <span class="badge badge--warning" style="margin:0 .25rem">Raised by the customer</span>
+            <?php endif; ?>
             · <?= e(Issues::label('type', $i['issue_type'])) ?>
             · raised <?= e(date('M j, Y', strtotime((string)$i['reported_at']))) ?>
             <?php if (trim(($i['reporter_first'] ?? '') . ($i['reporter_last'] ?? '')) !== ''): ?>
@@ -66,6 +71,32 @@ $owner    = trim(($i['owner_first'] ?? '') . ' ' . ($i['owner_last'] ?? ''));
                     <?= $late ? ' — <span style="color:#b91c1c">past due</span>' : '' ?>
                 </div>
                 <div style="font-size:.92rem;color:#111;margin-top:.3rem;white-space:pre-wrap"><?= e((string)($i['promised_action'] ?? '—')) ?></div>
+            </div>
+        <?php endif; ?>
+
+        <?php
+        /* Photographs the customer sent.
+           Shown as thumbnails on the issue itself, because a freight claim is argued
+           with pictures and nobody is going to go looking for an attachments tab.
+           Each links to the full file, served through a staff-only route. */
+        $issuePhotos = $photos ?? [];
+        if ($issuePhotos):
+        ?>
+            <div style="margin-top:1rem">
+                <div style="font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;color:#6b7280;font-weight:700;margin-bottom:.4rem">
+                    <?= count($issuePhotos) ?> photo<?= count($issuePhotos) === 1 ? '' : 's' ?> from the customer
+                </div>
+                <div style="display:flex;flex-wrap:wrap;gap:.5rem">
+                    <?php foreach ($issuePhotos as $ph):
+                        $src = '/issues/' . (int)$i['id'] . '/photo?f=' . rawurlencode((string)$ph['stored_name']);
+                    ?>
+                        <a href="<?= e($src) ?>" target="_blank" rel="noopener"
+                           title="<?= e((string)($ph['original_name'] ?? '')) ?>">
+                            <img src="<?= e($src) ?>" alt="<?= e((string)($ph['original_name'] ?? 'Photo')) ?>"
+                                 style="width:150px;height:150px;object-fit:cover;border:1px solid #e5e7eb;border-radius:6px;background:#f8f9fb">
+                        </a>
+                    <?php endforeach; ?>
+                </div>
             </div>
         <?php endif; ?>
 
@@ -194,6 +225,9 @@ $owner    = trim(($i['owner_first'] ?? '') . ' ' . ($i['owner_last'] ?? ''));
             <div><strong style="color:#374151">Customer:</strong> <a href="/customers/<?= (int)$i['customer_id'] ?>"><?= e($i['company_name']) ?></a></div>
             <?php if (!empty($i['customer_phone'])): ?><div><a href="tel:<?= e($i['customer_phone']) ?>"><?= e($i['customer_phone']) ?></a></div><?php endif; ?>
             <?php if (!empty($i['customer_email'])): ?><div><a href="mailto:<?= e($i['customer_email']) ?>"><?= e($i['customer_email']) ?></a></div><?php endif; ?>
+            <?php if (!empty($i['customer_reference'])): ?>
+                <div style="margin-top:.35rem"><strong style="color:#374151">They called it:</strong> <?= e((string)$i['customer_reference']) ?></div>
+            <?php endif; ?>
             <?php if (!empty($i['so_number'])): ?>
                 <div style="margin-top:.35rem"><strong style="color:#374151">Order:</strong> <a href="/sales-orders/<?= (int)$i['sales_order_id'] ?>"><?= e($i['so_number']) ?></a></div>
             <?php endif; ?>
