@@ -74,9 +74,14 @@ $who   = trim(($revision['first_name'] ?? '') . ' ' . ($revision['last_name'] ??
                 <?php else: ?>
                     <?php foreach ($lines as $line): ?>
                     <tr>
-                        <td class="text-sm text-muted"><?= e((string)($line['sku'] ?? '—')) ?></td>
+                        <?php /* The joined SKU when the line pointed at a product, else
+                                 the code typed on the line. A free-text line has no
+                                 product and showing a dash for it loses what was quoted. */ ?>
+                        <td class="text-sm text-muted"><?= e((string)($line['sku'] ?? '') ?: (string)($line['quickbooks_item'] ?? '') ?: '—') ?></td>
                         <td class="text-sm"><?= e((string)($line['description'] ?? $line['product_name'] ?? '')) ?></td>
-                        <td class="text-sm text-right"><?= e((string)($line['quantity'] ?? '')) ?></td>
+                        <?php /* The column is qty, not quantity: reading the snapshot by
+                                 the wrong name printed an empty quantity column. */ ?>
+                        <td class="text-sm text-right"><?= e(rtrim(rtrim(number_format((float)($line['qty'] ?? 0), 2), '0'), '.')) ?></td>
                         <td class="text-sm text-right"><?= isset($line['unit_price']) ? money((float)$line['unit_price']) : '—' ?></td>
                         <td class="text-sm text-right"><?= isset($line['line_total']) ? money((float)$line['line_total']) : '—' ?></td>
                     </tr>
