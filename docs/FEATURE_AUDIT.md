@@ -128,6 +128,40 @@ anything in this list, and neither blocks anything in it.
 
 ---
 
+## What the synthetic history proved (1 Dec 2026)
+
+`database/seed_test_history.php` creates eight customers named `ZZ TEST — …`, each
+shaped to exercise one behaviour, because the loaded extract cannot demonstrate a
+pattern over time. Run against the reorder queue, every fixture behaved as its own
+description predicted:
+
+| Fixture | Mean gap | Expected | Result |
+|---|---|---|---|
+| Steady Contractor | 42 days | 28 Nov | **Due**, 3 days over — correct to the day |
+| Due This Week | 30 days | 3 Dec | **Coming up**, in 2 days — correct to the day |
+| Declining Account | 57 days | 13 Nov | **Due**, 18 days over |
+| Lapsed Account | 60 days | Dec 2025 | **Lapsed**, not listed as due |
+| Continuous Buyer | 4 days | — | **Excluded** — no rhythm to remind about |
+| Two Orders Only | — | — | **Excluded** — two orders is not a rhythm |
+| Growing Account | 91 days | Mar 2027 | Outside the horizon, correctly absent |
+| Seasonal School | 180 days | **8 Feb 2027** | **Wrong by a month — see below** |
+
+### The seasonal finding
+
+The school buys in **March and August**. The gaps alternate 153 days and 212 days, and
+the mean of those is 180 — which lands the prediction on **8 February**, in the gap
+between the two times they actually buy. It is never right, and it is confidently
+wrong: a rep called in February is a month early, and by the time March comes the
+reminder has been dismissed.
+
+This is not a bug in the reorder code; it is the limit of a mean. It is the concrete
+argument for **seasonal account planning** being its own feature rather than something
+the cadence average can cover, and it is worth building before a season rather than
+after one. A mean gap is only honest when the gaps are roughly equal — which is true of
+a contractor and false of a school, and USSC sells to both.
+
+---
+
 ## What the first release is missing
 
 Against the suggested scope — companies and contacts, application profiles, connected
