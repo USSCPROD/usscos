@@ -35,6 +35,21 @@ final class ReorderService
     /** How far ahead the queue looks when showing what is coming. */
     public const HORIZON_DAYS = 30;
 
+    /**
+     * How far PAST the expected date something is still a reorder prompt.
+     *
+     * A customer who is a fortnight late is due a call. A customer who is two years
+     * past their expected date did not forget to reorder — they stopped buying, and
+     * that is a different problem with a different answer. Without this the queue fills
+     * with every account that ever lapsed and says "due now" against all of them, which
+     * is how a reminder list becomes a list nobody opens.
+     *
+     * The grace is one whole buying cycle, floored at 30 days so a weekly buyer is not
+     * written off after a week. Anything older is counted as lapsed and reported as
+     * such, not listed as due.
+     */
+    private const MIN_GRACE_DAYS = 30;
+
     public function __construct(
         private readonly ReorderRepository $repo = new ReorderRepository(),
     ) {
@@ -47,9 +62,10 @@ final class ReorderService
      */
     public function queue(?int $repId = null): array
     {
-        $due  = [];
-        $soon = [];
-        $today = new \DateTimeImmutable('today');
+        $due    = [];
+        $soon   = [];
+        $lapsed = 0;
+        $today  = new \DateTimeImmutable('today');
 
         foreach ($this->repo->historyForAll($repId) as $row) {
             $item = $this->assess($row);
@@ -63,7 +79,16 @@ final class ReorderService
 
             $item['days_away'] = $days;
 
+            // One whole cycle past the expected date and it is a lapsed account, not a
+            // reorder. A date somebody set or the customer gave us is exempt: if they
+            // said March and March has gone, that is still the answer to chase.
+            $grace = max(self::MIN_GRACE_DAYS, (int)($item['interval_days'] ?? 0));
+
             if ($days <= 0) {
+                if ($item['source'] === 'auto' && abs($days) > $grace) {
+                    $lapsed++;
+                    continue;
+                }
                 $due[] = $item;
             } elseif ($days <= self::HORIZON_DAYS) {
                 $soon[] = $item;
@@ -81,6 +106,10 @@ final class ReorderService
             'counts' => [
                 'due'       => count($due),
                 'soon'      => count($soon),
+                // Reported rather than hidden: a thousand accounts that stopped buying
+                // is a finding, and burying it would make this page look emptier than
+                // the book really is.
+                'lapsed'    => $lapsed,
                 'confirmed' => count(array_filter($due, static fn ($i) => $i['source'] === 'customer')),
             ],
         ];

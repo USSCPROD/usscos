@@ -39,8 +39,9 @@ class ReorderController extends Controller
         $queue = $this->service->queue($repId);
 
         return $this->view('reorders.index', [
-            'title' => 'Reorder Reminders',
-            'mine'  => $mine,
+            'title'  => 'Reorder Reminders',
+            'mine'   => $mine,
+            'counts' => $queue['counts'],
             ...$queue,
         ]);
     }

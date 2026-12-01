@@ -104,6 +104,19 @@ if (!function_exists('reorder_row')) {
     </div>
 </div>
 
+<?php if (!empty($counts['lapsed'])): ?>
+    <?php /* Reported, not hidden. These accounts are a whole buying cycle past their
+             expected date, which means they stopped rather than forgot - a different
+             problem with a different answer. Listing them as "due" would bury the
+             handful that genuinely are. */ ?>
+    <div class="alert" style="background:#fffbeb;border:1px solid #fde68a;color:#92400e;margin-bottom:1rem">
+        <strong><?= (int)$counts['lapsed'] ?></strong> account<?= $counts['lapsed'] === 1 ? ' is' : 's are' ?>
+        more than a full buying cycle past their expected reorder. Those have stopped buying
+        rather than forgotten to, so they are not listed here — they belong with the at-risk
+        accounts, not in a reminder queue.
+    </div>
+<?php endif; ?>
+
 <div class="card" style="padding:0;overflow:hidden;margin-bottom:1rem">
     <div style="padding:1rem 1.25rem;border-bottom:1px solid #e5e7eb;display:flex;align-items:center;gap:.6rem">
         <h3 style="margin:0;font-size:.95rem;font-weight:700;color:#111">Due now</h3>
