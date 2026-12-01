@@ -15,6 +15,7 @@ use App\Controllers\CommissionController;
 use App\Controllers\DashboardController;
 use App\Controllers\EmailIntakeController;
 use App\Controllers\InvoiceController;
+use App\Controllers\IssueController;
 use App\Controllers\LeadController;
 use App\Controllers\OpportunityController;
 use App\Controllers\QuoteController;
@@ -141,6 +142,13 @@ Router::group(['middleware' => ['auth', 'company', 'internal', 'warehouse', 'csr
 
     // Contacts: the other people at a customer. The method's parameter names must match
     // the placeholders exactly - they are spread as named arguments.
+    // Customer issues: something went wrong and somebody here owns putting it right.
+    Router::get('/issues',                       [IssueController::class, 'index'])->name('issues.index');
+    Router::post('/issues',                      [IssueController::class, 'store'])->name('issues.store');
+    Router::get('/issues/{id}',                  [IssueController::class, 'show'])->name('issues.show');
+    Router::post('/issues/{id}/edit',            [IssueController::class, 'update'])->name('issues.update');
+    Router::post('/issues/{id}/update',          [IssueController::class, 'addUpdate'])->name('issues.addupdate');
+
     Router::post('/customers/{id}/profile',                       [CustomerController::class, 'saveProfile'])->name('customers.profile.save');
     Router::post('/customers/{id}/contacts',                      [CustomerController::class, 'storeContact'])->name('customers.contacts.store');
     Router::post('/customers/{id}/contacts/{contactId}/edit',     [CustomerController::class, 'updateContact'])->name('customers.contacts.update');

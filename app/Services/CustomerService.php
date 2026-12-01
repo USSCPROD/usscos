@@ -345,11 +345,15 @@ class CustomerService extends Service
         // one in, which the view shows as unknown rather than as empty answers.
         $profile_app = (new \App\Repositories\CustomerProfileRepository())->forCustomer((int)$id);
 
+        // Complaints and shipping problems, open ones first.
+        $issues = (new \App\Repositories\CustomerIssueRepository())->forCustomer((int)$id);
+
         return [
             'customer'     => $customer,
             'contacts'     => $contacts,
             // `profile` is already taken by the buying-pattern aggregates above.
             'app_profile'  => $profile_app,
+            'issues'       => $issues,
             'invoices'     => $invoices,
             'sales_orders' => $salesOrders,
             'payments'     => $payments,

@@ -336,6 +336,12 @@ $ciVal  = 'padding:.45rem .9rem;font-size:.9rem;font-weight:600;text-align:right
                     style="padding:.75rem 1.25rem;font-size:.875rem;font-weight:600;border:none;background:none;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-2px;color:#6b7280">
                     Profile
                 </button>
+                <button type="button" id="tab-issues" onclick="switchTab('issues')"
+                    style="padding:.75rem 1.25rem;font-size:.875rem;font-weight:600;border:none;background:none;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-2px;color:#6b7280">
+                    Issues <?php
+                        $openIssueCount = count(array_filter($issues ?? [], fn($row) => !in_array($row['status'], ['resolved','closed'], true)));
+                        if ($openIssueCount): ?><span style="background:#ef4444;color:white;border-radius:10px;padding:.1rem .45rem;font-size:.7rem;margin-left:.3rem"><?= $openIssueCount ?></span><?php endif; ?>
+                </button>
                 <button type="button" id="tab-all" onclick="switchTab('all')"
                     style="padding:.75rem 1.25rem;font-size:.875rem;font-weight:600;border:none;background:none;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-2px;color:#6b7280">
                     All Activity
@@ -664,6 +670,103 @@ $ciVal  = 'padding:.45rem .9rem;font-size:.9rem;font-weight:600;text-align:right
                 </details>
             </div>
 
+            <!-- Issues tab -->
+            <?php
+            /* Complaints and shipping problems. The list is here, but the work happens on
+               the issue's own page: an issue needs a thread, and a thread does not belong
+               in a tab on another record.
+
+               $issueTypeKey/$issueTypeLabel below, never $val. */
+            $issueRepo = \App\Repositories\CustomerIssueRepository::class;
+            $cIssues   = $issues ?? [];
+            $cOpen     = array_filter($cIssues, fn($row) => !in_array($row['status'], $issueRepo::DONE, true));
+            ?>
+            <div id="panel-issues" style="display:none">
+
+                <?php if (empty($cIssues)): ?>
+                    <div style="padding:1.5rem 1.25rem;border-bottom:1px solid #e5e7eb;background:#fafafa;color:#6b7280;font-size:.9rem">
+                        No issues recorded for this customer.
+                    </div>
+                <?php else: ?>
+                    <div style="padding:.75rem 1.25rem;display:flex;flex-direction:column;gap:.5rem">
+                        <?php foreach ($cIssues as $row):
+                            $rowDone = in_array($row['status'], $issueRepo::DONE, true);
+                            $rowLate = !empty($row['promised_by_date'])
+                                       && $row['promised_by_date'] < date('Y-m-d')
+                                       && !$rowDone;
+                        ?>
+                        <a href="/issues/<?= (int)$row['id'] ?>" style="text-decoration:none;color:inherit">
+                            <div style="border:1px solid #e5e7eb;border-radius:7px;padding:.75rem .9rem;background:<?= $rowDone ? '#fafafa' : '#fff' ?>">
+                                <div style="display:flex;align-items:center;gap:.5rem;flex-wrap:wrap">
+                                    <span style="font-weight:600;color:#111"><?= e($row['summary']) ?></span>
+                                    <span class="badge <?= $rowDone ? 'badge--neutral' : 'badge--danger' ?>">
+                                        <?= e($issueRepo::label('status', $row['status'])) ?>
+                                    </span>
+                                    <?php if ($rowLate): ?>
+                                        <span class="badge badge--warning">Past what we promised</span>
+                                    <?php endif; ?>
+                                    <span style="font-size:.8rem;color:#9ca3af;margin-left:auto">
+                                        <?= e(date('M j, Y', strtotime((string)$row['reported_at']))) ?>
+                                    </span>
+                                </div>
+                                <div style="font-size:.82rem;color:#6b7280;margin-top:.25rem">
+                                    <?= e($issueRepo::label('type', $row['issue_type'])) ?>
+                                    <?= $row['so_number'] ? ' · order ' . e($row['so_number']) : '' ?>
+                                    · <?= trim(($row['owner_first'] ?? '') . ' ' . ($row['owner_last'] ?? '')) !== ''
+                                        ? e(trim($row['owner_first'] . ' ' . $row['owner_last']))
+                                        : '<span style="color:#b91c1c;font-weight:600">nobody owns it</span>' ?>
+                                </div>
+                            </div>
+                        </a>
+                        <?php endforeach; ?>
+                    </div>
+                <?php endif; ?>
+
+                <details style="padding:1rem 1.25rem;border-top:1px solid #e5e7eb;background:#fafafa">
+                    <summary style="cursor:pointer;font-size:.85rem;font-weight:700;color:#0A3D91">+ Raise an issue</summary>
+                    <form method="POST" action="/issues" style="margin-top:.75rem">
+                        <?= csrf_field() ?>
+                        <input type="hidden" name="customer_id" value="<?= (int)$c['id'] ?>">
+                        <input type="hidden" name="back" value="/customers/<?= (int)$c['id'] ?>#issues">
+
+                        <label class="form-label" style="font-size:.78rem">What happened</label>
+                        <input class="form-input" name="summary" required placeholder="Two pails arrived crushed">
+
+                        <table style="width:100%;border-collapse:collapse;margin-top:.5rem">
+                            <tr>
+                                <td style="width:50%;padding:.25rem .4rem .25rem 0;vertical-align:top">
+                                    <label class="form-label" style="font-size:.78rem">Type</label>
+                                    <select class="form-input" name="issue_type">
+                                        <?php foreach ($issueRepo::TYPES as $issueTypeKey => $issueTypeLabel): ?>
+                                            <option value="<?= e($issueTypeKey) ?>"><?= e($issueTypeLabel) ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </td>
+                                <td style="width:50%;padding:.25rem 0 .25rem .4rem;vertical-align:top">
+                                    <label class="form-label" style="font-size:.78rem">Priority</label>
+                                    <select class="form-input" name="priority">
+                                        <?php foreach ($issueRepo::PRIORITIES as $issuePriKey => $issuePriLabel): ?>
+                                            <option value="<?= e($issuePriKey) ?>" <?= $issuePriKey === 'normal' ? 'selected' : '' ?>><?= e($issuePriLabel) ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td colspan="2" style="padding:.25rem 0;vertical-align:top">
+                                    <label class="form-label" style="font-size:.78rem">Detail</label>
+                                    <textarea class="form-input" name="detail" rows="3" style="resize:vertical"
+                                              placeholder="What they said, what you saw, which items."></textarea>
+                                </td>
+                            </tr>
+                        </table>
+
+                        <div style="display:flex;justify-content:flex-end;margin-top:.6rem">
+                            <button type="submit" class="btn btn--primary btn--sm">Raise issue</button>
+                        </div>
+                    </form>
+                </details>
+            </div>
+
             <!-- All Activity tab -->
             <div id="panel-all" style="display:none">
                 <?php
@@ -968,8 +1071,9 @@ if (window.location.hash === '#notes') _activeTab = 'notes';
 // instead of dropping the person back on Notes with no sign anything happened.
 if (window.location.hash === '#contacts') _activeTab = 'contacts';
 if (window.location.hash === '#profile')  _activeTab = 'profile';
+if (window.location.hash === '#issues')   _activeTab = 'issues';
 function switchTab(name) {
-    var tabs = ['notes','contacts','profile','all','invoices','salesorders','quotes','payments','tasks'];
+    var tabs = ['notes','contacts','profile','issues','all','invoices','salesorders','quotes','payments','tasks'];
     var active = '#0A3D91', inactive = '#6b7280';
     tabs.forEach(function(t) {
         var btn   = document.getElementById('tab-' + t);

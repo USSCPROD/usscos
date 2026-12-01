@@ -198,6 +198,13 @@ function isActiveExcept(string $prefix, array $children): string {
         <span class="sidebar__link-text">Tasks</span>
     </a>
 
+    <a href="/issues" class="sidebar__link <?= isActive('/issues') ?>">
+        <svg class="sidebar__icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M5 19h14a2 2 0 001.84-2.75L13.74 4a2 2 0 00-3.48 0l-7.1 12.25A2 2 0 004.99 19z"/>
+        </svg>
+        <span class="sidebar__link-text">Issues</span>
+    </a>
+
     <?php /* Shown to restricted users too - a rep's own statement is the point of it. */ ?>
     <a href="/commission" class="sidebar__link <?= isActive('/commission') ?>">
         <svg class="sidebar__icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
