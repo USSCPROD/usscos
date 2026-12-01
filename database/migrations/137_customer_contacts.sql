@@ -12,8 +12,10 @@
 -- says which is which.
 
 CREATE TABLE customer_contacts (
-    id              INT AUTO_INCREMENT PRIMARY KEY,
-    customer_id     INT          NOT NULL,
+    id              INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    -- Matches customers.id, which is INT UNSIGNED; a plain INT here makes the foreign
+    -- key incompatible and the CREATE fails outright.
+    customer_id     INT UNSIGNED NOT NULL,
 
     first_name      VARCHAR(100) NOT NULL,
     last_name       VARCHAR(100) NULL,
@@ -38,7 +40,7 @@ CREATE TABLE customer_contacts (
     -- which deleting would take with it.
     is_active       TINYINT(1)   NOT NULL DEFAULT 1,
 
-    created_by      INT          NULL,
+    created_by      INT UNSIGNED NULL,
     created_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 
