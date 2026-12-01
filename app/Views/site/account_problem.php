@@ -61,14 +61,16 @@ $orders = $orders ?? [];
                 <?php endforeach; ?>
             </select>
 
-            <label class="fl" for="dc-order" style="margin-top:1rem">Which order?</label>
+            <label class="fl" for="dc-order" style="margin-top:1rem">Which delivery?</label>
             <?php if ($orders): ?>
-                <select class="fi" id="dc-order" name="sales_order_id" style="max-width:26rem">
+                <?php /* Orders AND invoices: the customer recognises the paperwork that
+                         came with the delivery, not our internal record of it. */ ?>
+                <select class="fi" id="dc-order" name="reference" style="max-width:26rem">
                     <option value="">— I'm not sure —</option>
                     <?php foreach ($orders as $o): ?>
-                        <option value="<?= (int)$o['id'] ?>">
-                            <?= e((string)$o['so_number']) ?>
-                            <?= !empty($o['order_date']) ? ' — ' . e(date('M j, Y', strtotime((string)$o['order_date']))) : '' ?>
+                        <option value="<?= e((string)$o['kind']) ?>:<?= (int)$o['id'] ?>">
+                            <?= $o['kind'] === 'invoice' ? 'Invoice ' : 'Order ' ?><?= e((string)$o['number']) ?>
+                            <?= !empty($o['dated']) ? ' — ' . e(date('M j, Y', strtotime((string)$o['dated']))) : '' ?>
                             <?= isset($o['total_amount']) ? ' — ' . money((float)$o['total_amount']) : '' ?>
                         </option>
                     <?php endforeach; ?>

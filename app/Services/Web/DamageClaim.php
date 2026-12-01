@@ -46,18 +46,15 @@ final class DamageClaim
         $kind = (string)($d['kind'] ?? 'other');
         $kind = isset(self::KINDS[$kind]) ? $kind : 'other';
 
-        $orderId = (int)($d['sales_order_id'] ?? 0) ?: null;
+        $customerId = (int)($login['customer_id'] ?? 0);
 
         /*
-         * The order id comes from a form the customer controls, so it is checked
-         * against the orders that belong to THEIR customer record rather than trusted.
-         * A number that is not theirs is dropped, and what they typed is kept instead.
+         * "order:12" or "invoice:34", from a form the customer controls — so it is
+         * checked against what THEIR customer record actually owns rather than
+         * trusted. Anything that is not theirs is dropped, and whatever they typed in
+         * the free-text box is kept instead.
          */
-        if ($orderId !== null && !$this->ownsOrder($login, $orderId)) {
-            $orderId = null;
-        }
-
-        $customerId = (int)($login['customer_id'] ?? 0);
+        [$orderId, $invoiceId] = $this->pickReference((string)($d['reference'] ?? ''), $customerId);
 
         if ($customerId === 0) {
             throw new \RuntimeException('This sign-in is not linked to a customer yet.');
@@ -72,6 +69,7 @@ final class DamageClaim
         $issueId = (new CustomerIssueRepository())->create([
             'customer_id'    => $customerId,
             'sales_order_id' => $orderId,
+            'invoice_id'     => $invoiceId,
             'issue_type'     => $kind,
             // Their own report, at the front of the queue's normal priority. Urgency is
             // a judgement somebody here makes after reading it, not one the form offers
@@ -109,22 +107,59 @@ final class DamageClaim
         return $issueId;
     }
 
-    /** Does this sign-in's customer own that order? */
-    private function ownsOrder(array $login, int $orderId): bool
+    /**
+     * Resolve "order:12" / "invoice:34" to ids this customer actually owns.
+     *
+     * @return array{0:?int,1:?int} sales order id, invoice id
+     */
+    private function pickReference(string $reference, int $customerId): array
     {
-        $row = Database::selectOne(
-            'SELECT id FROM sales_orders WHERE id = ? AND customer_id = ?',
-            [$orderId, (int)($login['customer_id'] ?? 0)]
-        );
+        if ($customerId === 0 || !str_contains($reference, ':')) {
+            return [null, null];
+        }
 
-        return $row !== false;
+        [$kind, $raw] = explode(':', $reference, 2);
+        $id = (int)$raw;
+
+        if ($id <= 0) {
+            return [null, null];
+        }
+
+        if ($kind === 'order') {
+            $row = Database::selectOne(
+                'SELECT id FROM sales_orders WHERE id = ? AND customer_id = ?',
+                [$id, $customerId]
+            );
+
+            return $row === false ? [null, null] : [$id, null];
+        }
+
+        if ($kind === 'invoice') {
+            $row = Database::selectOne(
+                'SELECT id FROM invoices WHERE id = ? AND customer_id = ?',
+                [$id, $customerId]
+            );
+
+            return $row === false ? [null, null] : [null, $id];
+        }
+
+        return [null, null];
     }
 
     /**
-     * The orders this customer could be complaining about, newest first.
+     * What this customer could be complaining about, newest first.
      *
-     * Only their own, and only recent ones: a list of five years of orders is a list
-     * nobody scrolls, and the damaged pallet arrived this month.
+     * BOTH sales orders and invoices, because the customer recognises the paperwork
+     * that came with the delivery, not our internal record. Testing this against a real
+     * account found the dropdown empty: every imported customer has invoices and no
+     * sales orders, so offering only orders would have shipped a picker that is blank
+     * for almost everybody.
+     *
+     * Each row carries its own kind, and the form posts "order:12" or "invoice:34" so
+     * the claim can be attached to whichever it was.
+     *
+     * Recent ones only: a list of five years is a list nobody scrolls, and the damaged
+     * pallet arrived this month.
      */
     public function recentOrders(array $login, int $limit = 15): array
     {
@@ -134,15 +169,31 @@ final class DamageClaim
             return [];
         }
 
-        return Database::select(
-            "SELECT id, so_number, order_date, total_amount
+        $cap = max(1, min(50, $limit));
+
+        $orders = Database::select(
+            "SELECT 'order' AS kind, id, so_number AS number, order_date AS dated, total_amount
                FROM sales_orders
-              WHERE customer_id = ?
-                AND status <> 'cancelled'
+              WHERE customer_id = ? AND status <> 'cancelled'
            ORDER BY order_date DESC, id DESC
-              LIMIT " . max(1, min(50, $limit)),
+              LIMIT {$cap}",
             [$customerId]
         );
+
+        $invoices = Database::select(
+            "SELECT 'invoice' AS kind, id, invoice_number AS number, invoice_date AS dated, total_amount
+               FROM invoices
+              WHERE customer_id = ? AND status <> 'void'
+           ORDER BY invoice_date DESC, id DESC
+              LIMIT {$cap}",
+            [$customerId]
+        );
+
+        $all = array_merge($orders, $invoices);
+
+        usort($all, static fn ($a, $b) => strcmp((string)$b['dated'], (string)$a['dated']));
+
+        return array_slice($all, 0, $cap);
     }
 
     /**
