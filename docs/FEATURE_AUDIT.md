@@ -1,7 +1,7 @@
 # Feature Audit — 1 Dec 2026
 
 > Updated 1 Dec 2026: contacts (137), application profiles (138) and customer issues
-> (139) are now **built**. Microsoft 365 is the one first-release item still open, and is deliberately parked —
+> (139), quote revisions (140) and ship-to locations (141) are now **built**. Microsoft 365 is the one first-release item still open, and is deliberately parked —
 > planned in `docs/MICROSOFT_365.md`, not scheduled. The table below is
 > left as it was found, with the status line corrected, so the gap list stays readable
 > as a record of where things stood.
@@ -40,7 +40,7 @@ Most of the sales and order machinery is built. The gaps cluster in three places
 
 | Feature | Status | Where it stands |
 |---|---|---|
-| Companies and contacts | **Partial → contacts built** | `customer_contacts` (migration 137) holds multiple people per account with roles, titles and their own numbers; the account's own contact stays on `customers`. Still **no multiple locations / ship-to addresses**. |
+| Companies and contacts | **Built** | `customer_contacts` (migration 137) holds multiple people per account with roles, titles and their own numbers; the account's own contact stays on `customers`. Multiple ship-to locations in `customer_locations` (migration 141), pickable on a quote or order. |
 | Customer application profiles | **Built** | `customer_profiles` (migration 138): surfaces, what they mark, equipment, products, pack sizes and buying season, plus colors, equipment detail, site count, incumbent brand, buying pattern and notes. Profile tab on the customer page. |
 | Customer activity history | **Built** | `activity_log` plus `customer_notes`, shown on the customer record. |
 | Lead management | **Built** | Capture, `source` + `source_site`, duplicate check on convert, assignment, `status` including `qualified`. |
