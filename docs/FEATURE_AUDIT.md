@@ -1,7 +1,8 @@
 # Feature Audit — 1 Dec 2026
 
 > Updated 1 Dec 2026: contacts (137), application profiles (138) and customer issues
-> (139), quote revisions (140) and ship-to locations (141) are now **built**. Microsoft 365 is the one first-release item still open, and is deliberately parked —
+> (139), quote revisions (140), ship-to locations (141) and reorder reminders (142)
+> are now **built**. Microsoft 365 is the one first-release item still open, and is deliberately parked —
 > planned in `docs/MICROSOFT_365.md`, not scheduled. The table below is
 > left as it was found, with the status line corrected, so the gap list stays readable
 > as a record of where things stood.
@@ -61,7 +62,7 @@ Most of the sales and order machinery is built. The gaps cluster in three places
 | Customer pricing | **Built** | `customer_product_prices`, distributor links, payment terms, credit limit. Quantity breaks and a discount-approval threshold are not modelled. |
 | Product information access | **Built** | `product_documents`, images, components, packing rules. |
 | Inventory and shipment visibility | **Built** | `product_stock`, locations, transfers, counts, fulfillment and `shipment_tracking`. |
-| Reorder reminders | **Missing** | `reorder_point` is stock replenishment, not customer reorder prediction. Nothing suggests a follow-up date from a customer's buying history. |
+| Reorder reminders | **Built** | `/reorders` queue (migration 142). Derived from invoice cadence, overridable by a rep, confirmable with the customer — the source is shown, since the three are not equally good evidence. Snooze and mute per account. |
 | Seasonal account planning | **Missing** | No season model, no pre-season reminders. |
 | Inactive and declining accounts | **Partial** | `SalesDashboardService::quiet()` flags 90 days silent. No "missed an expected order", no declining-volume detection. |
 | Related product opportunities | **Missing** | No cross-sell or affinity logic. |
