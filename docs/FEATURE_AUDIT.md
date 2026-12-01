@@ -1,7 +1,7 @@
 # Feature Audit — 1 Dec 2026
 
-> Updated 1 Dec 2026: contacts (migration 137) and application profiles (migration 138)
-> are now **built**. The table below is
+> Updated 1 Dec 2026: contacts (137), application profiles (138) and customer issues
+> (139) are now **built**. Microsoft 365 is the one first-release item still open. The table below is
 > left as it was found, with the status line corrected, so the gap list stays readable
 > as a record of where things stood.
 
@@ -64,7 +64,7 @@ Most of the sales and order machinery is built. The gaps cluster in three places
 | Seasonal account planning | **Missing** | No season model, no pre-season reminders. |
 | Inactive and declining accounts | **Partial** | `SalesDashboardService::quiet()` flags 90 days silent. No "missed an expected order", no declining-volume detection. |
 | Related product opportunities | **Missing** | No cross-sell or affinity logic. |
-| Customer issue tracking | **Missing** | No complaints or cases table. `stock_returns` covers RMAs and `job_qa_results` covers QA, but a shipping problem or a product complaint has nowhere to be recorded, owned or resolved. |
+| Customer issue tracking | **Built** | `customer_issues` + `customer_issue_updates` (migration 139): type, priority, owner, status, what was promised and by when, batch/lot, links to order, invoice and product, and a threaded update history. Queue at `/issues`; panel on the customer page. |
 
 ## Microsoft 365
 
@@ -134,7 +134,7 @@ issues, search, permissions, dashboard — four items are not built:
 
 1. ~~**Contacts** (multiple people per company, with roles)~~ — built 1 Dec 2026
 2. ~~**Application profiles** (what they mark, with what, in what)~~ — built 1 Dec 2026
-3. **Customer issues** (complaints and shipping problems, owned and resolved)
+3. ~~**Customer issues** (complaints and shipping problems, owned and resolved)~~ — built 1 Dec 2026
 4. **Microsoft 365 email**
 
 And one is half-built: **quote revisions**, where the missing half is preserving the
