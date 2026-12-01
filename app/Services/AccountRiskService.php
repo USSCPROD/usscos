@@ -125,7 +125,14 @@ final class AccountRiskService
             ->diff(new \DateTimeImmutable((string)$lastOrder))->days;
         $interval = $span > 0 ? (int)round($span / max(1, $orderCount - 1)) : null;
 
-        $silentDays = (int)(new \DateTimeImmutable((string)$lastOrder))->diff($anchor)->format('%a');
+        /*
+         * Signed, not absolute. A handful of accounts have orders raised in USSCOS
+         * itself AFTER the anchor date, and %a gives the distance without the
+         * direction — so an account that had ordered more recently than the anchor was
+         * reported as 135 days silent, and duly flagged as gone quiet. Having ordered
+         * since the anchor means silent for zero days.
+         */
+        $silentDays = max(0, (int)(new \DateTimeImmutable((string)$lastOrder))->diff($anchor)->format('%r%a'));
 
         $reasons = [];
 
