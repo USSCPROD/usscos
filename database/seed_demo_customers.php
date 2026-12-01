@@ -388,10 +388,11 @@ try {
             );
 
             Database::insert(
+                // No timestamps on this table either.
                 'INSERT INTO quote_line_items
                     (quote_id, product_id, quickbooks_item, description, qty, unit_price,
-                     discount_pct, is_taxable, line_total, sort_order, created_at, updated_at)
-                 VALUES (?, ?, ?, ?, ?, ?, 0, 0, ?, 1, NOW(), NOW())',
+                     discount_pct, is_taxable, line_total, sort_order)
+                 VALUES (?, ?, ?, ?, ?, ?, 0, 0, ?, 1)',
                 [
                     $quoteId, (int)$product['id'], $product['quickbooks_item'] ?? null,
                     (string)$product['name'], $qty, $price, $total,
