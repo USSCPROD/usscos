@@ -155,6 +155,128 @@ $stageLabel  = ['prospecting' => 'Prospecting', 'proposal' => 'Proposal', 'negot
             include BASE_PATH . '/app/Views/partials/lead_submission.php';
         }
         ?>
+
+<?php
+/* Scoring and qualification.
+   Two panels, one above the other, and the division is the point: the top one is what
+   we WORKED OUT, the bottom is what somebody CONFIRMED. A screen that blends them gets
+   trusted for the wrong half.
+
+   $qKey/$qLabel below, never $val: a foreach key that shadows a helper closure's name
+   is the fault recorded in CLAUDE.md. */
+use App\Repositories\LeadQualificationRepository as Qual;
+use App\Services\LeadScoreService;
+
+$fit    = $scores['fit']    ?? null;
+$intent = $scores['intent'] ?? null;
+$qual   = $qualification ?? null;
+?>
+<div class="card" style="padding:0;overflow:hidden;margin-bottom:1rem">
+    <div style="padding:1rem 1.25rem;border-bottom:1px solid #e5e7eb">
+        <h3 style="margin:0;font-size:.95rem;font-weight:700;color:#111">What we can tell from the enquiry</h3>
+        <p class="text-muted" style="margin:.2rem 0 0;font-size:.78rem">
+            Worked out from what they sent us. Nobody has confirmed any of it.
+        </p>
+    </div>
+
+    <table style="width:100%;border-collapse:collapse">
+        <tr>
+            <?php foreach ([$fit, $intent] as $s): if ($s === null) continue; ?>
+            <td style="width:50%;padding:.9rem 1.25rem;vertical-align:top;border-right:1px solid #f1f3f5">
+                <div style="display:flex;align-items:center;gap:.5rem">
+                    <span style="font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;color:#6b7280;font-weight:700">
+                        <?= $s['kind'] === 'fit' ? 'Fit' : 'Intent' ?>
+                    </span>
+                    <span class="badge <?= e($s['badge']) ?>"><?= e($s['label']) ?></span>
+                </div>
+                <p class="text-muted" style="margin:.2rem 0 .5rem;font-size:.76rem">
+                    <?= $s['kind'] === 'fit'
+                        ? 'Are they the kind of customer we sell to?'
+                        : 'Are they going to buy something?' ?>
+                </p>
+                <?php /* The reasons are the feature. A number with no explanation is
+                         one nobody can argue with, and an unarguable number gets
+                         believed. */ ?>
+                <ul style="margin:0;padding-left:1.1rem;font-size:.82rem;color:#374151;line-height:1.55">
+                    <?php foreach ($s['reasons'] as $r): ?>
+                        <li style="<?= $r['points'] < 0 ? 'color:#b91c1c' : ($r['points'] === 0 ? 'color:#9ca3af' : '') ?>">
+                            <?= e($r['why']) ?>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+            </td>
+            <?php endforeach; ?>
+        </tr>
+    </table>
+
+    <?php if ($fit !== null && $intent !== null): ?>
+    <div style="padding:.75rem 1.25rem;background:#f8f9fb;border-top:1px solid #e5e7eb;font-size:.88rem;color:#111">
+        <?= e(LeadScoreService::advice((int)$fit['score'], (int)$intent['score'])) ?>
+    </div>
+    <?php endif; ?>
+</div>
+
+<div class="card" id="qualify" style="padding:0;overflow:hidden;margin-bottom:1rem">
+    <div style="padding:1rem 1.25rem;border-bottom:1px solid #e5e7eb;display:flex;align-items:center;gap:.6rem">
+        <h3 style="margin:0;font-size:.95rem;font-weight:700;color:#111">What we have confirmed</h3>
+        <?php if ($qual !== null && !empty($qual['qualified_at'])): ?>
+            <span style="font-size:.78rem;color:#6b7280;margin-left:auto">
+                <?= e(date('M j, Y', strtotime((string)$qual['qualified_at']))) ?>
+                <?php $qWho = trim(($qual['first_name'] ?? '') . ' ' . ($qual['last_name'] ?? '')); ?>
+                <?= $qWho !== '' ? ' · ' . e($qWho) : '' ?>
+            </span>
+        <?php else: ?>
+            <span class="badge badge--neutral" style="margin-left:auto">Nobody has spoken to them yet</span>
+        <?php endif; ?>
+    </div>
+
+    <form method="POST" action="/leads/<?= (int)$lead['id'] ?>/qualify" style="padding:1rem 1.25rem">
+        <?= csrf_field() ?>
+        <p class="text-muted" style="margin:0 0 .75rem;font-size:.78rem">
+            A web form cannot ask these. Fill them in after the call.
+        </p>
+
+        <table style="width:100%;border-collapse:collapse">
+            <?php
+            $fields = [
+                'authority' => ['Can they decide?', Qual::AUTHORITY],
+                'need'      => ['How real is the need?', Qual::NEED],
+                'timeline'  => ['When?', Qual::TIMELINE],
+                'budget'    => ['Budget?', Qual::BUDGET],
+            ];
+            $pairs = array_chunk($fields, 2, true);
+            foreach ($pairs as $pair): ?>
+            <tr>
+                <?php foreach ($pair as $fieldKey => [$fieldLabel, $options]): ?>
+                <td style="width:50%;padding:.25rem .4rem .25rem 0;vertical-align:top">
+                    <label class="form-label" style="font-size:.78rem"><?= e($fieldLabel) ?></label>
+                    <select class="form-input" name="<?= e($fieldKey) ?>">
+                        <option value="">— Not established —</option>
+                        <?php foreach ($options as $qKey => $qLabel): ?>
+                            <option value="<?= e($qKey) ?>" <?= ($qual[$fieldKey] ?? '') === $qKey ? 'selected' : '' ?>>
+                                <?= e($qLabel) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </td>
+                <?php endforeach; ?>
+            </tr>
+            <?php endforeach; ?>
+            <tr>
+                <td colspan="2" style="padding:.5rem 0 0">
+                    <label class="form-label" style="font-size:.78rem">What they said</label>
+                    <textarea class="form-input" name="notes" rows="2" style="resize:vertical"
+                              placeholder="In their words — this is what the next person reads."><?= e((string)($qual['notes'] ?? '')) ?></textarea>
+                </td>
+            </tr>
+        </table>
+
+        <div style="display:flex;justify-content:flex-end;margin-top:.6rem">
+            <button type="submit" class="btn btn--primary btn--sm">Save qualification</button>
+        </div>
+    </form>
+</div>
+
         <div class="card" style="padding:0;overflow:hidden">
             <div style="display:flex;align-items:center;justify-content:space-between;padding:1rem 1.25rem;border-bottom:1px solid #e5e7eb">
                 <h3 style="margin:0;font-size:.95rem;font-weight:700;color:#111">Opportunities</h3>

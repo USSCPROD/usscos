@@ -113,6 +113,9 @@ class LeadController extends Controller
             'activity'       => Activity::forLead((int)$id, 50),
             'activity_total' => Activity::countForLead((int)$id),
             'submissions'    => (new \App\Repositories\LeadSubmissionRepository())->forLead((int)$id),
+            // Inferred, and kept apart from what somebody confirmed below it.
+            'scores'         => (new \App\Services\LeadScoreService())->score($lead),
+            'qualification'  => (new \App\Repositories\LeadQualificationRepository())->forLead((int)$id),
         ]);
     }
 
@@ -382,5 +385,43 @@ class LeadController extends Controller
             ':notes'        => trim($post['notes']        ?? '') ?: null,
             ':created_by'   => Auth::user()['id'],
         ];
+    }
+
+    /**
+     * What somebody established on a call: authority, need, timeline, budget.
+     *
+     * Deliberately not scored and not mixed with the inferred scores. These are the
+     * answers to questions a web form cannot ask.
+     */
+    public function qualify(Request $request, Response $response, string $id = '0'): Response
+    {
+        $leadId = (int)$id;
+
+        if (!$this->leads->find($leadId)) {
+            return $this->view('errors.404', ['title' => 'Not Found'], 404);
+        }
+
+        (new \App\Repositories\LeadQualificationRepository())
+            ->save($leadId, $_POST, (int)(Auth::user()['id'] ?? 0) ?: null);
+
+        /*
+         * Qualifying a lead moves it on, unless somebody has already moved it further.
+         * A rep who fills this in has spoken to them, and leaving the status at "new"
+         * after that makes the board lie.
+         */
+        $lead = $this->leads->find($leadId);
+        if (in_array((string)($lead['status'] ?? ''), ['new', 'contacted'], true)) {
+            $this->leads->setStatus($leadId, 'qualified');
+        }
+
+        Activity::log(
+            'lead.qualified',
+            'Qualified the lead.',
+            ['subject_type' => 'Lead', 'subject_id' => $leadId, 'lead_id' => $leadId]
+        );
+
+        Session::flash('success', 'Qualification saved.');
+
+        return $response->redirect('/leads/' . $leadId . '#qualify');
     }
 }

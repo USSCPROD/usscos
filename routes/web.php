@@ -87,6 +87,7 @@ Router::group(['middleware' => ['auth', 'company', 'internal', 'warehouse', 'csr
     Router::post('/website-accounts/{id}/status',   [CustomerLoginController::class, 'status'])->name('website-accounts.status');
     Router::get('/leads/{id}',             [LeadController::class, 'show'])->name('leads.show');
     Router::get('/leads/{id}/edit',        [LeadController::class, 'edit'])->name('leads.edit');
+    Router::post('/leads/{id}/qualify', [LeadController::class, 'qualify'])->name('leads.qualify');
     Router::post('/leads/{id}/edit',       [LeadController::class, 'update'])->name('leads.update');
     Router::post('/leads/{id}/convert',    [LeadController::class, 'convert'])->name('leads.convert');
 

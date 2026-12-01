@@ -90,6 +90,22 @@ class LeadRepository
         return (int)$pdo->lastInsertId();
     }
 
+
+    /**
+     * Move the status, and nothing else.
+     *
+     * Narrow on purpose. update() rewrites every column from a caller-supplied map, so
+     * using it to change one field means passing the other fifteen back correctly — and
+     * getting one of them wrong silently blanks it.
+     */
+    public function setStatus(int $id, string $status): void
+    {
+        Database::update(
+            'UPDATE leads SET status = :status, updated_at = NOW() WHERE id = :id',
+            ['status' => $status, 'id' => $id]
+        );
+    }
+
     public function update(int $id, array $data): void
     {
         $pdo  = Database::connection();
