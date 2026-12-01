@@ -146,7 +146,7 @@ final class AccountRiskRepository
                     SUM(CASE WHEN i.dated >  DATE_SUB(:anchor4, INTERVAL 365 DAY)
                              THEN 1 ELSE 0 END) AS orders_recent
                FROM customers c
-               JOIN (" . PurchaseHistoryRepository::EVENTS . ") i ON i.customer_id = c.id
+               JOIN (' . PurchaseHistoryRepository::EVENTS . ') i ON i.customer_id = c.id
           LEFT JOIN users u ON u.id = c.rep_id
               WHERE ' . implode(' AND ', $where) . '
            GROUP BY c.id, c.company_name, c.rep_id, u.first_name, u.last_name',
