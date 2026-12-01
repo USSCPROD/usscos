@@ -231,6 +231,11 @@ $owner    = trim(($i['owner_first'] ?? '') . ' ' . ($i['owner_last'] ?? ''));
             <?php if (!empty($i['so_number'])): ?>
                 <div style="margin-top:.35rem"><strong style="color:#374151">Order:</strong> <a href="/sales-orders/<?= (int)$i['sales_order_id'] ?>"><?= e($i['so_number']) ?></a></div>
             <?php endif; ?>
+            <?php /* The invoice matters as much as the order on a freight claim — often
+                     more, because it is the paperwork that travelled with the pallet. */ ?>
+            <?php if (!empty($i['invoice_number'])): ?>
+                <div style="margin-top:.35rem"><strong style="color:#374151">Invoice:</strong> <a href="/invoices/<?= (int)$i['invoice_id'] ?>"><?= e($i['invoice_number']) ?></a></div>
+            <?php endif; ?>
             <?php if ($owner === ''): ?>
                 <div style="margin-top:.35rem;color:#b91c1c;font-weight:600">Nobody owns this yet.</div>
             <?php endif; ?>

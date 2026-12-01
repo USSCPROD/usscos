@@ -135,12 +135,14 @@ final class CustomerIssueRepository
             'SELECT i.*,
                     c.company_name, c.email AS customer_email, c.phone AS customer_phone,
                     so.so_number,
+                    inv.invoice_number,
                     p.sku, p.name AS product_name,
                     u.first_name AS owner_first, u.last_name AS owner_last,
                     r.first_name AS reporter_first, r.last_name AS reporter_last
                FROM customer_issues i
                JOIN customers c ON c.id = i.customer_id
           LEFT JOIN sales_orders so ON so.id = i.sales_order_id
+          LEFT JOIN invoices inv ON inv.id = i.invoice_id
           LEFT JOIN products p ON p.id = i.product_id
           LEFT JOIN users u ON u.id = i.assigned_to
           LEFT JOIN users r ON r.id = i.reported_by
