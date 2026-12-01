@@ -11,6 +11,7 @@ use App\Core\Response;
 use App\Core\Session;
 use App\Repositories\ReorderRepository;
 use App\Services\Activity;
+use App\Services\AccessScope;
 use App\Services\ReorderService;
 
 /**
@@ -32,9 +33,15 @@ class ReorderController extends Controller
     {
         // A rep looking at their own book is the common case; "everyone" is the
         // manager's view and has to be asked for.
-        $mine   = ($request->query('who') ?? 'mine') === 'mine';
-        $user   = Auth::user();
-        $repId  = $mine ? ((int)($user['id'] ?? 0) ?: null) : null;
+        $mine = ($request->query('who') ?? 'mine') === 'mine';
+
+        /*
+         * A sales_reps.id, not the user id: customer ownership hangs off
+         * customers.sales_rep_id, and AccessScope::repId() is the one place that
+         * mapping lives. Null means this login has no rep record — the page then says
+         * so rather than quietly showing an empty list.
+         */
+        $repId = $mine ? AccessScope::repId() : null;
 
         $filters = [
             'status'      => 'open',
@@ -47,6 +54,7 @@ class ReorderController extends Controller
         return $this->view('reorders.index', [
             'title'   => 'Reorder Reminders',
             'mine'    => $mine,
+            'no_rep_record' => $mine && $repId === null,
             'filters' => $filters,
             'counts'  => $queue['counts'],
             ...$queue,

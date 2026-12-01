@@ -94,8 +94,14 @@ final class AccountRiskRepository
         $params = ['anchor' => $anchor, 'anchor2' => $anchor, 'anchor3' => $anchor, 'anchor4' => $anchor];
         $where  = ['c.is_active = 1', "i.status <> 'void'"];
 
+        /*
+         * "My accounts" filters on the SAME column the access rule uses. It used to
+         * filter on customers.rep_id, which carries 11 rows against sales_rep_id's 280
+         * — so a rep's own view was nearly empty while the "everyone" button beside it
+         * showed all 4,000. $repId here is a sales_reps.id, not a user id.
+         */
         if ($repId !== null) {
-            $where[]          = 'c.rep_id = :rep_id';
+            $where[]          = 'c.sales_rep_id = :rep_id';
             $params['rep_id'] = $repId;
         }
 

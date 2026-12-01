@@ -111,6 +111,16 @@ if (!function_exists('reorder_row')) {
     </div>
 </div>
 
+<?php if ($mine && ($no_rep_record ?? false)): ?>
+    <?php /* An empty list with no explanation reads as "nothing to do". This login is
+             not linked to a sales rep record, so "my accounts" can never match
+             anything — which is a setup problem, not a quiet day. */ ?>
+    <div class="alert" style="background:#fffbeb;border:1px solid #fde68a;color:#92400e;margin-bottom:1rem">
+        Your login is not linked to a sales rep record, so <strong>My accounts</strong> has
+        nothing to match on. Ask an admin to link it, or use <strong>Everyone</strong>.
+    </div>
+<?php endif; ?>
+
 <?php if (!empty($counts['lapsed'])): ?>
     <?php /* Reported, not hidden. These accounts are a whole buying cycle past their
              expected date, which means they stopped rather than forgot - a different

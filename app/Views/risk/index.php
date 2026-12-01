@@ -29,6 +29,13 @@ $counts = $counts ?? [];
     </div>
 </div>
 
+<?php if ($mine && ($no_rep_record ?? false)): ?>
+    <div class="alert" style="background:#fffbeb;border:1px solid #fde68a;color:#92400e;margin-bottom:1rem">
+        Your login is not linked to a sales rep record, so <strong>My accounts</strong> has
+        nothing to match on. Ask an admin to link it, or use <strong>Everyone</strong>.
+    </div>
+<?php endif; ?>
+
 <?php /* Three different problems wanting three different conversations, so they are
          counted separately rather than totalled into one "at risk" number. */ ?>
 <div class="card" style="padding:1rem 1.25rem;margin-bottom:1rem;display:flex;gap:.5rem;flex-wrap:wrap;align-items:center">
