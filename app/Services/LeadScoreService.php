@@ -100,7 +100,30 @@ final class LeadScoreService
          * A work address is a real signal and a free one. Gmail is not a disqualifier —
          * plenty of coaches and groundsmen use it — so this adds, and never subtracts.
          */
-        $freeMail = ['gmail.com', 'yahoo.com', 'hotmail.com', 'outlook.com', 'aol.com', 'icloud.com'];
+        /*
+         * Consumer mail, including the big ISP addresses outside the US. The first
+         * version listed only the American ones, so a Brisbane enquiry on bigpond.com
+         * was credited with a "work email address" — which it is not, and the reason
+         * line said so on screen.
+         *
+         * This list cannot be complete and does not need to be: a missed one costs 20
+         * points on one lead, and the reason beside it is still readable by a human who
+         * can see it is wrong.
+         */
+        $freeMail = [
+            'gmail.com', 'googlemail.com', 'yahoo.com', 'yahoo.co.uk', 'ymail.com',
+            'hotmail.com', 'hotmail.co.uk', 'outlook.com', 'live.com', 'msn.com',
+            'aol.com', 'icloud.com', 'me.com', 'mac.com', 'protonmail.com', 'proton.me',
+            'gmx.com', 'gmx.de', 'mail.com', 'zoho.com', 'yandex.com',
+            // US consumer ISPs
+            'comcast.net', 'verizon.net', 'att.net', 'sbcglobal.net', 'bellsouth.net',
+            'cox.net', 'charter.net', 'earthlink.net', 'frontier.com', 'windstream.net',
+            // Elsewhere — international enquiries are normal here
+            'bigpond.com', 'bigpond.net.au', 'optusnet.com.au', 'telstra.com',
+            'btinternet.com', 'sky.com', 'virginmedia.com', 'talktalk.net',
+            'sympatico.ca', 'rogers.com', 'shaw.ca', 'telus.net', 'videotron.ca',
+            'orange.fr', 'free.fr', 'wanadoo.fr', 'web.de', 't-online.de',
+        ];
         $domain   = substr(strrchr($email, '@') ?: '', 1);
 
         if ($domain !== '' && !in_array($domain, $freeMail, true)) {
