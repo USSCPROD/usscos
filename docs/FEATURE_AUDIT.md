@@ -1,0 +1,124 @@
+# Feature Audit — 1 Dec 2026
+
+Checked against the consolidated CRM requirements list. The method was the schema on
+the server, `routes/web.php`, and the controller/service/repository inventory — not a
+click-through of every screen, so "Built" here means the data and the route exist and
+the code path is there, not that every field on the wish list is on the form.
+
+Three marks are used:
+
+- **Built** — exists and is in use.
+- **Partial** — something real is there, but a named requirement is missing from it.
+- **Missing** — no table, no route, no code.
+
+---
+
+## The short version
+
+Most of the sales and order machinery is built. The gaps cluster in three places:
+
+1. **Contacts.** `customers` holds exactly one person — `first_name`, `last_name`,
+   `email`, `phone`. There is no contacts table, so "multiple contacts per company,
+   job roles, decision-makers, purchasing contacts" has nowhere to live. This is the
+   single biggest gap on the list and it is in the first-release scope.
+2. **Microsoft 365.** Nothing. No OAuth, no token storage, no Graph calls. What exists
+   is inbound-only intake from a shared mailbox (`/api/email/inbound`), which is a
+   different thing.
+3. **Everything forward-looking** — reorder prediction, seasonal planning, forecast
+   snapshots, probability-weighted pipeline. The history to compute it from is all
+   there; nothing computes it.
+
+---
+
+## Core CRM
+
+| Feature | Status | Where it stands |
+|---|---|---|
+| Companies and contacts | **Partial** | `customers` with `parent_id` for child accounts, one bill-to and one ship-to address. **No contacts table**, no roles, no multiple locations. |
+| Customer application profiles | **Missing** | `customer_types` classifies the account; nothing records surfaces, equipment, formulations, colors, pack sizes or buying schedule. |
+| Customer activity history | **Built** | `activity_log` plus `customer_notes`, shown on the customer record. |
+| Lead management | **Built** | Capture, `source` + `source_site`, duplicate check on convert, assignment, `status` including `qualified`. |
+| Sales opportunities | **Built** | Stage, `expected_value`, `probability`, `next_step`, `next_step_date`, `expected_close`, owner, `lost_reason_code`. |
+| Follow-up tasks | **Built** | `tasks` with assignee, due date, status; overdue surfaces on the dashboard. No escalation when one goes overdue. |
+| Search and saved views | **Partial** | Global `/search` and per-page filters. **No saved views** — no table, no route. |
+| Daily sales dashboard | **Built** | KPIs, pipeline, leads, quotes, orders, overdue, and quiet accounts (90 days). |
+| Usability / mobile | **Partial** | Quick actions and autocompletes throughout. Mobile not systematically tested. |
+| Data controls | **Partial** | Roles, `AccessScope`, customer-specific pricing behind permission, `activity_log` as change history, nightly backups. No export-everything screen. |
+
+## Sales and product
+
+| Feature | Status | Where it stands |
+|---|---|---|
+| Connected order history | **Built** | Sales orders, invoices, line items with actual prices, returns, fulfillment and tracking. |
+| Quotes and revisions | **Partial** | Quotes, line items, customer pricing, freight, `expiry_date`, attachments, status. **No revision history** — editing a quote overwrites it, so an earlier quoted version is not preserved. |
+| Quote-to-order tracking | **Built** | `quotes.sales_order_id`, convert route, `/opportunities/win-loss` with lost reasons. |
+| Customer pricing | **Built** | `customer_product_prices`, distributor links, payment terms, credit limit. Quantity breaks and a discount-approval threshold are not modelled. |
+| Product information access | **Built** | `product_documents`, images, components, packing rules. |
+| Inventory and shipment visibility | **Built** | `product_stock`, locations, transfers, counts, fulfillment and `shipment_tracking`. |
+| Reorder reminders | **Missing** | `reorder_point` is stock replenishment, not customer reorder prediction. Nothing suggests a follow-up date from a customer's buying history. |
+| Seasonal account planning | **Missing** | No season model, no pre-season reminders. |
+| Inactive and declining accounts | **Partial** | `SalesDashboardService::quiet()` flags 90 days silent. No "missed an expected order", no declining-volume detection. |
+| Related product opportunities | **Missing** | No cross-sell or affinity logic. |
+| Customer issue tracking | **Missing** | No complaints or cases table. `stock_returns` covers RMAs and `job_qa_results` covers QA, but a shipping problem or a product complaint has nowhere to be recorded, owned or resolved. |
+
+## Microsoft 365
+
+| Feature | Status |
+|---|---|
+| Individual mailbox connection | **Missing** |
+| Entra ID app registration | **Missing** |
+| Token storage | **Missing** |
+| Incoming/outgoing logging | **Partial** — `email_intake` + `EmailMatcher` match inbound mail from a shared mailbox to customers; admin screen to attach or ignore. One mailbox, inbound only. |
+| Send and reply inside the CRM | **Missing** — outbound mail is transactional only (quotes, invoices, tracking) via SMTP2GO. |
+| Quote/opportunity association | **Partial** — intake attaches to a customer, not to a quote or opportunity. |
+| Selective import | **Missing** |
+| Conversation visibility controls | **Missing** |
+| Connection management | **Missing** |
+| Email follow-up workflow | **Missing** |
+
+## Forecasting and reporting
+
+| Feature | Status | Where it stands |
+|---|---|---|
+| Sales performance reporting | **Partial** | Commission, rep attribution, sales goals, A/R aging, win-loss. No conversion-rate or repeat-purchase reporting. |
+| Separate forecast components | **Missing** | Pipeline exists; confirmed/open/expected/seasonal are not separated. |
+| Probability-weighted opportunities | **Partial** | `probability` is stored and entered by hand; nothing derives it from historical conversion. |
+| Quantity forecasting | **Missing** | Revenue only. |
+| Forecast timing | **Partial** | `expected_close` on opportunities; not separated from ship dates in any forecast view. |
+| Double-counting prevention | **Missing** | No reorder estimates exist yet to collide with. |
+| Forecast accuracy | **Missing** | No snapshots. |
+| Pipeline review | **Partial** | `/pipeline` and overdue next-steps. No stalled-deal or at-risk detection. |
+| Lead-source reporting | **Partial** | `source` and `source_site` recorded since 24 Nov 2026; no report joins them to won revenue. |
+
+## Later-stage ideas
+
+All **Missing**, as expected — lead scoring, automated routing beyond the existing
+round robin, segmentation, nurture sequences, calendar integration, contact
+preferences and opt-outs, onboarding, rewards, gamification, open/click tracking, AI
+assistance.
+
+One correction to the list: **automated lead routing is built**, not an idea. Website
+leads assign themselves — contact to sales, stencil to Chip, quote requests on a round
+robin with the pool set in admin — and a stencil quote that needs paint raises a
+follow-up task automatically.
+
+---
+
+## What the first release is missing
+
+Against the suggested scope — companies and contacts, application profiles, connected
+order history, quotes, opportunities, follow-up tasks, Microsoft 365 email, customer
+issues, search, permissions, dashboard — four items are not built:
+
+1. **Contacts** (multiple people per company, with roles)
+2. **Application profiles** (what they mark, with what, in what)
+3. **Customer issues** (complaints and shipping problems, owned and resolved)
+4. **Microsoft 365 email**
+
+And one is half-built: **quote revisions**, where the missing half is preserving the
+superseded version.
+
+The first three are each a table, a screen and a panel on the customer record. The
+fourth is a different size of job — an Entra registration, per-user OAuth, token
+refresh, and a sync worker — and it is the one worth sequencing deliberately rather
+than slotting in beside the others.
