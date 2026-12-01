@@ -14,6 +14,7 @@ if (!function_exists('reorder_row')) {
         $sourceBadge = match ($item['source']) {
             'customer' => 'badge--success',
             'rep'      => 'badge--info',
+            'season'   => 'badge--warning',
             default    => 'badge--neutral',
         };
         ?>
@@ -121,6 +122,56 @@ if (!function_exists('reorder_row')) {
         rather than forgotten to, so they are not listed here — they belong with the at-risk
         accounts, not in a reminder queue.
     </div>
+<?php endif; ?>
+
+
+<?php
+/* Seasons ahead.
+   Grouped by the month the season lands in, because "you have 14 accounts that buy in
+   March" is a plan for February, and a flat list sorted by date is not. */
+$seasonGroups = $seasonal ?? [];
+if (!empty($seasonGroups)):
+?>
+<div class="card" style="padding:0;overflow:hidden;margin-bottom:1rem">
+    <div style="padding:1rem 1.25rem;border-bottom:1px solid #e5e7eb;display:flex;align-items:center;gap:.6rem">
+        <h3 style="margin:0;font-size:.95rem;font-weight:700;color:#111">Seasons ahead</h3>
+        <span class="badge badge--warning"><?= array_sum(array_map(fn($g) => count($g['items']), $seasonGroups)) ?></span>
+        <span style="font-size:.8rem;color:#6b7280;margin-left:auto">
+            Accounts that buy at the same time each year. Next <?= \App\Services\ReorderService::SEASON_HORIZON_MONTHS ?> months.
+        </span>
+    </div>
+
+    <div style="padding:.9rem 1.25rem;display:flex;flex-direction:column;gap:.75rem">
+        <?php foreach ($seasonGroups as $group):
+            $soonest = $group['items'][0]['days_away'] ?? 999;
+            $within  = $soonest <= \App\Services\ReorderService::SEASON_LEAD_DAYS;
+        ?>
+        <div style="border:1px solid <?= $within ? '#fde68a' : '#e5e7eb' ?>;border-radius:7px;background:<?= $within ? '#fffbeb' : '#fff' ?>">
+            <div style="padding:.6rem .9rem;display:flex;align-items:center;gap:.6rem;flex-wrap:wrap">
+                <strong style="color:#111"><?= e($group['label']) ?></strong>
+                <span style="font-size:.85rem;color:#6b7280">
+                    <?= count($group['items']) ?> account<?= count($group['items']) === 1 ? '' : 's' ?>
+                </span>
+                <?php if ($within): ?>
+                    <?php /* The whole point of a lead time: on the day itself the order
+                             has already been placed, somewhere. */ ?>
+                    <span class="badge badge--warning">Start calling</span>
+                <?php endif; ?>
+                <span style="font-size:.82rem;color:#9ca3af;margin-left:auto">
+                    <?= $soonest <= 0 ? 'now' : 'in ' . (int)$soonest . ' days' ?>
+                </span>
+            </div>
+            <div style="padding:0 .9rem .7rem;display:flex;flex-wrap:wrap;gap:.3rem .9rem">
+                <?php foreach ($group['items'] as $seasonItem): ?>
+                    <a href="/customers/<?= (int)$seasonItem['customer_id'] ?>" style="font-size:.86rem">
+                        <?= e($seasonItem['company_name']) ?>
+                    </a>
+                <?php endforeach; ?>
+            </div>
+        </div>
+        <?php endforeach; ?>
+    </div>
+</div>
 <?php endif; ?>
 
 <div class="card" style="padding:0;overflow:hidden;margin-bottom:1rem">

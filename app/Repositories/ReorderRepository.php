@@ -62,6 +62,59 @@ final class ReorderRepository
         );
     }
 
+
+    /**
+     * Which months each customer buys in, and on roughly which day.
+     *
+     * A mean gap describes a contractor who buys every six weeks. It cannot describe a
+     * school that buys in March and August: the gaps alternate 153 and 212 days, and
+     * their average lands in February, when the school never buys at all. This is the
+     * raw material for saying "March and August" instead.
+     *
+     * One query for the whole book; the judgement about what counts as seasonal is in
+     * ReorderService, because that is a business rule.
+     */
+    public function monthHistogram(?int $repId = null, string $search = ''): array
+    {
+        $params = [];
+        $where  = ['c.is_active = 1', "i.status <> 'void'"];
+
+        if ($repId !== null) {
+            $where[]          = 'c.rep_id = :rep_id';
+            $params['rep_id'] = $repId;
+        }
+
+        if (trim($search) !== '') {
+            $where[]          = 'c.company_name LIKE :search';
+            $params['search'] = '%' . trim($search) . '%';
+        }
+
+        $rows = Database::select(
+            'SELECT c.id                        AS customer_id,
+                    MONTH(i.invoice_date)       AS month,
+                    COUNT(*)                    AS orders,
+                    ROUND(AVG(DAY(i.invoice_date))) AS typical_day,
+                    COUNT(DISTINCT YEAR(i.invoice_date)) AS years
+               FROM customers c
+               JOIN invoices i ON i.customer_id = c.id
+              WHERE ' . implode(' AND ', $where) . '
+           GROUP BY c.id, MONTH(i.invoice_date)',
+            $params
+        );
+
+        // Keyed by customer so the service can read one account at a time.
+        $out = [];
+        foreach ($rows as $row) {
+            $out[(int)$row['customer_id']][(int)$row['month']] = [
+                'orders'      => (int)$row['orders'],
+                'typical_day' => max(1, min(28, (int)$row['typical_day'])),
+                'years'       => (int)$row['years'],
+            ];
+        }
+
+        return $out;
+    }
+
     /** The same figures for one customer, for the panel on their page. */
     public function historyFor(int $customerId): ?array
     {

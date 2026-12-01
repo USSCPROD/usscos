@@ -48,6 +48,36 @@ final class ReorderService
     public const HORIZON_DAYS = 30;
 
     /**
+     * How far ahead of a season a seasonal account is worth raising.
+     *
+     * A school that buys in March is no use to anybody on 1 March — the order has been
+     * placed by then, somewhere. Six weeks is enough to have the conversation, quote
+     * it, and still be in the field before the season starts.
+     */
+    public const SEASON_LEAD_DAYS = 45;
+
+    /** How far ahead the season overview looks. */
+    public const SEASON_HORIZON_MONTHS = 6;
+
+    /** A seasonal pattern has to repeat, so it needs at least this many years of it. */
+    private const SEASON_MIN_YEARS = 2;
+
+    /** And this many orders, or two coincidences look like a season. */
+    private const SEASON_MIN_ORDERS = 4;
+
+    /**
+     * A season is a FEW months, not most of them.
+     *
+     * Up to three: spring sports, fall sports and a maintenance buy is a real shape.
+     * Four or more and "seasonal" stops meaning anything — a customer buying in six
+     * months of the year is just a customer.
+     */
+    private const SEASON_MAX_MONTHS = 3;
+
+    /** The chosen months must account for this much of what they buy. */
+    private const SEASON_COVERAGE = 0.75;
+
+    /**
      * How far PAST the expected date something is still a reorder prompt.
      *
      * A customer who is a fortnight late is due a call. A customer who is two years
@@ -79,8 +109,12 @@ final class ReorderService
         $lapsed = 0;
         $today  = new \DateTimeImmutable('today');
 
+        // One query for the whole book, read per customer below.
+        $histogram = $this->repo->monthHistogram($repId, $search);
+        $seasonal  = [];
+
         foreach ($this->repo->historyForAll($repId, $search) as $row) {
-            $item = $this->assess($row);
+            $item = $this->assess($row, false, $histogram[(int)$row['customer_id']] ?? []);
 
             if ($item === null) {
                 continue;
@@ -91,18 +125,28 @@ final class ReorderService
 
             $item['days_away'] = $days;
 
+            // Every seasonal account, however far off, so the season overview can group
+            // them by the month they buy in.
+            if ($item['source'] === 'season' && $days >= 0) {
+                $seasonal[] = $item;
+            }
+
             // One whole cycle past the expected date and it is a lapsed account, not a
             // reorder. A date somebody set or the customer gave us is exempt: if they
             // said March and March has gone, that is still the answer to chase.
             $grace = max(self::MIN_GRACE_DAYS, (int)($item['interval_days'] ?? 0));
 
             if ($days <= 0) {
-                if ($item['source'] === 'auto' && abs($days) > $grace) {
+                if (in_array($item['source'], ['auto', 'season'], true) && abs($days) > $grace) {
                     $lapsed++;
                     continue;
                 }
                 $due[] = $item;
             } elseif ($days <= self::HORIZON_DAYS) {
+                $soon[] = $item;
+            } elseif ($item['source'] === 'season' && $days <= self::SEASON_LEAD_DAYS) {
+                // A season is worth raising before it arrives: on the day itself the
+                // order has already been placed, somewhere.
                 $soon[] = $item;
             }
         }
@@ -112,9 +156,12 @@ final class ReorderService
         usort($due,  static fn ($a, $b) => $a['days_away'] <=> $b['days_away']);
         usort($soon, static fn ($a, $b) => $a['days_away'] <=> $b['days_away']);
 
+        usort($seasonal, static fn ($a, $b) => $a['days_away'] <=> $b['days_away']);
+
         return [
-            'due'    => $due,
-            'soon'   => $soon,
+            'due'      => $due,
+            'soon'     => $soon,
+            'seasonal' => $this->groupByMonth($seasonal),
             'counts' => [
                 'due'       => count($due),
                 'soon'      => count($soon),
@@ -127,12 +174,153 @@ final class ReorderService
         ];
     }
 
+
+    /**
+     * Is this customer seasonal, and if so, when do they buy?
+     *
+     * @param array<int,array{orders:int,typical_day:int,years:int}> $months month => stats
+     * @return array{months:int[], typical_day:int[], coverage:float}|null
+     */
+    private function detectSeason(array $months): ?array
+    {
+        $total = array_sum(array_column($months, 'orders'));
+        $years = max(array_column($months, 'years') ?: [0]);
+
+        if ($total < self::SEASON_MIN_ORDERS || $years < self::SEASON_MIN_YEARS) {
+            return null;
+        }
+
+        // Busiest months first, then take as few as cover most of the buying.
+        uasort($months, static fn ($a, $b) => $b['orders'] <=> $a['orders']);
+
+        $chosen  = [];
+        $days    = [];
+        $covered = 0;
+
+        foreach ($months as $month => $stats) {
+            if (count($chosen) >= self::SEASON_MAX_MONTHS) {
+                break;
+            }
+
+            $chosen[]      = (int)$month;
+            $days[(int)$month] = (int)$stats['typical_day'];
+            $covered      += $stats['orders'];
+
+            if ($covered / $total >= self::SEASON_COVERAGE) {
+                break;
+            }
+        }
+
+        if ($covered / $total < self::SEASON_COVERAGE) {
+            return null;
+        }
+
+        /*
+         * One month covering everything is not a season in any useful sense — it is an
+         * annual order, which the mean gap already handles correctly (365 days). Two or
+         * three months is where the average starts lying.
+         */
+        if (count($chosen) < 2) {
+            return null;
+        }
+
+        sort($chosen);
+
+        return [
+            'months'      => $chosen,
+            'typical_day' => $days,
+            'coverage'    => $covered / $total,
+        ];
+    }
+
+    /** The next date this customer's season comes round, from today. */
+    private function nextSeasonDate(array $season): string
+    {
+        $today = new \DateTimeImmutable('today');
+        $best  = null;
+
+        // This year and next, so a December customer looked at in December finds
+        // January rather than reporting a date eleven months in the past.
+        foreach ([(int)$today->format('Y'), (int)$today->format('Y') + 1] as $year) {
+            foreach ($season['months'] as $month) {
+                $day  = $season['typical_day'][$month] ?? 12;
+                $date = (new \DateTimeImmutable(sprintf('%04d-%02d-%02d', $year, $month, $day)));
+
+                if ($date >= $today && ($best === null || $date < $best)) {
+                    $best = $date;
+                }
+            }
+        }
+
+        return ($best ?? $today)->format('Y-m-d');
+    }
+
+    /** "March and August", for saying it on screen. */
+    public static function describeMonths(array $monthNumbers): string
+    {
+        $names = array_map(
+            static fn (int $m) => date('F', mktime(0, 0, 0, $m, 1)),
+            $monthNumbers
+        );
+
+        if (count($names) === 1) {
+            return $names[0];
+        }
+
+        $last = array_pop($names);
+
+        return implode(', ', $names) . ' and ' . $last;
+    }
+
     /** One customer's reorder position, for the panel on their page. */
     public function forCustomer(int $customerId): ?array
     {
         $row = $this->repo->historyFor($customerId);
 
-        return $row === null ? null : $this->assess($row, true);
+        if ($row === null) {
+            return null;
+        }
+
+        $histogram = $this->repo->monthHistogram(null, '');
+
+        return $this->assess($row, true, $histogram[$customerId] ?? []);
+    }
+
+    /**
+     * Seasonal accounts grouped by the month their season lands in.
+     *
+     * The point of the grouping: "you have 14 accounts that buy in March" is a plan for
+     * February. A flat list sorted by date is not.
+     *
+     * @return array<string,array{label:string,month:int,items:array}>
+     */
+    private function groupByMonth(array $items): array
+    {
+        $out   = [];
+        $limit = (new \DateTimeImmutable('today'))
+            ->modify('+' . self::SEASON_HORIZON_MONTHS . ' months');
+
+        foreach ($items as $item) {
+            $when = new \DateTimeImmutable($item['expected_date']);
+
+            if ($when > $limit) {
+                continue;
+            }
+
+            $key = $when->format('Y-m');
+
+            $out[$key] ??= [
+                'label' => $when->format('F Y'),
+                'month' => (int)$when->format('n'),
+                'items' => [],
+            ];
+
+            $out[$key]['items'][] = $item;
+        }
+
+        ksort($out);
+
+        return $out;
     }
 
     /**
@@ -141,7 +329,7 @@ final class ReorderService
      * Returns null when there is nothing worth saying — which is most accounts, and is
      * the point. A reminder list that includes everybody is a list nobody reads.
      */
-    private function assess(array $row, bool $includeQuiet = false): ?array
+    private function assess(array $row, bool $includeQuiet = false, array $months = []): ?array
     {
         $today = new \DateTimeImmutable('today');
 
@@ -178,6 +366,14 @@ final class ReorderService
             $interval = (int)$row['interval_days'];
         }
 
+        /*
+         * Seasonality is checked BEFORE the mean gap, because for a customer who buys
+         * twice a year the mean is not a worse answer — it is a wrong one. The school
+         * in the test fixture buys in March and August; the gaps are 153 and 212 days
+         * and their average predicts February, when it never buys at all.
+         */
+        $season = $this->detectSeason($months);
+
         $source   = 'auto';
         $expected = null;
 
@@ -187,6 +383,9 @@ final class ReorderService
             $source   = in_array($row['source'] ?? '', ['rep', 'customer'], true)
                 ? (string)$row['source']
                 : 'rep';
+        } elseif ($season !== null) {
+            $expected = $this->nextSeasonDate($season);
+            $source   = 'season';
         } elseif ($interval !== null
                   && $lastOrder !== null
                   && $interval >= self::MIN_INTERVAL_DAYS
@@ -238,9 +437,11 @@ final class ReorderService
              * different claim from one the customer gave us, and showing them
              * identically would make the weaker one look like the stronger.
              */
+            'season_months'   => $season['months'] ?? null,
             'confidence'      => match (true) {
                 $source === 'customer' => 'They told us',
                 $source === 'rep'      => 'Set by us',
+                $source === 'season'   => 'Buys in ' . self::describeMonths($season['months']),
                 $orderCount >= 6       => 'From ' . $orderCount . ' orders',
                 default                => 'From only ' . $orderCount . ' orders',
             },
@@ -253,6 +454,7 @@ final class ReorderService
         return match ($source) {
             'customer' => 'Customer confirmed',
             'rep'      => 'Set by us',
+            'season'   => 'Seasonal',
             'auto'     => 'From order history',
             default    => '—',
         };
