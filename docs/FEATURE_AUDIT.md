@@ -1,5 +1,9 @@
 # Feature Audit — 1 Dec 2026
 
+> Updated 1 Dec 2026: contacts are now **built** (migration 137). The table below is
+> left as it was found, with the status line corrected, so the gap list stays readable
+> as a record of where things stood.
+
 Checked against the consolidated CRM requirements list. The method was the schema on
 the server, `routes/web.php`, and the controller/service/repository inventory — not a
 click-through of every screen, so "Built" here means the data and the route exist and
@@ -34,7 +38,7 @@ Most of the sales and order machinery is built. The gaps cluster in three places
 
 | Feature | Status | Where it stands |
 |---|---|---|
-| Companies and contacts | **Partial** | `customers` with `parent_id` for child accounts, one bill-to and one ship-to address. **No contacts table**, no roles, no multiple locations. |
+| Companies and contacts | **Partial → contacts built** | `customer_contacts` (migration 137) holds multiple people per account with roles, titles and their own numbers; the account's own contact stays on `customers`. Still **no multiple locations / ship-to addresses**. |
 | Customer application profiles | **Missing** | `customer_types` classifies the account; nothing records surfaces, equipment, formulations, colors, pack sizes or buying schedule. |
 | Customer activity history | **Built** | `activity_log` plus `customer_notes`, shown on the customer record. |
 | Lead management | **Built** | Capture, `source` + `source_site`, duplicate check on convert, assignment, `status` including `qualified`. |
@@ -104,13 +108,30 @@ follow-up task automatically.
 
 ---
 
+---
+
+## Channel integrations
+
+Added to the list on 1 Dec 2026.
+
+| Feature | Status | Where it stands |
+|---|---|---|
+| EDI | **Missing** | Nothing. No trading-partner records, no document mapping, no 850/855/856/810 handling, no AS2 or VAN connection. The orders and ASN data an 856 needs is all in the system — fulfillments, cartons, tracking — so the gap is the transport and the mapping, not the content. The first question is which partners are asking for it, because EDI is specified per partner, not in general. |
+| Amazon | **Deferred, groundwork built** | `marketplace_settlements`, `marketplace_settlement_lines` and `marketplace_sku_map` exist. The integration is SP-API and registration gates it. Sized previously; parked until the registration goes through. |
+
+EDI and Amazon are both channel integrations rather than CRM features, and both are
+sized by somebody else's spec — a trading partner's, or Amazon's. Neither is blocked by
+anything in this list, and neither blocks anything in it.
+
+---
+
 ## What the first release is missing
 
 Against the suggested scope — companies and contacts, application profiles, connected
 order history, quotes, opportunities, follow-up tasks, Microsoft 365 email, customer
 issues, search, permissions, dashboard — four items are not built:
 
-1. **Contacts** (multiple people per company, with roles)
+1. ~~**Contacts** (multiple people per company, with roles)~~ — built 1 Dec 2026
 2. **Application profiles** (what they mark, with what, in what)
 3. **Customer issues** (complaints and shipping problems, owned and resolved)
 4. **Microsoft 365 email**
