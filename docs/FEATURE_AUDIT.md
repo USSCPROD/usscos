@@ -263,6 +263,44 @@ recommending last year's range is the failure nobody notices.
 
 ---
 
+## Lead scoring: what it refuses to do
+
+Two scores, never blended. The right move differs for each pair, and one number hides
+which half is weak:
+
+| | High intent | Low intent |
+|---|---|---|
+| **Good fit** | Call today | Worth keeping warm |
+| **Poor fit** | Answer, cheaply | Leave it |
+
+**Every point carries a reason, and the reasons are the feature.** A score with no
+explanation cannot be argued with, and an unarguable number gets believed. The screen
+leads with a band — Strong, Moderate, Weak — because "73" invites an argument about
+whether it should have been 78, which is an argument about nothing: the inputs are not
+that precise and pretending otherwise is the whole problem with lead scores.
+
+**It does not score authority, budget or timeline.** A web form cannot tell you whether
+the person filling it in can sign for anything. Those are asked on a call and kept in a
+separate panel headed "What we have confirmed", below one headed "What we can tell from
+the enquiry". Blending them would get the whole thing trusted for the wrong half.
+
+Two deliberate non-penalties:
+
+- **Outside the US scores zero, not negative.** International enquiries are normal and
+  ship differently; they are not worth less. It is noted so the rep knows.
+- **Free email is not a disqualifier.** Plenty of coaches and groundsmen use Gmail. A
+  work domain adds; a consumer one simply does not.
+
+Age *does* cut intent. A quote request from March that nobody answered is not a hot lead
+in December, and a screen that still calls it hot is lying about the work.
+
+Two bugs found by reading real leads rather than the code: `"United States"` was treated
+as outside the US, because the check knew only `US` and `USA`; and `bigpond.com` was
+credited as a work address, because the consumer-mail list held only the American
+domains.
+
+---
+
 ## What the first release is missing
 
 Against the suggested scope — companies and contacts, application profiles, connected
