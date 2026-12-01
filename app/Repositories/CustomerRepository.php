@@ -290,12 +290,23 @@ class CustomerRepository extends Repository
               AND i.status != 'void'
         ", [...$scopeParams, ...$scopeParams, $customerId]) ?: [];
 
+        /*
+         * The purchase figures come from PurchaseHistoryRepository, which is the one
+         * place that decides what counts as a purchase: a sales order IS one.
+         *
+         * This card used to count invoices alone, while the KPI strip above it counted
+         * orders too — so the page could say "7 orders, last activity 15 Nov" directly
+         * above "No order in 491 days". The BALANCES below stay on invoices, because
+         * money owed is money billed and an uninvoiced order is not yet owed.
+         */
+        $purchases = (new PurchaseHistoryRepository())->summary($customerId);
+
         $stats = [
-            'order_count'         => (int)($row['order_count'] ?? 0),
-            'lifetime_revenue'    => (float)($row['lifetime_revenue'] ?? 0),
-            'avg_order_value'     => (float)($row['avg_order_value'] ?? 0),
-            'first_order_date'    => $row['first_order_date'] ?? null,
-            'last_order_date'     => $row['last_order_date'] ?? null,
+            'order_count'         => (int)($purchases['order_count'] ?? 0),
+            'lifetime_revenue'    => (float)($purchases['lifetime_revenue'] ?? 0),
+            'avg_order_value'     => (float)($purchases['avg_order_value'] ?? 0),
+            'first_order_date'    => $purchases['first_order_date'] ?? null,
+            'last_order_date'     => $purchases['last_order_date'] ?? null,
             'outstanding_balance' => (float)($row['outstanding_balance'] ?? 0),
             'overdue_balance'     => (float)($row['overdue_balance'] ?? 0),
             'days_since_order'    => null,
@@ -319,42 +330,16 @@ class CustomerRepository extends Repository
         return $stats;
     }
 
-    /** What this customer buys most, by revenue. */
+    /** What this customer buys most, by revenue. Orders count, not just invoices. */
     public function getTopProducts(int $customerId, int $limit = 5): array
     {
-        return Database::select("
-            SELECT p.id, p.sku, p.name, p.color,
-                   SUM(ili.qty)        AS total_qty,
-                   SUM(ili.line_total) AS total_revenue,
-                   COUNT(DISTINCT i.id) AS times_ordered,
-                   MAX(i.invoice_date)  AS last_ordered
-            FROM invoice_line_items ili
-            JOIN invoices i ON i.id = ili.invoice_id
-            JOIN products p ON p.id = ili.product_id
-            WHERE i.customer_id = ?
-              AND i.status != 'void'
-              AND ili.product_id IS NOT NULL
-            GROUP BY p.id, p.sku, p.name, p.color
-            ORDER BY total_revenue DESC
-            LIMIT " . max(1, min(50, $limit)) . "
-        ", [$customerId]);
+        return (new PurchaseHistoryRepository())->topProducts($customerId, $limit);
     }
 
     /** Revenue by month for the last N months, for a sparkline / trend read. */
     public function getRevenueByMonth(int $customerId, int $months = 12): array
     {
-        $months = max(1, min(60, $months));
-        return Database::select("
-            SELECT DATE_FORMAT(i.invoice_date, '%Y-%m') AS period,
-                   SUM(i.total_amount)                  AS revenue,
-                   COUNT(*)                             AS orders
-            FROM invoices i
-            WHERE i.customer_id = ?
-              AND i.status != 'void'
-              AND i.invoice_date >= DATE_SUB(CURDATE(), INTERVAL {$months} MONTH)
-            GROUP BY period
-            ORDER BY period ASC
-        ", [$customerId]);
+        return (new PurchaseHistoryRepository())->revenueByMonth($customerId, $months);
     }
 
     /**

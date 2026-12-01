@@ -45,10 +45,9 @@ final class AccountRiskRepository
          * this is simply the current month and the rule stops mattering.
          */
         $months = Database::select(
-            "SELECT DATE_FORMAT(invoice_date, '%Y-%m-01') AS m, COUNT(*) AS n
-               FROM invoices
-              WHERE status <> 'void'
-           GROUP BY DATE_FORMAT(invoice_date, '%Y-%m-01')
+            "SELECT DATE_FORMAT(p.dated, '%Y-%m-01') AS m, COUNT(*) AS n
+               FROM (" . PurchaseHistoryRepository::EVENTS . ") p
+           GROUP BY DATE_FORMAT(p.dated, '%Y-%m-01')
            ORDER BY m"
         );
 
@@ -92,7 +91,8 @@ final class AccountRiskRepository
     public function trends(string $anchor, ?int $repId = null, string $search = ''): array
     {
         $params = ['anchor' => $anchor, 'anchor2' => $anchor, 'anchor3' => $anchor, 'anchor4' => $anchor];
-        $where  = ['c.is_active = 1', "i.status <> 'void'"];
+        // The purchase rule, and its status filters, live in PurchaseHistoryRepository.
+        $where  = ['c.is_active = 1'];
 
         /*
          * "My accounts" filters on the SAME column the access rule uses. It used to
@@ -132,21 +132,21 @@ final class AccountRiskRepository
                     u.first_name AS rep_first,
                     u.last_name  AS rep_last,
 
-                    COUNT(i.id)         AS order_count,
-                    MIN(i.invoice_date) AS first_order_date,
-                    MAX(i.invoice_date) AS last_order_date,
-                    SUM(i.total_amount) AS lifetime_revenue,
+                    COUNT(*)       AS order_count,
+                    MIN(i.dated)   AS first_order_date,
+                    MAX(i.dated)   AS last_order_date,
+                    SUM(i.amount)  AS lifetime_revenue,
 
-                    SUM(CASE WHEN i.invoice_date >  DATE_SUB(:anchor, INTERVAL 365 DAY)
-                             THEN i.total_amount ELSE 0 END) AS revenue_recent,
-                    SUM(CASE WHEN i.invoice_date <= DATE_SUB(:anchor2, INTERVAL 365 DAY)
-                              AND i.invoice_date >  DATE_SUB(:anchor3, INTERVAL 730 DAY)
-                             THEN i.total_amount ELSE 0 END) AS revenue_prior,
+                    SUM(CASE WHEN i.dated >  DATE_SUB(:anchor, INTERVAL 365 DAY)
+                             THEN i.amount ELSE 0 END) AS revenue_recent,
+                    SUM(CASE WHEN i.dated <= DATE_SUB(:anchor2, INTERVAL 365 DAY)
+                              AND i.dated >  DATE_SUB(:anchor3, INTERVAL 730 DAY)
+                             THEN i.amount ELSE 0 END) AS revenue_prior,
 
-                    SUM(CASE WHEN i.invoice_date >  DATE_SUB(:anchor4, INTERVAL 365 DAY)
+                    SUM(CASE WHEN i.dated >  DATE_SUB(:anchor4, INTERVAL 365 DAY)
                              THEN 1 ELSE 0 END) AS orders_recent
                FROM customers c
-               JOIN invoices i ON i.customer_id = c.id
+               JOIN (" . PurchaseHistoryRepository::EVENTS . ") i ON i.customer_id = c.id
           LEFT JOIN users u ON u.id = c.rep_id
               WHERE ' . implode(' AND ', $where) . '
            GROUP BY c.id, c.company_name, c.rep_id, u.first_name, u.last_name',

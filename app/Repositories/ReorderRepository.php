@@ -26,7 +26,9 @@ final class ReorderRepository
     public function historyForAll(?int $repId = null, string $search = ''): array
     {
         $params = [];
-        $where  = ['c.is_active = 1', "i.status <> 'void'"];
+        // The purchase rule lives in PurchaseHistoryRepository; the status filters it
+        // used to need are inside that fragment now.
+        $where  = ['c.is_active = 1'];
 
         /*
          * "My accounts" filters on the SAME column the access rule uses. It used to
@@ -65,15 +67,15 @@ final class ReorderRepository
                     c.rep_id,
                     u.first_name      AS rep_first,
                     u.last_name       AS rep_last,
-                    COUNT(i.id)       AS order_count,
-                    MIN(i.invoice_date) AS first_order_date,
-                    MAX(i.invoice_date) AS last_order_date,
-                    AVG(i.total_amount) AS avg_order_value,
+                    COUNT(*)          AS order_count,
+                    MIN(i.dated)      AS first_order_date,
+                    MAX(i.dated)      AS last_order_date,
+                    AVG(i.amount)     AS avg_order_value,
                     r.expected_date, r.source, r.interval_days,
                     r.confirmed_with, r.confirmed_at,
                     r.snoozed_until, r.is_muted, r.notes
                FROM customers c
-               JOIN invoices i ON i.customer_id = c.id
+               JOIN (' . PurchaseHistoryRepository::EVENTS . ') i ON i.customer_id = c.id
           LEFT JOIN customer_reorders r ON r.customer_id = c.id
           LEFT JOIN users u ON u.id = c.rep_id
               WHERE ' . implode(' AND ', $where) . '
@@ -99,7 +101,9 @@ final class ReorderRepository
     public function monthHistogram(?int $repId = null, string $search = ''): array
     {
         $params = [];
-        $where  = ['c.is_active = 1', "i.status <> 'void'"];
+        // The purchase rule lives in PurchaseHistoryRepository; the status filters it
+        // used to need are inside that fragment now.
+        $where  = ['c.is_active = 1'];
 
         /*
          * "My accounts" filters on the SAME column the access rule uses. It used to
@@ -126,14 +130,14 @@ final class ReorderRepository
 
         $rows = Database::select(
             'SELECT c.id                        AS customer_id,
-                    MONTH(i.invoice_date)       AS month,
+                    MONTH(i.dated)              AS month,
                     COUNT(*)                    AS orders,
-                    ROUND(AVG(DAY(i.invoice_date))) AS typical_day,
-                    COUNT(DISTINCT YEAR(i.invoice_date)) AS years
+                    ROUND(AVG(DAY(i.dated)))    AS typical_day,
+                    COUNT(DISTINCT YEAR(i.dated)) AS years
                FROM customers c
-               JOIN invoices i ON i.customer_id = c.id
+               JOIN (' . PurchaseHistoryRepository::EVENTS . ') i ON i.customer_id = c.id
               WHERE ' . implode(' AND ', $where) . '
-           GROUP BY c.id, MONTH(i.invoice_date)',
+           GROUP BY c.id, MONTH(i.dated)',
             $params
         );
 
@@ -160,15 +164,15 @@ final class ReorderRepository
 
         $row = Database::selectOne(
             'SELECT c.id AS customer_id, c.company_name,
-                    COUNT(i.id) AS order_count,
-                    MIN(i.invoice_date) AS first_order_date,
-                    MAX(i.invoice_date) AS last_order_date,
-                    AVG(i.total_amount) AS avg_order_value,
+                    COUNT(i.dated) AS order_count,
+                    MIN(i.dated)   AS first_order_date,
+                    MAX(i.dated)   AS last_order_date,
+                    AVG(i.amount)  AS avg_order_value,
                     r.expected_date, r.source, r.interval_days,
                     r.confirmed_with, r.confirmed_at,
                     r.snoozed_until, r.is_muted, r.notes
                FROM customers c
-          LEFT JOIN invoices i ON i.customer_id = c.id AND i.status <> \'void\'
+          LEFT JOIN (' . PurchaseHistoryRepository::EVENTS . ') i ON i.customer_id = c.id
           LEFT JOIN customer_reorders r ON r.customer_id = c.id
               WHERE c.id = ?
            GROUP BY c.id, c.company_name, r.expected_date, r.source, r.interval_days,
