@@ -155,7 +155,8 @@ days".
 
 ## Who can see what
 
-- A rep sees mail on their own records; an admin sees everything.
+- A rep sees mail on their own records; owners, admins and managers see everything —
+  decided, and spelled out below under "who sees what".
 - A message can be marked **private** by the person who owns it, hiding the body from
   everyone else while leaving the fact of it on the timeline.
 - The connection screen (`/settings/mail`) shows status, last sync, last error, and
@@ -248,12 +249,43 @@ obvious immediately.
 
 ---
 
-## Open questions for Chip
+## Decided: who sees what, and who goes first
 
-1. **Who connects first?** One rep for a fortnight before the rest is the sane order.
-2. ~~Backfill?~~ **Decided 1 Dec 2026: no backfill.** See below.
-3. **Does a manager see a rep's customer mail?** Stated above as yes-for-admins. Worth
-   confirming, because it is the question a rep will ask first.
+**Managers see reps' customer mail.** Chip, 1 Dec 2026.
+
+Concretely, by the roles that exist in `users.role`:
+
+| Role | Sees |
+|---|---|
+| `owner`, `admin`, `manager` | Every stored message on every customer and lead |
+| `rep`, `employee` | Messages on the records they can already see |
+| `shipping`, `warehouse`, `readonly`, `distributor` | No mail at all |
+
+This is a deliberate choice and it should be said out loud rather than discovered: a
+message filed against a customer is a company record, not private correspondence, and
+the people who answer for that account can read it. The honest way to run it is to tell
+every rep that at the moment they connect — on the connection screen, before they click
+— rather than letting them find out when a manager quotes their email back at them.
+
+The **private flag** still exists and is the pressure valve: the owner of a message can
+mark it private, which hides the body from everyone else while leaving the fact of it on
+the timeline. Nothing disappears; a manager sees that a message exists, from whom and
+when, and cannot read it. Anything genuinely personal should not be filed against a
+customer in the first place, and the matching rule means it mostly cannot be.
+
+**Chip connects first.** Owner, highest and most varied volume — a fortnight on his
+mailbox alone will surface the matching misses, the throttling and the token edges
+before anybody else is exposed to them. He will also be the first to meet the empty
+first week, which is the right person to meet it.
+
+Only when that fortnight is boring does a second mailbox connect.
+
+---
+
+## Open questions
+
+None outstanding. The three that were here — who connects first, backfill, and manager
+visibility — were all decided on 1 Dec 2026 and are recorded above.
 
 ---
 
