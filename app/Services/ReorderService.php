@@ -74,8 +74,16 @@ final class ReorderService
      */
     private const SEASON_MAX_MONTHS = 3;
 
-    /** The chosen months must account for this much of what they buy. */
-    private const SEASON_COVERAGE = 0.75;
+    /** The season months must account for this much of what they buy. */
+    private const SEASON_COVERAGE = 0.80;
+
+    /**
+     * A month counts as one of their buying months at this share or more.
+     *
+     * Below it, it is a stray order rather than part of the pattern — the one time in
+     * five years somebody rang up in June.
+     */
+    private const SEASON_MONTH_SHARE = 0.10;
 
     /**
      * How far PAST the expected date something is still a reorder prompt.
@@ -190,37 +198,38 @@ final class ReorderService
             return null;
         }
 
-        // Busiest months first, then take as few as cover most of the buying.
-        uasort($months, static fn ($a, $b) => $b['orders'] <=> $a['orders']);
-
+        /*
+         * Which months they genuinely buy in — every month holding a tenth or more of
+         * their orders. NOT "the busiest three": taking the top three of a quarterly
+         * buyer's four months reaches 75% by arithmetic alone, and the first version
+         * of this filed the quarterly test account as seasonal on exactly that basis.
+         * A season is months they buy in while the rest of the year is empty, so the
+         * test is how many months they use, not how much the busiest ones add up to.
+         */
         $chosen  = [];
         $days    = [];
         $covered = 0;
 
         foreach ($months as $month => $stats) {
-            if (count($chosen) >= self::SEASON_MAX_MONTHS) {
-                break;
+            if ($stats['orders'] / $total < self::SEASON_MONTH_SHARE) {
+                continue;
             }
 
-            $chosen[]      = (int)$month;
+            $chosen[]          = (int)$month;
             $days[(int)$month] = (int)$stats['typical_day'];
-            $covered      += $stats['orders'];
-
-            if ($covered / $total >= self::SEASON_COVERAGE) {
-                break;
-            }
-        }
-
-        if ($covered / $total < self::SEASON_COVERAGE) {
-            return null;
+            $covered          += $stats['orders'];
         }
 
         /*
-         * One month covering everything is not a season in any useful sense — it is an
-         * annual order, which the mean gap already handles correctly (365 days). Two or
-         * three months is where the average starts lying.
+         * Two or three months is a season. One is an annual order, which the mean gap
+         * already handles correctly at 365 days. Four or more and "seasonal" stops
+         * meaning anything — a quarterly buyer is not seasonal, they are regular.
          */
-        if (count($chosen) < 2) {
+        if (count($chosen) < 2 || count($chosen) > self::SEASON_MAX_MONTHS) {
+            return null;
+        }
+
+        if ($covered / $total < self::SEASON_COVERAGE) {
             return null;
         }
 
