@@ -326,15 +326,18 @@ try {
 
         $customerId = (int)Database::insert(
             'INSERT INTO customers
-                (company_name, first_name, last_name, email, phone, customer_type,
+                (company_name, quickbooks_name, first_name, last_name, email, phone, customer_type,
                  bill_address_1, bill_city, bill_state, bill_zip,
                  rep_id, is_active, notes, created_at, updated_at)
              VALUES
-                (:company_name, :first_name, :last_name, :email, :phone, :customer_type,
+                (:company_name, :company_name2, :first_name, :last_name, :email, :phone, :customer_type,
                  :addr, :city, :state, :zip,
                  :rep_id, 1, :notes, NOW(), NOW())',
             [
                 'company_name'  => $name,
+                // NOT NULL with no default. The same value under a second name,
+                // because a named parameter may appear only once per query.
+                'company_name2' => $name,
                 'first_name'    => 'Test',
                 'last_name'     => 'Account',
                 'email'         => 'test+' . strtolower(str_replace(' ', '', $account['name'])) . '@example.invalid',
