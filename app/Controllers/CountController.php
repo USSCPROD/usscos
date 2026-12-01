@@ -40,6 +40,10 @@ class CountController extends Controller
                 : 'Nothing is recorded at that location yet — you can still count whatever you find there.');
 
             return $response->redirect('/inventory/counts/' . $r['id']);
+        } catch (\PDOException $e) {
+            // PDOException extends RuntimeException: without this a real
+            // database error is swallowed by the catch below.
+            throw $e;
         } catch (\RuntimeException $e) {
             Session::flash('error', $e->getMessage());
 
@@ -77,6 +81,10 @@ class CountController extends Controller
             );
 
             return $response->json(['ok' => true] + $r);
+        } catch (\PDOException $e) {
+            // PDOException extends RuntimeException: without this a real
+            // database error is swallowed by the catch below.
+            throw $e;
         } catch (\RuntimeException $e) {
             return $response->json(['ok' => false, 'message' => $e->getMessage()]);
         }
@@ -90,6 +98,10 @@ class CountController extends Controller
             Session::flash('success', $r['uncounted'] > 0
                 ? sprintf('%d counted, %d not counted. Uncounted lines are left alone when this is applied.', $r['counted'], $r['uncounted'])
                 : 'All counted. Check the variances before applying.');
+        } catch (\PDOException $e) {
+            // PDOException extends RuntimeException: without this a real
+            // database error is swallowed by the catch below.
+            throw $e;
         } catch (\RuntimeException $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -102,6 +114,10 @@ class CountController extends Controller
         try {
             $this->counts->reopen((int)$id);
             Session::flash('success', 'Back to counting.');
+        } catch (\PDOException $e) {
+            // PDOException extends RuntimeException: without this a real
+            // database error is swallowed by the catch below.
+            throw $e;
         } catch (\RuntimeException $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -124,6 +140,10 @@ class CountController extends Controller
                 $r['skipped'],
                 $r['skipped'] === 1 ? '' : 's'
             ));
+        } catch (\PDOException $e) {
+            // PDOException extends RuntimeException: without this a real
+            // database error is swallowed by the catch below.
+            throw $e;
         } catch (\RuntimeException $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -136,6 +156,10 @@ class CountController extends Controller
         try {
             $this->counts->cancel((int)$id);
             Session::flash('success', 'Count canceled.');
+        } catch (\PDOException $e) {
+            // PDOException extends RuntimeException: without this a real
+            // database error is swallowed by the catch below.
+            throw $e;
         } catch (\RuntimeException $e) {
             Session::flash('error', $e->getMessage());
         }

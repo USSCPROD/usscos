@@ -49,6 +49,10 @@ class DocumentController extends Controller
             }
             $this->service->store($_POST, $_FILES['file'] ?? [], (int)Auth::user()['id']);
             Session::flash('success', 'Document uploaded successfully.');
+        } catch (\PDOException $e) {
+            // PDOException extends RuntimeException: without this a real
+            // database error is swallowed by the catch below.
+            throw $e;
         } catch (\RuntimeException $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -64,6 +68,10 @@ class DocumentController extends Controller
 
         try {
             $data = $this->service->getForEdit((int)$id);
+        } catch (\PDOException $e) {
+            // PDOException extends RuntimeException: without this a real
+            // database error is swallowed by the catch below.
+            throw $e;
         } catch (\RuntimeException) {
             return $this->view('errors.404', ['title' => 'Not Found'], 404);
         }
@@ -76,6 +84,10 @@ class DocumentController extends Controller
         try {
             $this->service->update((int)$id, $_POST, $this->userRole());
             Session::flash('success', 'Document updated.');
+        } catch (\PDOException $e) {
+            // PDOException extends RuntimeException: without this a real
+            // database error is swallowed by the catch below.
+            throw $e;
         } catch (\RuntimeException $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -99,6 +111,10 @@ class DocumentController extends Controller
             header('Cache-Control: private');
             readfile($path);
             exit;
+        } catch (\PDOException $e) {
+            // PDOException extends RuntimeException: without this a real
+            // database error is swallowed by the catch below.
+            throw $e;
         } catch (\RuntimeException) {
             return $this->view('errors.404', ['title' => 'Not Found'], 404);
         }
@@ -109,6 +125,10 @@ class DocumentController extends Controller
         try {
             $this->service->delete((int)$id, $this->userRole());
             Session::flash('success', 'Document removed.');
+        } catch (\PDOException $e) {
+            // PDOException extends RuntimeException: without this a real
+            // database error is swallowed by the catch below.
+            throw $e;
         } catch (\RuntimeException $e) {
             Session::flash('error', $e->getMessage());
         }

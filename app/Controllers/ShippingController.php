@@ -288,6 +288,10 @@ class ShippingController extends Controller
         foreach ($ids as $soId) {
             try {
                 $data = $service->show($soId);
+            } catch (\PDOException $e) {
+                // PDOException extends RuntimeException: without this a real
+                // database error is swallowed by the catch below.
+                throw $e;
             } catch (\RuntimeException) {
                 continue;   // deleted between ticking the box and pressing print
             }
@@ -357,6 +361,10 @@ class ShippingController extends Controller
 
         try {
             $invoiceId = (new \App\Services\InvoiceService())->shipAndInvoice($soId, $userId, $_POST);
+        } catch (\PDOException $e) {
+            // PDOException extends RuntimeException: without this a real
+            // database error is swallowed by the catch below.
+            throw $e;
         } catch (\RuntimeException $e) {
             Session::flash('error', $e->getMessage());
             return $response->redirect('/shipping/release');
@@ -759,6 +767,10 @@ class ShippingController extends Controller
                     (int)(\App\Core\Auth::user()['id'] ?? 0),
                     $_POST
                 );
+            } catch (\PDOException $e) {
+                // PDOException extends RuntimeException: without this a real
+                // database error is swallowed by the catch below.
+                throw $e;
             } catch (\RuntimeException $e) {
                 Session::flash('error', 'Could not invoice it: ' . $e->getMessage());
 

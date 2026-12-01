@@ -69,6 +69,10 @@ class ReceivingController extends Controller
                 (int)(\App\Core\Auth::id() ?? 0),
                 trim((string)($_POST['receipt_notes'] ?? ''))
             );
+        } catch (\PDOException $e) {
+            // PDOException extends RuntimeException: without this a real
+            // database error is swallowed by the catch below.
+            throw $e;
         } catch (\RuntimeException $e) {
             Session::flash('error', $e->getMessage());
 
@@ -168,6 +172,10 @@ class ReceivingController extends Controller
                 'Booked in %s.',
                 rtrim(rtrim(number_format($result['qty'], 2), '0'), '.')
             ));
+        } catch (\PDOException $e) {
+            // PDOException extends RuntimeException: without this a real
+            // database error is swallowed by the catch below.
+            throw $e;
         } catch (\RuntimeException $e) {
             Session::flash('error', $e->getMessage());
         }

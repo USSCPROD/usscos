@@ -89,6 +89,10 @@ class AdjustmentController extends Controller
                 $r['delta'] > 0 ? '+' : '',
                 $n($r['delta'])
             ));
+        } catch (\PDOException $e) {
+            // PDOException extends RuntimeException: without this a real
+            // database error is swallowed by the catch below.
+            throw $e;
         } catch (\RuntimeException $e) {
             Session::flash('error', $e->getMessage());
         }

@@ -81,6 +81,10 @@ class ProductController extends Controller
     {
         try {
             $this->service->update((int)$id, $_POST);
+        } catch (\PDOException $e) {
+            // PDOException extends RuntimeException: without this a real
+            // database error is swallowed by the catch below.
+            throw $e;
         } catch (\RuntimeException) {
             return $this->view('errors.404', ['title' => 'Not Found'], 404);
         }

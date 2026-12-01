@@ -41,6 +41,10 @@ class JobBinderController extends Controller
         try {
             $this->binder->addNote((int)$id, $_POST);
             Session::flash('success', 'Note added to the job.');
+        } catch (\PDOException $e) {
+            // PDOException extends RuntimeException: without this a real
+            // database error is swallowed by the catch below.
+            throw $e;
         } catch (\RuntimeException $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -54,6 +58,10 @@ class JobBinderController extends Controller
         try {
             $this->binder->recordResult((int)$id, $_POST);
             Session::flash('success', 'Recorded.');
+        } catch (\PDOException $e) {
+            // PDOException extends RuntimeException: without this a real
+            // database error is swallowed by the catch below.
+            throw $e;
         } catch (\RuntimeException $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -96,6 +104,10 @@ class JobBinderController extends Controller
         try {
             $this->artwork->create((int)$id, $_POST, $_FILES['artwork_file'] ?? null);
             Session::flash('success', 'Artwork added.');
+        } catch (\PDOException $e) {
+            // PDOException extends RuntimeException: without this a real
+            // database error is swallowed by the catch below.
+            throw $e;
         } catch (\RuntimeException $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -109,6 +121,10 @@ class JobBinderController extends Controller
         try {
             $this->artwork->addRevision((int)$artworkId, $_POST, $_FILES['artwork_file'] ?? null);
             Session::flash('success', 'New revision uploaded.');
+        } catch (\PDOException $e) {
+            // PDOException extends RuntimeException: without this a real
+            // database error is swallowed by the catch below.
+            throw $e;
         } catch (\RuntimeException $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -128,6 +144,10 @@ class JobBinderController extends Controller
                 'note'   => $request->post('decision_note'),
             ]);
             Session::flash('success', $status === 'approved' ? 'Approval recorded.' : 'Rejection recorded.');
+        } catch (\PDOException $e) {
+            // PDOException extends RuntimeException: without this a real
+            // database error is swallowed by the catch below.
+            throw $e;
         } catch (\RuntimeException $e) {
             Session::flash('error', $e->getMessage());
         }

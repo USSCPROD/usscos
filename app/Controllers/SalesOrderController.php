@@ -149,6 +149,10 @@ class SalesOrderController extends Controller
     {
         try {
             $data = $this->service->edit((int)$id);
+        } catch (\PDOException $e) {
+            // PDOException extends RuntimeException: without this a real
+            // database error is swallowed by the catch below.
+            throw $e;
         } catch (\RuntimeException) {
             return $this->view('errors.404', ['title' => 'Not Found'], 404);
         }
@@ -216,6 +220,10 @@ class SalesOrderController extends Controller
     {
         try {
             $this->service->delete((int)$id);
+        } catch (\PDOException $e) {
+            // PDOException extends RuntimeException: without this a real
+            // database error is swallowed by the catch below.
+            throw $e;
         } catch (\RuntimeException) {
             return $this->view('errors.404', ['title' => 'Not Found'], 404);
         }
@@ -227,6 +235,10 @@ class SalesOrderController extends Controller
     {
         try {
             $data = $this->service->show((int)$id);
+        } catch (\PDOException $e) {
+            // PDOException extends RuntimeException: without this a real
+            // database error is swallowed by the catch below.
+            throw $e;
         } catch (\RuntimeException) {
             return $this->view('errors.404', ['title' => 'Not Found'], 404);
         }
@@ -246,6 +258,10 @@ class SalesOrderController extends Controller
     {
         try {
             $data = $this->service->show((int)$id);
+        } catch (\PDOException $e) {
+            // PDOException extends RuntimeException: without this a real
+            // database error is swallowed by the catch below.
+            throw $e;
         } catch (\RuntimeException) {
             return $this->view('errors.404', ['title' => 'Not Found'], 404);
         }
@@ -265,6 +281,10 @@ class SalesOrderController extends Controller
     {
         try {
             $data = $this->service->show((int)$id);
+        } catch (\PDOException $e) {
+            // PDOException extends RuntimeException: without this a real
+            // database error is swallowed by the catch below.
+            throw $e;
         } catch (\RuntimeException) {
             return $this->view('errors.404', ['title' => 'Not Found'], 404);
         }
@@ -381,6 +401,10 @@ class SalesOrderController extends Controller
         try {
             $invoiceService = new \App\Services\InvoiceService();
             $invoiceId = $invoiceService->shipAndInvoice((int)$id, (int)$user['id'], $_POST);
+        } catch (\PDOException $e) {
+            // PDOException extends RuntimeException: without this a real
+            // database error is swallowed by the catch below.
+            throw $e;
         } catch (\RuntimeException $e) {
             Session::flash('error', $e->getMessage());
             return $response->redirect('/sales-orders/' . (int)$id);

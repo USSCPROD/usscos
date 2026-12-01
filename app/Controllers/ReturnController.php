@@ -37,6 +37,10 @@ class ReturnController extends Controller
             $id = $this->returns->start($_POST);
 
             return $response->redirect('/inventory/returns/' . $id);
+        } catch (\PDOException $e) {
+            // PDOException extends RuntimeException: without this a real
+            // database error is swallowed by the catch below.
+            throw $e;
         } catch (\RuntimeException $e) {
             Session::flash('error', $e->getMessage());
 
@@ -66,6 +70,10 @@ class ReturnController extends Controller
     {
         try {
             $this->returns->addLine((int)$id, $_POST);
+        } catch (\PDOException $e) {
+            // PDOException extends RuntimeException: without this a real
+            // database error is swallowed by the catch below.
+            throw $e;
         } catch (\RuntimeException $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -77,6 +85,10 @@ class ReturnController extends Controller
     {
         try {
             $this->returns->removeLine((int)$id, (int)$lineId);
+        } catch (\PDOException $e) {
+            // PDOException extends RuntimeException: without this a real
+            // database error is swallowed by the catch below.
+            throw $e;
         } catch (\RuntimeException $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -97,6 +109,10 @@ class ReturnController extends Controller
                     $n($r['not_restocked'])
                 )
                 : $n($r['restocked']) . ' back on the shelf.');
+        } catch (\PDOException $e) {
+            // PDOException extends RuntimeException: without this a real
+            // database error is swallowed by the catch below.
+            throw $e;
         } catch (\RuntimeException $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -122,6 +138,10 @@ class ReturnController extends Controller
             Session::flash('success', 'Credit memo raised.');
 
             return $response->redirect('/invoices/' . $creditId);
+        } catch (\PDOException $e) {
+            // PDOException extends RuntimeException: without this a real
+            // database error is swallowed by the catch below.
+            throw $e;
         } catch (\RuntimeException $e) {
             Session::flash('error', $e->getMessage());
 
@@ -134,6 +154,10 @@ class ReturnController extends Controller
         try {
             $this->returns->cancel((int)$id);
             Session::flash('success', 'Return canceled.');
+        } catch (\PDOException $e) {
+            // PDOException extends RuntimeException: without this a real
+            // database error is swallowed by the catch below.
+            throw $e;
         } catch (\RuntimeException $e) {
             Session::flash('error', $e->getMessage());
         }

@@ -149,6 +149,10 @@ class JobDocumentService
             try {
                 $this->add($salesOrderId, $input, $one);
                 $filed++;
+            } catch (\PDOException $e) {
+                // PDOException extends RuntimeException: without this a real
+                // database error is swallowed by the catch below.
+                throw $e;
             } catch (\RuntimeException $e) {
                 $problems[] = ($one['name'] ?? 'file') . ': ' . $e->getMessage();
             }

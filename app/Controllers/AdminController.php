@@ -195,6 +195,10 @@ class AdminController extends Controller
                 strtolower($cfg['label']),
                 $row['display_name']
             ));
+        } catch (\PDOException $e) {
+            // PDOException extends RuntimeException: without this a real
+            // database error is swallowed by the catch below.
+            throw $e;
         } catch (\RuntimeException $e) {
             Session::flash('error', sprintf(
                 'Could not delete %s "%s". %s',
@@ -242,6 +246,10 @@ class AdminController extends Controller
     {
         try {
             $this->reps->save($_POST);
+        } catch (\PDOException $e) {
+            // PDOException extends RuntimeException: without this a real
+            // database error is swallowed by the catch below.
+            throw $e;
         } catch (\RuntimeException $e) {
             Session::flash('error', $e->getMessage());
             return $response->redirect('/admin/sales-reps/create');
@@ -271,6 +279,10 @@ class AdminController extends Controller
 
         try {
             $this->reps->save($_POST, (int)$id);
+        } catch (\PDOException $e) {
+            // PDOException extends RuntimeException: without this a real
+            // database error is swallowed by the catch below.
+            throw $e;
         } catch (\RuntimeException $e) {
             Session::flash('error', $e->getMessage());
             return $response->redirect('/admin/sales-reps/' . (int)$id . '/edit');
@@ -446,6 +458,10 @@ class AdminController extends Controller
         try {
             (new \App\Services\JobBinderService())->addCheck($_POST);
             Session::flash('success', 'Check added.');
+        } catch (\PDOException $e) {
+            // PDOException extends RuntimeException: without this a real
+            // database error is swallowed by the catch below.
+            throw $e;
         } catch (\RuntimeException $e) {
             Session::flash('error', $e->getMessage());
         }

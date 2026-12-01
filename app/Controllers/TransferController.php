@@ -37,6 +37,10 @@ class TransferController extends Controller
             $id = $this->transfers->start($_POST);
 
             return $response->redirect('/inventory/transfers/' . $id);
+        } catch (\PDOException $e) {
+            // PDOException extends RuntimeException: without this a real
+            // database error is swallowed by the catch below.
+            throw $e;
         } catch (\RuntimeException $e) {
             Session::flash('error', $e->getMessage());
 
@@ -71,6 +75,10 @@ class TransferController extends Controller
                 : $this->transfers->addItem((int)$id, $code, $qty);
 
             return $response->json(['ok' => true] + $result);
+        } catch (\PDOException $e) {
+            // PDOException extends RuntimeException: without this a real
+            // database error is swallowed by the catch below.
+            throw $e;
         } catch (\RuntimeException $e) {
             return $response->json(['ok' => false, 'message' => $e->getMessage()]);
         }
@@ -80,6 +88,10 @@ class TransferController extends Controller
     {
         try {
             $this->transfers->removeItem((int)$id, (int)$lineId);
+        } catch (\PDOException $e) {
+            // PDOException extends RuntimeException: without this a real
+            // database error is swallowed by the catch below.
+            throw $e;
         } catch (\RuntimeException $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -92,6 +104,10 @@ class TransferController extends Controller
         try {
             $this->transfers->send((int)$id);
             Session::flash('success', 'Sent. The stock is on its way and counts at neither end until it arrives.');
+        } catch (\PDOException $e) {
+            // PDOException extends RuntimeException: without this a real
+            // database error is swallowed by the catch below.
+            throw $e;
         } catch (\RuntimeException $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -113,6 +129,10 @@ class TransferController extends Controller
             } else {
                 Session::flash('success', 'All of it arrived. Transfer closed.');
             }
+        } catch (\PDOException $e) {
+            // PDOException extends RuntimeException: without this a real
+            // database error is swallowed by the catch below.
+            throw $e;
         } catch (\RuntimeException $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -125,6 +145,10 @@ class TransferController extends Controller
         try {
             $this->transfers->cancel((int)$id);
             Session::flash('success', 'Transfer canceled.');
+        } catch (\PDOException $e) {
+            // PDOException extends RuntimeException: without this a real
+            // database error is swallowed by the catch below.
+            throw $e;
         } catch (\RuntimeException $e) {
             Session::flash('error', $e->getMessage());
         }

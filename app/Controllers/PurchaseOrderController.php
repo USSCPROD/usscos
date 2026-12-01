@@ -145,6 +145,10 @@ class PurchaseOrderController extends Controller
                 (int)$user['id'],
                 trim((string)($_POST['receipt_notes'] ?? ''))
             );
+        } catch (\PDOException $e) {
+            // PDOException extends RuntimeException: without this a real
+            // database error is swallowed by the catch below.
+            throw $e;
         } catch (\RuntimeException $e) {
             Session::flash('error', $e->getMessage());
 
@@ -190,6 +194,10 @@ class PurchaseOrderController extends Controller
                 $this->receiving->acknowledge((int)$lineId, (int)$user['id'], $note);
                 Session::flash('success', 'Variance closed with your note.');
             }
+        } catch (\PDOException $e) {
+            // PDOException extends RuntimeException: without this a real
+            // database error is swallowed by the catch below.
+            throw $e;
         } catch (\RuntimeException $e) {
             Session::flash('error', $e->getMessage());
         }
