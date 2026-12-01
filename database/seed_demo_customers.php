@@ -344,10 +344,12 @@ try {
 
             foreach ($lines as $sort => [$product, $qty, $price, $total]) {
                 Database::insert(
+                    // qty_ordered and taxable, not qty and is_taxable — the order line
+                    // table does not spell them the way the quote line table does.
                     'INSERT INTO sales_order_line_items
-                        (sales_order_id, product_id, quickbooks_item, description, qty, unit_price,
-                         discount_pct, is_taxable, line_total, sort_order, created_at, updated_at)
-                     VALUES (?, ?, ?, ?, ?, ?, 0, 0, ?, ?, NOW(), NOW())',
+                        (sales_order_id, product_id, quickbooks_item, description, qty_ordered,
+                         unit_price, discount_pct, taxable, line_total, sort_order)
+                     VALUES (?, ?, ?, ?, ?, ?, 0, 0, ?, ?)',
                     [
                         $orderId, (int)$product['id'], $product['quickbooks_item'] ?? null,
                         (string)$product['name'], $qty, $price, $total, $sort + 1,
