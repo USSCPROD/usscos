@@ -31,6 +31,29 @@ function fixture(): array
         $pdo->exec('SET FOREIGN_KEY_CHECKS=1');
     } else {
         $pdo->exec('PRAGMA foreign_keys=ON');
+
+        /*
+         * SQLite has neither REGEXP nor CONCAT, and the "is this line goods or a
+         * charge" rule in SalesOrderRepository uses both. Without them 13 of these
+         * tests died at the database and the shipping path had no cover at all.
+         *
+         * Registered to match MySQL's behaviour closely enough for the rule being
+         * tested: REGEXP case-insensitive, CONCAT returning NULL if any argument is
+         * NULL — which is why the production SQL wraps every argument in COALESCE.
+         */
+        $pdo->sqliteCreateFunction('regexp', static function ($pattern, $subject): int {
+            return (int)(bool)preg_match('/' . $pattern . '/i', (string)$subject);
+        }, 2);
+
+        $pdo->sqliteCreateFunction('concat', static function (...$parts): ?string {
+            foreach ($parts as $part) {
+                if ($part === null) {
+                    return null;
+                }
+            }
+
+            return implode('', array_map(static fn ($p) => (string)$p, $parts));
+        });
     }
     $base = "CREATE TABLE customers(id INTEGER PRIMARY KEY,company_name TEXT,payment_term_id INTEGER);
         CREATE TABLE payment_terms(id INTEGER PRIMARY KEY,name TEXT,days_due INTEGER,is_active INTEGER);
@@ -40,10 +63,12 @@ function fixture(): array
         CREATE TABLE payments(id INTEGER PRIMARY KEY AUTOINCREMENT,sales_order_id INTEGER,amount NUMERIC);
         CREATE TABLE test_stock_moves(id INTEGER PRIMARY KEY AUTOINCREMENT,fulfillment_id INTEGER,qty NUMERIC);
         CREATE TABLE test_invoice_items(invoice_id INTEGER,qty NUMERIC);
+        CREATE TABLE products(id INTEGER PRIMARY KEY,sku TEXT,name TEXT,item_type TEXT);
         INSERT INTO customers VALUES(1,'Test Customer',1);
         INSERT INTO payment_terms VALUES(1,'Net 30',30,1);
         INSERT INTO sales_orders VALUES(1,1,'TEST1','confirmed'),(2,1,'TEST2','confirmed');
-        INSERT INTO sales_order_line_items VALUES(1,1,100,'CASE','Paint case',20,0,20,NULL,10,0,0),(2,2,100,'CASE','Other order',20,0,20,NULL,10,0,0);";
+        INSERT INTO sales_order_line_items VALUES(1,1,100,'CASE','Paint case',20,0,20,NULL,10,0,0),(2,2,100,'CASE','Other order',20,0,20,NULL,10,0,0);
+        INSERT INTO products VALUES(100,'CASE','Paint case','inventory_part');";
     if ($mysql) {
         $base = str_replace(['INTEGER','AUTOINCREMENT','NUMERIC'], ['INT UNSIGNED','AUTO_INCREMENT','DECIMAL(14,4)'], $base);
     }
