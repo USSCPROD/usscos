@@ -33,6 +33,16 @@ final class AccountRiskService
     /** With no established cadence, this many days of silence is the fallback. */
     private const QUIET_FALLBACK_DAYS = 365;
 
+    /**
+     * No account is "gone quiet" sooner than this, whatever its cadence says.
+     *
+     * BSN Sports has 7,000-odd invoices, so its computed gap rounds to zero days —
+     * and twice zero is zero, which made every account of that shape permanently
+     * quiet the moment it stopped ordering for an afternoon. A floor is the honest
+     * answer: a continuous account that has been silent a fortnight is not news.
+     */
+    private const QUIET_MIN_DAYS = 30;
+
     /** Spending less: this year below this share of last year. */
     private const SHRINK_RATIO = 0.6;
 
@@ -122,8 +132,13 @@ final class AccountRiskService
         // Gone quiet, measured against their own habit rather than a flat 90 days: a
         // contractor silent for six weeks is late, a school silent for six weeks is
         // normal, and one number cannot describe both.
-        $quietAt   = $interval !== null ? $interval * self::QUIET_MULTIPLE   : self::QUIET_FALLBACK_DAYS;
-        $slowingAt = $interval !== null ? $interval * self::SLOWING_MULTIPLE : self::QUIET_FALLBACK_DAYS * 0.7;
+        $quietAt = $interval !== null
+            ? max($interval * self::QUIET_MULTIPLE, self::QUIET_MIN_DAYS)
+            : self::QUIET_FALLBACK_DAYS;
+
+        $slowingAt = $interval !== null
+            ? max($interval * self::SLOWING_MULTIPLE, self::QUIET_MIN_DAYS * 0.7)
+            : self::QUIET_FALLBACK_DAYS * 0.7;
 
         if ($silentDays >= $quietAt) {
             $reasons[] = 'quiet';

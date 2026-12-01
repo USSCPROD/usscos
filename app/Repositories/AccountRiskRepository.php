@@ -13,6 +13,9 @@ use App\Core\Database;
  */
 final class AccountRiskRepository
 {
+    /** A month counts as real trading at this share of a median month. */
+    private const DENSE_MONTH_SHARE = 0.4;
+
     /**
      * The date everything is measured against.
      *
@@ -21,18 +24,55 @@ final class AccountRiskRepository
      * customer in the book as having stopped buying — which is true of the data and
      * false of the business.
      *
-     * Anchoring on the most recent invoice we hold compares the latest year of real
-     * trading against the year before it, which is the comparison somebody actually
-     * wants. Once the real history is imported this lands on roughly today anyway, so
-     * nothing has to change at cutover.
+     * Anchoring on the last month of real trading compares the latest full year
+     * against the year before it, which is the comparison somebody actually wants.
+     * Once the real history is imported this lands on roughly today anyway, so nothing
+     * has to change at cutover.
      */
     public function anchorDate(): string
     {
-        $row = Database::selectOne(
-            "SELECT MAX(invoice_date) AS d FROM invoices WHERE status <> 'void'"
+        /*
+         * Not MAX(invoice_date) either. The last invoice in the system is a straggler:
+         * the import runs to June 2026 at about 1,500 invoices a month, and the months
+         * after it hold a dozen each — orders raised in USSCOS itself, plus a few late
+         * rows. Anchoring on the newest of those put half a year of near-empty months
+         * inside the "last 12 months", so every account in the book read as spending
+         * 40% less and going quiet, which is a fact about the import and nothing else.
+         *
+         * So anchor on the end of the DENSE data: the most recent month holding a
+         * respectable share of a normal month's trade. Once real history is imported
+         * this is simply the current month and the rule stops mattering.
+         */
+        $months = Database::select(
+            "SELECT DATE_FORMAT(invoice_date, '%Y-%m-01') AS m, COUNT(*) AS n
+               FROM invoices
+              WHERE status <> 'void'
+           GROUP BY DATE_FORMAT(invoice_date, '%Y-%m-01')
+           ORDER BY m"
         );
 
-        return (string)($row['d'] ?? date('Y-m-d')) ?: date('Y-m-d');
+        if (!$months) {
+            return date('Y-m-d');
+        }
+
+        $counts = array_map(static fn ($r) => (int)$r['n'], $months);
+        sort($counts);
+        $median = $counts[(int)floor((count($counts) - 1) / 2)];
+
+        // A month has to carry at least this much of a median month to count as real
+        // trading rather than a tail.
+        $floor = max(1, (int)round($median * self::DENSE_MONTH_SHARE));
+
+        for ($i = count($months) - 1; $i >= 0; $i--) {
+            if ((int)$months[$i]['n'] >= $floor) {
+                // The last day of that month.
+                return (new \DateTimeImmutable((string)$months[$i]['m']))
+                    ->modify('last day of this month')
+                    ->format('Y-m-d');
+            }
+        }
+
+        return (string)$months[count($months) - 1]['m'];
     }
 
     /**
