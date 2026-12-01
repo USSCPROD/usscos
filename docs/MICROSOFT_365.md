@@ -169,7 +169,7 @@ days".
 | | What | Rough size |
 |---|---|---|
 | **0** | Shane registers the app (below). Nothing to build. | an hour of his time |
-| **1** | Connect / disconnect, token storage, delta polling, matched mail on timelines, connection screen | the bulk of it |
+| **1** | Connect / disconnect, token storage, delta polling (from the connection date — no backfill), matched mail on timelines, connection screen | the bulk of it |
 | **2** | Send and reply from inside USSCOS | small, once 1 works |
 | **3** | Attach to quote / opportunity / issue, reply-detected follow-up tasks | medium, the valuable part |
 | **4** | Calendar, attachments, private-flag refinements | later, if wanted |
@@ -216,12 +216,42 @@ needed only to connect the first real mailbox.
 
 ---
 
+## Decided: no backfill
+
+**A connected mailbox syncs from the moment it is connected, and never reaches
+backwards.** Chip, 1 Dec 2026.
+
+Graph would happily hand over 90 days of history and it would make the timelines look
+populated on day one. It would also import mail that was sent when nobody had agreed to
+it being imported — including the half of every thread written by a customer. Consent
+given today does not reach back over messages written in September.
+
+What this costs, stated plainly so nobody is surprised by it:
+
+- **The first week looks empty.** A rep connects, nothing appears, and the natural
+  conclusion is that it is broken. Say so on the connection screen in as many words:
+  *mail from here on, not before.*
+- **A reply to a thread that started before connection still arrives**, because it is a
+  new message. But the quote it refers to may not be linked, since the message that
+  carried the quote was never stored. Phase 3 matches on `conversation_id`, and that
+  thread has no stored first message to match against. It will settle itself within a
+  cycle of quoting.
+- **The BCC route still fills gaps deliberately.** Anyone who wants an old thread on a
+  record can forward it to `crm@usscproducts.com` and place it — a per-message choice by
+  the person who owns the mail, which is the right shape for an exception.
+
+Implementation: on connect, take an **initial delta query and keep only its
+`deltaLink`** — discard the page of current state it returns. The next poll then returns
+changes since connection and nothing before it. Getting this wrong in the other
+direction is loud rather than subtle: a first sync that imports thousands of messages is
+obvious immediately.
+
+---
+
 ## Open questions for Chip
 
 1. **Who connects first?** One rep for a fortnight before the rest is the sane order.
-2. **Backfill?** Graph can read mail older than the connection date. Reaching back 90
-   days would populate timelines immediately — and would also import mail nobody
-   expected to be imported. Default: **no backfill**, start from the connection date.
+2. ~~Backfill?~~ **Decided 1 Dec 2026: no backfill.** See below.
 3. **Does a manager see a rep's customer mail?** Stated above as yes-for-admins. Worth
    confirming, because it is the question a rep will ask first.
 
