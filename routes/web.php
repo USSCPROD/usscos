@@ -19,6 +19,7 @@ use App\Controllers\IssueController;
 use App\Controllers\LeadController;
 use App\Controllers\OpportunityController;
 use App\Controllers\QuoteController;
+use App\Controllers\RiskController;
 use App\Controllers\ReorderController;
 use App\Controllers\PaymentController;
 use App\Controllers\ProductController;
@@ -144,6 +145,9 @@ Router::group(['middleware' => ['auth', 'company', 'internal', 'warehouse', 'csr
 
     // Contacts: the other people at a customer. The method's parameter names must match
     // the placeholders exactly - they are spread as named arguments.
+    // Accounts at risk: gone quiet, slowing down, or spending less.
+    Router::get('/at-risk', [RiskController::class, 'index'])->name('risk.index');
+
     // Reorder reminders: who is due to buy again.
     Router::get('/reorders',                     [ReorderController::class, 'index'])->name('reorders.index');
     Router::post('/reorders/{id}',               [ReorderController::class, 'save'])->name('reorders.save');
