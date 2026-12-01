@@ -233,6 +233,21 @@ final class ReorderService
             return null;
         }
 
+        /*
+         * Every one of those months has to have happened in at least two different
+         * years. This is the test that separates a season from a coincidence, and
+         * leaving it out let four orders across January, November and December be
+         * reported as a seasonal pattern — which is not a pattern, it is four orders.
+         *
+         * A season is a thing that came round again. If March only ever happened once,
+         * there is no evidence it will happen next March.
+         */
+        foreach ($chosen as $month) {
+            if (($months[$month]['years'] ?? 0) < self::SEASON_MIN_YEARS) {
+                return null;
+            }
+        }
+
         sort($chosen);
 
         return [
