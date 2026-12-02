@@ -126,6 +126,44 @@ if ($total > 0 && ($counts[StockAvailability::SHORT] / $total) > NOISE_SHARE) {
     $problems++;
 }
 
+/*
+ * The two copies of the rule must agree.
+ *
+ * pickBlock() decides one order at a time in PHP; blockedOrders() decides a whole queue
+ * in SQL, because the shipping list needs it for every row it draws. They are the same
+ * rule written twice, which is exactly the arrangement that drifts apart quietly — so it
+ * is checked against every order above rather than trusted.
+ */
+echo "\nPick gate\n";
+echo str_repeat('=', 74), "\n";
+
+$ids  = array_map(static fn (array $o) => (int)$o['id'], $orders);
+$bulk = StockAvailability::blockedOrders($ids);
+$drift = 0;
+
+foreach ($ids as $orderId) {
+    $one = StockAvailability::pickBlock($orderId) !== null;
+    $many = isset($bulk[$orderId]);
+
+    if ($one !== $many) {
+        $drift++;
+        printf(
+            "  SO id %-8d one-at-a-time says %-7s bulk says %-7s  <-- THE TWO RULES DISAGREE\n",
+            $orderId,
+            $one ? 'BLOCK' : 'allow',
+            $many ? 'BLOCK' : 'allow'
+        );
+    }
+}
+
+printf("  %d order(s) blocked from picking.\n", count($bulk));
+
+if ($drift > 0) {
+    $problems += $drift;
+} else {
+    echo "  Both copies of the rule agree on all " . count($ids) . " orders.\n";
+}
+
 // And the endpoint's own path, which builds its SQL by concatenation like everything else.
 $sample = Database::select(
     "SELECT id FROM products WHERE item_type = 'inventory_part' ORDER BY id LIMIT 5"

@@ -43,6 +43,14 @@ class ShippingController extends Controller
             'orders'    => $orders,
             'grouped'   => $grouped,
             'shipVias'  => $shipVias,
+
+            /*
+             * Which rows must not be picked, in one query for the whole queue. The row
+             * shows why instead of a Pick button that bounces.
+             */
+            'blocked'   => \App\Services\StockAvailability::blockedOrders(
+                array_map('intval', array_column($orders, 'id'))
+            ),
         ]);
     }
 
@@ -101,8 +109,24 @@ class ShippingController extends Controller
             return $this->view('errors.404', ['title' => 'Not Found'], 404);
         }
 
+        /*
+         * Refused outright, not warned about. An order that cannot be filled and whose
+         * customer has not been asked is work that cannot be finished, and a picker is
+         * the wrong person to be making that call standing at a shelf.
+         */
+        $pickBlock = \App\Services\StockAvailability::pickBlock((int)$id);
+
+        if ($pickBlock !== null) {
+            \App\Core\Session::flash('error', 'This order is not ready to pick. ' . $pickBlock);
+
+            return $response->redirect('/sales-orders/' . (int)$id);
+        }
+
         return $this->view('shipping.pick', [
             'title'      => 'Pick SO #' . $order['so_number'],
+            // Held by the customer. Not a block - staging it is reasonable - but the
+            // picker has to know nothing leaves until stock lands.
+            'held'       => ($order['shortage_decision'] ?? null) === 'hold',
             'order'      => $order,
             'lines'      => $this->repo->getPickLines((int)$id),
 
@@ -126,6 +150,14 @@ class ShippingController extends Controller
 
         if (!$order) {
             return $response->json(['ok' => false, 'message' => 'Order not found.'], 404);
+        }
+
+        // The screen is refused above, but a tablet left open on it would keep posting
+        // scans at an order that has since gone short. The gate belongs on the action.
+        $pickBlock = \App\Services\StockAvailability::pickBlock((int)$id);
+
+        if ($pickBlock !== null) {
+            return $response->json(['ok' => false, 'message' => 'Not ready to pick. ' . $pickBlock], 409);
         }
 
         $code    = trim((string)$request->post('code', ''));
@@ -507,6 +539,16 @@ class ShippingController extends Controller
 
         if ($line === false) {
             Session::flash('error', 'That order line no longer exists.');
+            return $response->redirect('/shipping/pull');
+        }
+
+        // The pull list picks across many orders at once, so the gate is checked per
+        // line against the order that line belongs to.
+        $pickBlock = \App\Services\StockAvailability::pickBlock((int)$line['sales_order_id']);
+
+        if ($pickBlock !== null) {
+            Session::flash('error', 'That line is on an order that is not ready to pick. ' . $pickBlock);
+
             return $response->redirect('/shipping/pull');
         }
 
@@ -1007,6 +1049,15 @@ class ShippingController extends Controller
         $lineId = (int)$request->post('line_id', 0);
         $qty    = (float)$request->post('qty', 0);
         $note   = trim((string)$request->post('note', '')) ?: null;
+
+        // Typing a quantity in by hand is the way round a scanner, so it is gated too.
+        $pickBlock = \App\Services\StockAvailability::pickBlock((int)$id);
+
+        if ($pickBlock !== null) {
+            \App\Core\Session::flash('error', 'This order is not ready to pick. ' . $pickBlock);
+
+            return $response->redirect('/sales-orders/' . (int)$id);
+        }
 
         $this->repo->setPicked($lineId, $qty, $note);
         $status = $this->repo->refreshPickStatus((int)$id, \App\Core\Auth::id());

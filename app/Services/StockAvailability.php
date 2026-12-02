@@ -216,6 +216,131 @@ final class StockAvailability
         return $out;
     }
 
+    /**
+     * Why this order must not be picked yet, or null when it may be.
+     *
+     * Chip, 2 Dec 2026: block it. The banner on the order page tells a clerk not to pick
+     * an order nobody has asked the customer about, and a page that only asks is a page
+     * that gets overruled by whoever is in a hurry.
+     *
+     * ONE condition blocks: the order cannot be filled AND nobody has recorded what the
+     * customer wants. That is work that cannot be finished and a decision somebody still
+     * has to make, so doing it now is wasted either way.
+     *
+     * A recorded HOLD does not block picking. It stops the goods LEAVING, which is a
+     * different thing — staging a held order so it can go the moment stock lands is
+     * reasonable, and refusing it would be this code deciding how the warehouse works.
+     * The pick screen says loudly that it is held.
+     *
+     * Returns the reason rather than a bool, because every caller has to tell somebody
+     * why, and a bool makes each of them invent its own wording.
+     */
+    public static function pickBlock(int $salesOrderId): ?string
+    {
+        $short = array_filter(
+            self::forOrder($salesOrderId),
+            static fn (array $line) => $line['state'] === self::SHORT
+        );
+
+        if ($short === []) {
+            return null;
+        }
+
+        $order = Database::selectOne(
+            'SELECT shortage_decision FROM sales_orders WHERE id = ?',
+            [$salesOrderId]
+        );
+
+        if ($order !== false && $order['shortage_decision'] !== null) {
+            return null;
+        }
+
+        $n = count($short);
+
+        return sprintf(
+            '%d line%s cannot be filled from stock, and nobody has asked the customer '
+            . 'whether to split the shipment or hold the order. Record their answer on '
+            . 'the order first.',
+            $n,
+            $n === 1 ? '' : 's'
+        );
+    }
+
+    /**
+     * Which of these orders must not be picked, keyed by order id.
+     *
+     * The same rule as pickBlock(), asked for a whole queue in one query instead of two
+     * per row. The shipping queue needs it for every row it draws, and offering a Pick
+     * button that bounces is the thing this project already decided not to do.
+     *
+     * The rule is expressed twice — once here in SQL, once in state() in PHP — which is a
+     * real risk of the two drifting apart. database/check_stock_alert.php compares them
+     * against every open order on every run, so a drift is caught rather than discovered.
+     *
+     * @param  list<int> $orderIds
+     * @return array<int,string> order id => reason
+     */
+    public static function blockedOrders(array $orderIds): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $orderIds))));
+
+        if ($ids === []) {
+            return [];
+        }
+
+        $placeholders = implode(',', array_fill(0, count($ids), '?'));
+
+        /*
+         * An INNER join to the stock totals, deliberately. A product with no stock row
+         * has never been counted, and dropping out of this query is how UNKNOWN stays
+         * silent — exactly as it does in state(). A LEFT JOIN here would block almost
+         * every order in the building until the counts arrive at cutover.
+         *
+         * Quantities are summed per product first, so two lines of the same item are
+         * judged against one shelf.
+         */
+        $rows = Database::select(
+            "SELECT w.sales_order_id, COUNT(*) AS short_lines
+               FROM (
+                     SELECT li.sales_order_id,
+                            li.product_id,
+                            SUM(li.qty_ordered - li.qty_shipped) AS wanted
+                       FROM sales_order_line_items li
+                      WHERE li.sales_order_id IN ({$placeholders})
+                        AND li.product_id IS NOT NULL
+                   GROUP BY li.sales_order_id, li.product_id
+                    ) w
+               JOIN products p  ON p.id = w.product_id
+               JOIN (
+                     SELECT product_id, SUM(qty_on_hand) AS on_hand
+                       FROM product_stock
+                   GROUP BY product_id
+                    ) ps ON ps.product_id = w.product_id
+               JOIN sales_orders so ON so.id = w.sales_order_id
+              WHERE p.item_type IN ('inventory_part', 'inventory_assembly')
+                AND so.shortage_decision IS NULL
+                AND w.wanted > 0
+                AND w.wanted > ps.on_hand
+           GROUP BY w.sales_order_id",
+            $ids
+        );
+
+        $out = [];
+
+        foreach ($rows as $row) {
+            $n = (int)$row['short_lines'];
+
+            $out[(int)$row['sales_order_id']] = sprintf(
+                '%d line%s cannot be filled from stock, and nobody has asked the customer '
+                . 'whether to split the shipment or hold the order.',
+                $n,
+                $n === 1 ? '' : 's'
+            );
+        }
+
+        return $out;
+    }
+
     /** Wording for the badge, so every screen says the same thing. */
     public static function label(string $state): string
     {

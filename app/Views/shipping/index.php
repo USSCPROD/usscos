@@ -1,5 +1,9 @@
 <?php ob_start();
 
+/* Orders that must not be picked, keyed by id. Defaulted so the view cannot fatal
+   if a caller forgets to pass it. */
+$blocked = $blocked ?? [];
+
 $statusLabel = [
     'confirmed'         => 'Confirmed',
     'processing'        => 'Processing',
@@ -355,8 +359,25 @@ if ($activeTab === 'all') {
                             $readyToGo  = !$needsPick && !$needsPack;
                             $leadInvoice = $readyToGo && !$parcelRow;
                             ?>
+                            <?php $rowBlock = $blocked[(int)$o['id']] ?? null; ?>
+                            <?php if ($rowBlock !== null): ?>
+                                <?php /* No Pick button at all. The gate refuses it anyway,
+                                         and a button that bounces teaches people that
+                                         buttons lie - the same reasoning as the Ship &
+                                         Invoice gate above. Say what is wrong and link to
+                                         the one screen where it can be fixed. */ ?>
+                                <a href="/sales-orders/<?= (int)$o['id'] ?>"
+                                   title="<?= e($rowBlock) ?>"
+                                   style="font-size:.8rem;padding:.3rem .7rem;border-radius:5px;text-decoration:none;
+                                          margin-right:.4rem;display:inline-block;
+                                          border:1px solid #fca5a5;color:#b91c1c;background:#fef2f2">
+                                    Ask the customer first
+                                </a>
+                                <span class="queue-tag-why"><?= e($rowBlock) ?></span>
+                            <?php else: ?>
                             <a href="/shipping/<?= (int)$o['id'] ?>/pick"
                                style="<?= $needsPick ? $lead : $quiet ?>">Pick</a>
+                            <?php endif; ?>
                             <a href="/shipping/<?= (int)$o['id'] ?>/pack"
                                style="<?= $needsPack ? $lead : $quiet ?>">Pack</a>
                             <?php
