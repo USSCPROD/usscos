@@ -81,9 +81,29 @@ final class RepCommission
     {
         $wholesale = self::wholesaleExpr();
 
-        return "CASE WHEN c.pays_commission = 1
+        return "CASE WHEN c.pays_commission = 1 AND " . self::NOT_FREE . "
                      THEN ili.line_total - ({$wholesale} * ili.qty) END";
     }
+
+    /**
+     * A line that was given away earns nothing and COSTS nothing.
+     *
+     * Chip, 2 Dec 2026: "$0.00 lines do not cost him commission. Many times these are
+     * for samples."
+     *
+     * This was the last thing keeping Chris Danis's statement negative. A sample was
+     * being costed at full wholesale against revenue of zero, so every tin handed out
+     * came off the rep's pay — which turns a sample into a thing a rep cannot afford to
+     * give, and sampling is how the paint gets sold in the first place.
+     *
+     * The test is the line total, not the unit price: a line priced normally and
+     * discounted 100% is the same giveaway and reads as $0.00 on the invoice, which is
+     * what anybody looking at it would call it.
+     *
+     * Deliberately NOT applied to a negative line. A credit memo line is a return, and a
+     * return must still remove the commission that was paid on the sale.
+     */
+    private const NOT_FREE = 'ili.line_total <> 0';
 
     /**
      * One rep's commission for a period.
@@ -120,7 +140,14 @@ final class RepCommission
                 -- one, which is how Chris's 1,853,448 produced -0.3% on 154 real lines.
                 COALESCE(SUM(CASE WHEN {$wholesale} IS NOT NULL AND c.pays_commission = 1
                                   THEN ili.line_total END), 0) AS revenue_commissionable,
-                COALESCE(SUM({$wholesale} * ili.qty), 0)   AS wholesale,
+                -- Samples, counted and named. They earn nothing and cost nothing, and a
+                -- rep who gave away forty tins should see that said rather than work it
+                -- out from a line count that does not match their commission.
+                SUM(ili.line_total = 0)                    AS lines_free,
+                -- Wholesale on the lines that are actually costed against the rep.
+                -- A sample's wholesale left in here made the statement fail to subtract:
+                -- revenue - wholesale no longer equalled the commission.
+                COALESCE(SUM(CASE WHEN ili.line_total <> 0 THEN {$wholesale} * ili.qty END), 0) AS wholesale,
                 -- The commission, which skips accounts that earn none (see
                 -- commissionExpr) rather than counting their margin.
                 COALESCE(SUM({$commission}), 0)            AS total,
@@ -170,6 +197,7 @@ final class RepCommission
             'lines_no_wholesale' => (int)($row['lines_no_wholesale'] ?? 0),
             'lines_no_product'   => (int)($row['lines_no_product'] ?? 0),
             'revenue_uncosted'   => (float)($row['revenue_uncosted'] ?? 0),
+            'lines_free'            => (int)($row['lines_free'] ?? 0),
             'lines_no_commission'   => (int)($row['lines_no_commission'] ?? 0),
             'revenue_no_commission' => (float)($row['revenue_no_commission'] ?? 0),
         ];

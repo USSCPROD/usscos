@@ -73,6 +73,7 @@ $link = static function (array $over) use ($periodType, $periodDate, $rep): stri
     $noProduct   = (int)$summary['lines_no_product'];
     $uncosted    = (float)$summary['revenue_uncosted'];
     $noCommission      = (int)$summary['lines_no_commission'];
+    $freeLines         = (int)($summary['lines_free'] ?? 0);
     $noCommissionSales = (float)$summary['revenue_no_commission'];
     // The two have different causes and different fixes, so they are counted apart.
     $noPrice     = max(0, $noWholesale - $noProduct);
@@ -89,6 +90,15 @@ $link = static function (array $over) use ($periodType, $periodDate, $rep): stri
                     <?= (int)$summary['invoices'] ?> invoice<?= (int)$summary['invoices'] === 1 ? '' : 's' ?>,
                     <?= (int)$summary['lines'] ?> line<?= (int)$summary['lines'] === 1 ? '' : 's' ?>
                 </span>
+                <?php if ($freeLines > 0): ?>
+                    <?php /* Said rather than left to be inferred: a rep who gave away
+                             forty tins should read that, not work it out from a line
+                             count that does not match the commission. */ ?>
+                    <div class="text-muted" style="font-size:.76rem;margin-top:.15rem">
+                        <?= $freeLines ?> free line<?= $freeLines === 1 ? '' : 's' ?>
+                        (samples) &mdash; no cost to the rep
+                    </div>
+                <?php endif; ?>
             </div>
         </div>
         <?php /* These three subtract: costed sold - wholesale = commission. Using TOTAL
@@ -195,6 +205,9 @@ $link = static function (array $over) use ($periodType, $periodDate, $rep): stri
                        the margin in the commission column would be showing money that is
                        not coming. */
                     $paysCommission = (int)($ln['pays_commission'] ?? 1) === 1;
+                    /* A giveaway. Chip, 2 Dec 2026: usually a sample, and it costs the
+                       rep nothing — so the column must not show it as a loss. */
+                    $isFree = (float)$ln['line_total'] === 0.0;
                 ?>
                     <tr style="border-bottom:1px solid #f1f2f5">
                         <td style="padding:.5rem 1.1rem;white-space:nowrap">
@@ -218,7 +231,10 @@ $link = static function (array $over) use ($periodType, $periodDate, $rep): stri
                             <?php endif; ?>
                         </td>
                         <td style="padding:.5rem 1.1rem;text-align:right;white-space:nowrap">
-                            <?php if (!$paysCommission): ?>
+                            <?php if ($isFree): ?>
+                                <strong style="color:#6b7280"><?= money(0) ?></strong>
+                                <div style="font-size:.72rem;color:#6b7280">sample</div>
+                            <?php elseif (!$paysCommission): ?>
                                 <strong style="color:#6b7280"><?= money(0) ?></strong>
                                 <div style="font-size:.72rem;color:#6b7280">credit only</div>
                             <?php else: ?>
