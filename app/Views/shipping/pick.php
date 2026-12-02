@@ -77,6 +77,34 @@ $qty = fn($n) => (string)(int)round((float)$n);
     </div>
 </div>
 
+<?php
+/* What the customer agreed about the items we are short of. On this screen because the
+   picker is the last person who can act on it, and because a split order looks exactly
+   like a normal one from the shelf. */
+$shortage  = $shortage  ?? null;
+$shortNote = $shortNote ?? null;
+?>
+<?php if ($shortage !== null): ?>
+    <div style="margin:0 0 1rem;padding:.8rem 1.1rem;border-radius:8px;
+                border:1px solid <?= $shortage === 'hold' ? '#fcd34d' : '#bfdbfe' ?>;
+                background:<?= $shortage === 'hold' ? '#fffbeb' : '#eff6ff' ?>;
+                color:<?= $shortage === 'hold' ? '#92400e' : '#1e3a5f' ?>">
+        <?php if ($shortage === 'hold'): ?>
+            <strong>The customer wants this order held.</strong>
+            You can pull and stage it, but <strong>nothing leaves</strong> until every
+            item is in stock.
+        <?php else: ?>
+            <strong>The customer agreed to split this shipment.</strong>
+            Pick what is here and send it; the rest follows when it arrives.
+        <?php endif; ?>
+        <?php if (!empty($shortNote)): ?>
+            <div style="font-size:.86rem;margin-top:.35rem;padding:.35rem .55rem;background:rgba(255,255,255,.7);border-radius:5px">
+                <?= e((string)$shortNote) ?>
+            </div>
+        <?php endif; ?>
+    </div>
+<?php endif; ?>
+
 <p>Only items still to pick appear below. Picking does not mark goods shipped or handed over.</p>
 <label><input type="checkbox" id="showPicked"> Show completed picks for review or correction</label>
 <p id="nothingToPick" hidden>Nothing left to pick. Review the picked items before packing or handoff.</p>

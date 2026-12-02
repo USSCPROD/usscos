@@ -126,7 +126,10 @@ class ShippingController extends Controller
             'title'      => 'Pick SO #' . $order['so_number'],
             // Held by the customer. Not a block - staging it is reasonable - but the
             // picker has to know nothing leaves until stock lands.
-            'held'       => ($order['shortage_decision'] ?? null) === 'hold',
+            // What the customer agreed about the short items. The picker is about to
+            // handle the goods and is the last person who can act on it.
+            'shortage'   => $order['shortage_decision'] ?? null,
+            'shortNote'  => $order['shortage_note'] ?? null,
             'order'      => $order,
             'lines'      => $this->repo->getPickLines((int)$id),
 
