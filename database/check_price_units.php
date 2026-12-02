@@ -18,8 +18,12 @@ declare(strict_types=1);
  * Read only. Changes nothing.
  */
 
-require __DIR__ . '/../vendor/autoload.php';
-require __DIR__ . '/../app/Helpers/functions.php';
+define('BASE_PATH', dirname(__DIR__));
+
+require BASE_PATH . '/vendor/autoload.php';
+
+(Dotenv\Dotenv::createImmutable(BASE_PATH))->load();
+App\Core\Config::load(BASE_PATH . '/config');
 
 use App\Core\Database;
 use App\Services\RepCommission;
