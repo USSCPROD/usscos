@@ -23,6 +23,9 @@ class ProductRepository extends Repository
         // Pricing
         'cost', 'price', 'retail_price', 'dist_price', 'dist_price_2026',
         'stocking_dist', 'website_price', 'amazon_price',
+        // How many invoiced units one of those prices covers. Editable because the
+        // commission statement divides by it, and a wrong value there is a pay dispute.
+        'price_unit_qty',
         // Accounting
         'income_account', 'cogs_account', 'asset_account', 'tax_agency',
         'sales_tax_code',
@@ -55,7 +58,7 @@ class ProductRepository extends Repository
 
     private const DECIMAL_FIELDS = [
         'cost', 'price', 'retail_price', 'dist_price', 'dist_price_2026',
-        'stocking_dist', 'website_price', 'amazon_price',
+        'stocking_dist', 'website_price', 'amazon_price', 'price_unit_qty',
         'reorder_point', 'min_order_qty',
         'height', 'width', 'depth', 'gross_weight', 'net_weight',
         'unit_height', 'unit_width', 'unit_depth',

@@ -465,7 +465,11 @@ class InvoiceRepository
 
         $in   = implode(',', array_fill(0, count($ids), '?'));
         $stmt = $this->pdo->prepare(
-            "SELECT id, dist_price_2026, dist_price FROM products WHERE id IN ({$in})"
+            // price_unit_qty too: wholesaleFor() divides by it, and a snapshot taken
+            // without it would be the price of a whole pail against a line
+            // counted in gallons.
+            "SELECT id, dist_price_2026, dist_price, price_unit_qty
+               FROM products WHERE id IN ({$in})"
         );
         $stmt->execute($ids);
 

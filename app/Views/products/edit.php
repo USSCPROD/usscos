@@ -529,6 +529,11 @@ if (!function_exists('peTextarea')) {
                 
                 peMoney('Amazon Price', 'amazon_price', $pr['amazon_price']  ?? '');
                 peMoney('Cost', 'cost', $pr['cost']);
+                /* Beside the prices rather than with the packaging fields, because it is
+                   a fact about the prices above it: 5 means those prices are for a 5
+                   gallon pail while invoices count gallons. 1 for anything sold as the
+                   container it is priced as, which is nearly everything. */
+                peNumber('Price covers (units)', 'price_unit_qty', $pr['price_unit_qty'] ?? 1, '0.0001');
                 peSelect('Taxable',         'is_taxable',      (int)$pr['is_taxable'], [1 => 'Yes', 0 => 'No']);
                 ?>
             </table>

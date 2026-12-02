@@ -72,6 +72,8 @@ $link = static function (array $over) use ($periodType, $periodDate, $rep): stri
     $noWholesale = (int)$summary['lines_no_wholesale'];
     $noProduct   = (int)$summary['lines_no_product'];
     $uncosted    = (float)$summary['revenue_uncosted'];
+    $noCommission      = (int)$summary['lines_no_commission'];
+    $noCommissionSales = (float)$summary['revenue_no_commission'];
     // The two have different causes and different fixes, so they are counted apart.
     $noPrice     = max(0, $noWholesale - $noProduct);
     ?>
@@ -119,6 +121,18 @@ $link = static function (array $over) use ($periodType, $periodDate, $rep): stri
             </div>
         </div>
     </div>
+
+    <?php if ($noCommission > 0): ?>
+        <?php /* Not a warning — nothing is wrong. But a rep looking at a commission far
+                 below what their revenue suggests deserves the reason in a sentence
+                 rather than having to work it out from the line list. */ ?>
+        <div class="alert" style="background:#f8fafc;border:1px solid #e2e8f0;color:#334155;margin-bottom:1rem">
+            <strong><?= $noCommission ?> of <?= (int)$summary['lines'] ?> lines are credit only.</strong>
+            <?= money($noCommissionSales) ?> of the revenue above is on accounts that count
+            towards this rep's sales but pay no commission. Those lines are shown at
+            <?= money(0) ?> below and are not in the figure at the top.
+        </div>
+    <?php endif; ?>
 
     <?php if ($estimated > 0 || $noWholesale > 0): ?>
         <?php /* Said before the number is acted on, not in a footnote. A statement that
@@ -170,12 +184,16 @@ $link = static function (array $over) use ($periodType, $periodDate, $rep): stri
                         <th style="text-align:right;padding:.5rem .5rem;font-size:.72rem;color:#6b7280;text-transform:uppercase">Qty</th>
                         <th style="text-align:right;padding:.5rem .5rem;font-size:.72rem;color:#6b7280;text-transform:uppercase">Sold</th>
                         <th style="text-align:right;padding:.5rem .5rem;font-size:.72rem;color:#6b7280;text-transform:uppercase">Wholesale</th>
-                        <th style="text-align:right;padding:.5rem 1.1rem;font-size:.72rem;color:#6b7280;text-transform:uppercase">Margin</th>
+                        <th style="text-align:right;padding:.5rem 1.1rem;font-size:.72rem;color:#6b7280;text-transform:uppercase">Commission</th>
                     </tr>
                 </thead>
                 <tbody>
                 <?php foreach ($lines as $ln):
                     $marginValue = (float)$ln['margin'];
+                    /* An account can be credited to a rep and pay them nothing. Showing
+                       the margin in the commission column would be showing money that is
+                       not coming. */
+                    $paysCommission = (int)($ln['pays_commission'] ?? 1) === 1;
                 ?>
                     <tr style="border-bottom:1px solid #f1f2f5">
                         <td style="padding:.5rem 1.1rem;white-space:nowrap">
@@ -199,7 +217,12 @@ $link = static function (array $over) use ($periodType, $periodDate, $rep): stri
                             <?php endif; ?>
                         </td>
                         <td style="padding:.5rem 1.1rem;text-align:right;white-space:nowrap">
-                            <strong style="color:<?= $marginValue < 0 ? '#b91c1c' : '#111' ?>"><?= money($marginValue) ?></strong>
+                            <?php if (!$paysCommission): ?>
+                                <strong style="color:#6b7280"><?= money(0) ?></strong>
+                                <div style="font-size:.72rem;color:#6b7280">credit only</div>
+                            <?php else: ?>
+                                <strong style="color:<?= $marginValue < 0 ? '#b91c1c' : '#111' ?>"><?= money($marginValue) ?></strong>
+                            <?php endif; ?>
                         </td>
                     </tr>
                 <?php endforeach; ?>

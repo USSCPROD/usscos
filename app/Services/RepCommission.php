@@ -41,13 +41,48 @@ final class RepCommission
      */
     private const WHOLESALE = ['dist_price_2026', 'dist_price'];
 
-    /** SQL for wholesale: the snapshot if present, else today's price list. */
+    /**
+     * SQL for wholesale PER INVOICED UNIT: the snapshot if present, else today's price
+     * list divided by how many invoiced units that price covers.
+     *
+     * The division is the whole point. Bulk liquids are invoiced by the gallon and priced
+     * by the container, so costing a gallon at the price of a 5 gallon pail overstated
+     * wholesale fivefold and turned Chris Danis's 2026 statement into a $85,244 loss. See
+     * migration 146 — products.price_unit_qty is 1 for everything that is sold as one
+     * container, which is all but three unit codes.
+     *
+     * NULLIF guards a zero: a product whose price_unit_qty somehow reached 0 costs out as
+     * NULL and drops out of the total, which the statement counts and reports, rather than
+     * dividing by zero.
+     *
+     * The snapshot branch needs no division — wholesaleFor() divides before storing, so
+     * invoice_line_items.wholesale_price is already per invoiced unit.
+     */
     private static function wholesaleExpr(): string
     {
-        return 'COALESCE(ili.wholesale_price, ' . implode(', ', array_map(
+        $list = implode(', ', array_map(
             static fn (string $c) => "NULLIF(p.{$c}, 0)",
             self::WHOLESALE
-        )) . ')';
+        ));
+
+        return "COALESCE(ili.wholesale_price, COALESCE({$list}) / NULLIF(p.price_unit_qty, 0))";
+    }
+
+    /**
+     * SQL for the commission earned on a line, which is NOT the same as its margin.
+     *
+     * An account can be credited to a rep and still earn them nothing — SiteOne is the
+     * first, brought in by Chris and worked by the office since. The margin is still
+     * computed and still shown; it simply does not pay. Returning NULL rather than 0 keeps
+     * the line out of SUM() entirely, so a non-commissionable account cannot drag a total
+     * down the way a genuine loss would.
+     */
+    private static function commissionExpr(): string
+    {
+        $wholesale = self::wholesaleExpr();
+
+        return "CASE WHEN c.pays_commission = 1
+                     THEN ili.line_total - ({$wholesale} * ili.qty) END";
     }
 
     /**
@@ -63,6 +98,7 @@ final class RepCommission
     {
         $attributed = RepAttribution::EXPR;
         $wholesale  = self::wholesaleExpr();
+        $commission = self::commissionExpr();
 
         $row = Database::selectOne("
             SELECT
@@ -79,7 +115,15 @@ final class RepCommission
                 -- that did not reconcile, and a reader who subtracts them is right to.
                 COALESCE(SUM(CASE WHEN {$wholesale} IS NOT NULL THEN ili.line_total END), 0) AS revenue_costed,
                 COALESCE(SUM({$wholesale} * ili.qty), 0)   AS wholesale,
-                COALESCE(SUM(ili.line_total - ({$wholesale} * ili.qty)), 0) AS total,
+                -- The commission, which skips accounts that earn none (see
+                -- commissionExpr) rather than counting their margin.
+                COALESCE(SUM({$commission}), 0)            AS total,
+                -- Said out loud on the statement. A rep whose biggest account pays
+                -- nothing should read that as a sentence, not infer it from a total
+                -- that is smaller than their revenue implies.
+                SUM(c.pays_commission = 0)                 AS lines_no_commission,
+                COALESCE(SUM(CASE WHEN c.pays_commission = 0 THEN ili.line_total END), 0)
+                                                           AS revenue_no_commission,
                 SUM(ili.wholesale_price IS NOT NULL)       AS lines_snapshotted,
                 SUM(ili.wholesale_price IS NULL AND {$wholesale} IS NOT NULL) AS lines_estimated,
                 SUM({$wholesale} IS NULL)                  AS lines_no_wholesale,
@@ -119,6 +163,8 @@ final class RepCommission
             'lines_no_wholesale' => (int)($row['lines_no_wholesale'] ?? 0),
             'lines_no_product'   => (int)($row['lines_no_product'] ?? 0),
             'revenue_uncosted'   => (float)($row['revenue_uncosted'] ?? 0),
+            'lines_no_commission'   => (int)($row['lines_no_commission'] ?? 0),
+            'revenue_no_commission' => (float)($row['revenue_no_commission'] ?? 0),
         ];
     }
 
@@ -127,6 +173,7 @@ final class RepCommission
     {
         $attributed = RepAttribution::EXPR;
         $wholesale  = self::wholesaleExpr();
+        $commission = self::commissionExpr();
 
         $stmt = Database::connection()->prepare("
             SELECT i.id AS invoice_id, i.invoice_number, i.invoice_date,
@@ -135,7 +182,11 @@ final class RepCommission
                    ili.description, ili.qty, ili.unit_price, ili.line_total,
                    {$wholesale}                         AS wholesale,
                    ili.wholesale_price IS NOT NULL      AS is_snapshot,
-                   (ili.line_total - ({$wholesale} * ili.qty)) AS margin
+                   c.pays_commission,
+                   -- Both: the margin is what the line made, the commission is what it
+                   -- pays. On a normal account they are the same number.
+                   (ili.line_total - ({$wholesale} * ili.qty)) AS margin,
+                   {$commission}                        AS commission
             FROM invoice_line_items ili
             JOIN invoices i   ON i.id = ili.invoice_id
             JOIN customers c  ON c.id = i.customer_id
@@ -160,13 +211,14 @@ final class RepCommission
     {
         $attributed = RepAttribution::EXPR;
         $wholesale  = self::wholesaleExpr();
+        $commission = self::commissionExpr();
 
         return Database::select("
             SELECT {$attributed} AS sales_rep_id,
                    sr.name       AS rep_name,
                    COUNT(DISTINCT i.id)                     AS invoices,
                    COALESCE(SUM(ili.line_total), 0)         AS revenue,
-                   COALESCE(SUM(ili.line_total - ({$wholesale} * ili.qty)), 0) AS total,
+                   COALESCE(SUM({$commission}), 0)          AS total,
                    SUM({$wholesale} IS NULL)                AS lines_no_wholesale
             FROM invoice_line_items ili
             JOIN invoices i      ON i.id = ili.invoice_id
@@ -185,13 +237,27 @@ final class RepCommission
         ", [':from' => $from, ':to' => $to]);
     }
 
-    /** The wholesale price for a product right now, for snapshotting at invoice time. */
+    /**
+     * The wholesale price for a product right now, PER INVOICED UNIT, for snapshotting at
+     * invoice time.
+     *
+     * Divided here, once, so the stored snapshot is already in the same unit as the line
+     * it sits on and nothing downstream has to remember to divide it again. A missing or
+     * zero price_unit_qty is treated as 1 rather than as an error: the column is NOT NULL
+     * DEFAULT 1 and the only way to see something else is a caller that forgot to select
+     * it, in which case 1 is what it would have been anyway for all but three unit codes.
+     */
     public static function wholesaleFor(array $product): ?float
     {
+        $per = (float)($product['price_unit_qty'] ?? 1);
+        if ($per <= 0) {
+            $per = 1.0;
+        }
+
         foreach (self::WHOLESALE as $column) {
             $value = $product[$column] ?? null;
             if ($value !== null && (float)$value > 0) {
-                return round((float)$value, 4);
+                return round((float)$value / $per, 4);
             }
         }
         return null;
