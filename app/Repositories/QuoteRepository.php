@@ -21,6 +21,23 @@ class QuoteRepository
         $params = [];
         $where  = ['1=1'];
 
+        /*
+         * Quotes were not scoped at all: a rep saw every quote in the company, all 21
+         * of them where two were his. A quote carries the customer's pricing, so this
+         * showed one rep what another had offered their accounts.
+         *
+         * Scoped on the CUSTOMER, like orders and invoices — a rep sees a document
+         * because they own the account, not because their name is on the paperwork.
+         * A quote raised against a lead has no customer yet, so it stays visible to
+         * whoever it is assigned to.
+         */
+        [$scopeSql, $scopeParams] = \App\Services\AccessScope::customerOwnedConditionNamed('q');
+
+        if ($scopeSql !== '') {
+            $where[] = '(' . $scopeSql . ' OR (q.customer_id IS NULL AND q.rep_id = :scope_user))';
+            $params  = array_merge($params, $scopeParams, [':scope_user' => (int)(\App\Core\Auth::id() ?? 0)]);
+        }
+
         if ($search !== '') {
             $where[]       = '(q.quote_number LIKE :s OR c.company_name LIKE :s2 OR q.po_number LIKE :s3)';
             $params[':s']  = "%{$search}%";
@@ -247,7 +264,10 @@ class QuoteRepository
 
     public function getSummaryStats(): array
     {
-        $stmt = $this->pdo->query("
+        // Scoped like the list below it, for the same reason.
+        [$scopeSql, $scopeParams] = \App\Services\AccessScope::customerOwnedConditionNamed('quotes');
+
+        $stmt = $this->pdo->prepare("
             SELECT
                 COUNT(*) AS total_quotes,
                 SUM(CASE WHEN status = 'sent'     THEN 1 ELSE 0 END) AS sent_count,
@@ -260,7 +280,10 @@ class QuoteRepository
                     / NULLIF(SUM(CASE WHEN status IN ('accepted','declined') THEN 1 ELSE 0 END), 0)
                 , 1) AS win_rate
             FROM quotes
-        ");
+        " . ($scopeSql !== '' ? ' WHERE ' . $scopeSql : ''));
+
+        $stmt->execute($scopeParams);
+
         return $stmt->fetch(\PDO::FETCH_ASSOC);
     }
 

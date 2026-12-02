@@ -525,6 +525,10 @@ class InvoiceRepository
     {
         [$inScope, $scopeParams] = (new \App\Services\ArPeriod())->inScopeExpr('');
 
+        // Scoped like the list below it: unscoped, these cards showed a rep the whole
+        // company's A/R above their own invoices.
+        [$accessSql, $accessParams] = \App\Services\AccessScope::customerOwnedCondition('invoices');
+
         // 'draft' as well as void and paid: an invoice that was never issued is not
         // late, it is unfinished. Leaving it in made overdue_count exceed open_count,
         // which is arithmetically impossible and was the tell.
@@ -539,11 +543,16 @@ class InvoiceRepository
                 SUM(CASE WHEN {$late} THEN balance_due ELSE 0 END) AS overdue_ar,
                 SUM(CASE WHEN {$late} THEN 1 ELSE 0 END) AS overdue_count
             FROM invoices
-        ");
+        " . ($accessSql !== '' ? ' WHERE ' . $accessSql : ''));
 
-        // The expression appears twice, so its parameters do too - a named parameter
-        // may be bound only once per statement, which is why these are positional.
-        $stmt->execute([...$scopeParams, ...$scopeParams]);
+        /*
+         * The A/R period expression appears twice, so its parameters do too — a named
+         * parameter may be bound only once per statement, which is why these are
+         * positional. The access condition is appended LAST because positional
+         * parameters bind in the order the placeholders appear in the SQL, and its
+         * placeholder is in the WHERE clause after both copies.
+         */
+        $stmt->execute([...$scopeParams, ...$scopeParams, ...$accessParams]);
 
         return $stmt->fetch(\PDO::FETCH_ASSOC);
     }

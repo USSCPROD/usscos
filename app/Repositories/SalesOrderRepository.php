@@ -1427,7 +1427,14 @@ class SalesOrderRepository
 
     public function getSummaryStats(): array
     {
-        $stmt = $this->pdo->query("
+        /*
+         * Scoped like the list below it. Unscoped, this counted every order in the
+         * company: Chris Danis saw "43 open orders, 11 drafts" above a list holding
+         * three of his own. A leak, and a page arguing with itself.
+         */
+        [$scopeSql, $scopeParams] = \App\Services\AccessScope::customerOwnedConditionNamed('sales_orders');
+
+        $stmt = $this->pdo->prepare("
             SELECT
                 COUNT(*) AS total_orders,
                 -- Drafts are not open orders. They were counted here, so the list
@@ -1440,7 +1447,10 @@ class SalesOrderRepository
                 SUM(CASE WHEN status = 'draft' THEN 1 ELSE 0 END) AS draft_count,
                 SUM(CASE WHEN status = 'paid' THEN 1 ELSE 0 END) AS paid_count
             FROM sales_orders
-        ");
+        " . ($scopeSql !== '' ? ' WHERE ' . $scopeSql : ''));
+
+        $stmt->execute($scopeParams);
+
         return $stmt->fetch(\PDO::FETCH_ASSOC);
     }
 }

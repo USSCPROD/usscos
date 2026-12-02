@@ -1,0 +1,102 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * What each page's LIST and its CARDS return, per user.
+ *
+ * The bug this exists to catch: a list correctly scoped to one rep's customers, with
+ * the summary cards above it counting the whole company. Chris Danis saw "43 open
+ * orders, 11 drafts" above a list holding three of his own. The page was both leaking
+ * and arguing with itself, and no test could see it because both halves were "working".
+ *
+ * A rep's figures must be <= everyone's, and must match their own list.
+ *
+ *   php database/check_rep_scoping.php
+ */
+
+define('BASE_PATH', dirname(__DIR__));
+
+require BASE_PATH . '/vendor/autoload.php';
+
+(Dotenv\Dotenv::createImmutable(BASE_PATH))->load();
+App\Core\Config::load(BASE_PATH . '/config');
+
+use App\Core\Auth;
+use App\Core\Database;
+use App\Repositories\InvoiceRepository;
+use App\Repositories\LeadRepository;
+use App\Repositories\QuoteRepository;
+use App\Repositories\SalesOrderRepository;
+use App\Services\AccessScope;
+
+/** Pretend to be this user for the duration of one check. */
+function actAs(?array $user): void
+{
+    (new ReflectionProperty(Auth::class, 'user'))->setValue(null, $user);
+    AccessScope::reset();
+}
+
+$users = Database::select(
+    "SELECT id, first_name, last_name, role FROM users
+      WHERE is_active = 1 AND role IN ('owner','rep') ORDER BY role DESC, last_name"
+);
+
+$checks = [
+    'sales orders' => fn () => [
+        'list'  => count((new SalesOrderRepository())->paginate(1, 500, '', 'all', '')['data'] ?? []),
+        'cards' => (int)((new SalesOrderRepository())->getSummaryStats()['total_orders'] ?? 0),
+    ],
+    'invoices' => fn () => [
+        'list'  => count((new InvoiceRepository())->paginate(1, 500, '', 'all')['data'] ?? []),
+        'cards' => (int)((new InvoiceRepository())->getSummaryStats()['total_invoices'] ?? 0),
+    ],
+    'quotes' => fn () => [
+        'list'  => count((new QuoteRepository())->paginate(1, 500, '', 'all', '')['data'] ?? []),
+        'cards' => (int)((new QuoteRepository())->getSummaryStats()['total_quotes'] ?? 0),
+    ],
+    'leads' => fn () => [
+        'list'  => count((new LeadRepository())->paginate(1, 500, '', 'all')['data'] ?? []),
+        'cards' => (int)((new LeadRepository())->getStats()['total'] ?? 0),
+    ],
+];
+
+$problems = 0;
+
+foreach ($users as $u) {
+    actAs($u);
+
+    printf("\n  %s (%s)\n", trim($u['first_name'] . ' ' . $u['last_name']), $u['role']);
+
+    foreach ($checks as $page => $run) {
+        try {
+            $r = $run();
+
+            // The cards may legitimately count more than one page of the list, so the
+            // test is only that a restricted user's cards never exceed the list they
+            // can actually reach.
+            $mismatch = AccessScope::isRestricted() && $r['cards'] > $r['list'];
+
+            if ($mismatch) {
+                $problems++;
+            }
+
+            printf(
+                "    %-14s list %-6d cards %-6d %s\n",
+                $page, $r['list'], $r['cards'],
+                $mismatch ? '  <-- CARDS SHOW MORE THAN THEY CAN SEE' : ''
+            );
+        } catch (Throwable $e) {
+            $problems++;
+            printf("    %-14s FAILED — %s\n", $page, substr($e->getMessage(), 0, 90));
+        }
+    }
+}
+
+actAs(null);
+
+echo $problems === 0
+    ? "\nEvery page's cards agree with the list beneath them.\n"
+    : "\n{$problems} problem(s).\n";
+
+exit($problems === 0 ? 0 : 1);

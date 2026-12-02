@@ -8,11 +8,52 @@ use App\Core\Database;
 
 class LeadRepository
 {
+
+    /**
+     * Leads a restricted user may see: their own, or unclaimed.
+     *
+     * leads.rep_id is a users.id — not a sales_reps.id, which is what owns customers.
+     * The two are different numbers and swapping them shows a rep somebody else's book.
+     *
+     * @return array{0:string,1:array<string,int>}
+     */
+    private static function repScope(string $alias): array
+    {
+        if (!\App\Services\AccessScope::isRestricted()) {
+            return ['', []];
+        }
+
+        $userId = (int)(\App\Core\Auth::id() ?? 0);
+
+        if ($userId === 0) {
+            return ['1=0', []];      // fail closed, as AccessScope does
+        }
+
+        return [
+            "({$alias}.rep_id = :lead_scope_user OR {$alias}.rep_id IS NULL)",
+            ['lead_scope_user' => $userId],
+        ];
+    }
+
     public function paginate(int $page, int $perPage, string $search, string $status): array
     {
         $offset = ($page - 1) * $perPage;
         $params = [];
         $where  = ['1=1'];
+
+        /*
+         * A rep sees the leads assigned to them, plus any nobody has picked up.
+         *
+         * Not scoped at all before, so every rep saw every enquiry in the company.
+         * Unassigned ones stay visible on purpose: a lead with no owner needs somebody
+         * to claim it, and hiding it is how an enquiry sits unanswered for a fortnight.
+         */
+        [$leadScopeSql, $leadScopeParams] = self::repScope('l');
+
+        if ($leadScopeSql !== '') {
+            $where[] = $leadScopeSql;
+            $params  = array_merge($params, $leadScopeParams);
+        }
 
         if ($search !== '') {
             $where[]       = '(l.company_name LIKE :s OR l.first_name LIKE :s2 OR l.last_name LIKE :s3 OR l.email LIKE :s4)';
@@ -240,6 +281,9 @@ class LeadRepository
 
     public function getStats(): array
     {
+        // Scoped like the list below it.
+        [$scopeSql, $scopeParams] = self::repScope('leads');
+
         return Database::selectOne("
             SELECT
                 COUNT(*) AS total,
@@ -249,7 +293,7 @@ class LeadRepository
                 SUM(CASE WHEN status = 'converted' THEN 1 ELSE 0 END) AS converted_count,
                 SUM(CASE WHEN status = 'dead'      THEN 1 ELSE 0 END) AS dead_count
             FROM leads
-        ") ?: [];
+        " . ($scopeSql !== '' ? ' WHERE ' . $scopeSql : ''), $scopeParams) ?: [];
     }
 
     /** A lead from a website form. See App\Services\WebsiteLeadService. */
