@@ -48,7 +48,7 @@ $checks = [
         'cards' => (int)((new SalesOrderRepository())->getSummaryStats()['total_orders'] ?? 0),
     ],
     'invoices' => fn () => [
-        'list'  => count((new InvoiceRepository())->paginate(1, 500, '', 'all')['data'] ?? []),
+        'list'  => count((new InvoiceRepository())->paginate(1, 500, '', 'all', '')['data'] ?? []),
         'cards' => (int)((new InvoiceRepository())->getSummaryStats()['total_invoices'] ?? 0),
     ],
     'quotes' => fn () => [
