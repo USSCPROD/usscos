@@ -8,6 +8,7 @@ use App\Controllers\AccountingController;
 use App\Controllers\QbSyncController;
 use App\Controllers\CategoryController;
 use App\Controllers\TaskController;
+use App\Controllers\TodayController;
 use App\Controllers\DocumentController;
 use App\Controllers\AuthController;
 use App\Controllers\CustomerController;
@@ -147,6 +148,9 @@ Router::group(['middleware' => ['auth', 'company', 'internal', 'warehouse', 'csr
     // Contacts: the other people at a customer. The method's parameter names must match
     // the placeholders exactly - they are spread as named arguments.
     // Accounts at risk: gone quiet, slowing down, or spending less.
+    // One list of what the signed-in person has to deal with today.
+    Router::get('/today', [TodayController::class, 'index'])->name('today');
+
     Router::get('/at-risk', [RiskController::class, 'index'])->name('risk.index');
 
     // Reorder reminders: who is due to buy again.
