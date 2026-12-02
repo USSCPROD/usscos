@@ -193,6 +193,9 @@ $taken       = array_column($territories, 'state_code');
                     </td>
                     <td style="padding:.6rem .5rem;font-size:.9rem">
                         <?= e(trim((string)$t['first_name'] . ' ' . (string)$t['last_name'])) ?>
+                        <?php if (!empty($t['email'])): ?>
+                            <div class="text-muted" style="font-size:.78rem"><?= e((string)$t['email']) ?></div>
+                        <?php endif; ?>
                     </td>
                     <td style="padding:.6rem .5rem;font-size:.85rem;color:#6b7280">
                         <?= e((string)($t['notes'] ?? '')) ?>
@@ -231,9 +234,17 @@ $taken       = array_column($territories, 'state_code');
 
         <div>
             <label class="label">Goes to</label>
-            <select name="user_id" class="input" style="min-width:13rem">
+            <select name="user_id" class="input" style="min-width:17rem">
                 <?php foreach ($users as $u): ?>
-                    <option value="<?= (int)$u['id'] ?>"><?= e($u['first_name'] . ' ' . $u['last_name']) ?></option>
+                    <?php /* The email too, like the round robin list above. Two people
+                             here are called Chris and one has no last name entered yet,
+                             so the name alone does not identify anybody — and picking
+                             the wrong one silently sends a state's leads to a person who
+                             has no idea they are theirs. */ ?>
+                    <option value="<?= (int)$u['id'] ?>">
+                        <?= e(trim($u['first_name'] . ' ' . $u['last_name'])) ?>
+                        <?php if (!empty($u['email'])): ?> — <?= e((string)$u['email']) ?><?php endif; ?>
+                    </option>
                 <?php endforeach; ?>
             </select>
         </div>

@@ -786,7 +786,7 @@ class AdminController extends Controller
             // decision: a state with an owner never reaches the rota.
             'territories' => \App\Core\Database::select(
                 'SELECT t.id, t.state_code, t.user_id, t.notes,
-                        u.first_name, u.last_name
+                        u.first_name, u.last_name, u.email
                    FROM lead_territories t
                    JOIN users u ON u.id = t.user_id
                ORDER BY u.last_name, u.first_name, t.state_code'
