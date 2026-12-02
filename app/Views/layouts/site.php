@@ -142,7 +142,7 @@ img{max-width:100%;display:block}
 
 /* ---- footer ---- */
 /* ---- written copy: category copy, content pages, descriptions ---- */
-/* Form fields, site-wide: the enquiry form, the designers and the account pages. */
+/* Form fields, site-wide: the inquiry form, the designers and the account pages. */
 .fl{display:block;font-size:.8rem;font-weight:600;margin-bottom:.3rem;color:var(--ink)}
 .fi{width:100%;box-sizing:border-box;padding:.6rem .7rem;border:1px solid var(--line);border-radius:6px;font:inherit;font-size:.92rem;background:#fff}
 .fi:focus{outline:2px solid var(--blue);outline-offset:-1px;border-color:var(--blue)}

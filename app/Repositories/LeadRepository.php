@@ -44,9 +44,9 @@ class LeadRepository
         /*
          * A rep sees the leads assigned to them, plus any nobody has picked up.
          *
-         * Not scoped at all before, so every rep saw every enquiry in the company.
+         * Not scoped at all before, so every rep saw every inquiry in the company.
          * Unassigned ones stay visible on purpose: a lead with no owner needs somebody
-         * to claim it, and hiding it is how an enquiry sits unanswered for a fortnight.
+         * to claim it, and hiding it is how an inquiry sits unanswered for a fortnight.
          */
         [$leadScopeSql, $leadScopeParams] = self::repScope('l');
 
@@ -199,7 +199,7 @@ class LeadRepository
     /**
      * Web leads per originating site, newest era first.
      *
-     * The reason source_site exists: "how many enquiries does each site actually bring
+     * The reason source_site exists: "how many inquiries does each site actually bring
      * in" was unanswerable, and on 13 Nov 2026 a spam rule deleted 117 web leads with no
      * way to tell whose they were. Leads taken before migration 127 come back under a
      * null site and are reported as not recorded, never folded into either real site.
@@ -221,7 +221,7 @@ class LeadRepository
     /**
      * Mark a lead converted, and bring what it was carrying across with it.
      *
-     * A lead can hold quotes and opportunities — quoting an enquiry before they are a
+     * A lead can hold quotes and opportunities — quoting an inquiry before they are a
      * customer is the normal way round. Converting used to stamp the lead alone, so
      * those quotes stayed pointed at a lead with no customer on them: a sales order
      * needs a customer, so an accepted quote became a dead end the moment its lead

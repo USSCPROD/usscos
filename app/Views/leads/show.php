@@ -111,7 +111,7 @@ $stageLabel  = ['prospecting' => 'Prospecting', 'proposal' => 'Proposal', 'negot
                 <h3 class="card__section-title" style="margin-top:1.25rem">Notes</h3>
                 <?php endif; ?>
                 <p style="font-size:.9rem;color:#374151;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere"><?php
-                    // A website enquiry's artwork is noted as /leads/files/{name}: make
+                    // A website inquiry's artwork is noted as /leads/files/{name}: make
                     // that a download link. Escaped first, so nothing else in the notes is
                     // trusted. The link goes through /leads/artwork - see routes/web.php.
                     // A designer request's proof is noted as "Proof: /custom/proof?...": a
@@ -148,7 +148,7 @@ $stageLabel  = ['prospecting' => 'Prospecting', 'proposal' => 'Proposal', 'negot
     <!-- Right: Opportunities + Quotes -->
     <div class="detail-layout__main" style="display:flex;flex-direction:column;gap:1rem">
         <?php
-        /* The enquiry first. Opportunities and quotes start empty on a new web lead,
+        /* The inquiry first. Opportunities and quotes start empty on a new web lead,
            so leading with them put three empty boxes above the only thing on the page
            with anything in it. */
         if (!empty($submissions)) {
@@ -173,7 +173,7 @@ $qual   = $qualification ?? null;
 ?>
 <div class="card" style="padding:0;overflow:hidden;margin-bottom:1rem">
     <div style="padding:1rem 1.25rem;border-bottom:1px solid #e5e7eb">
-        <h3 style="margin:0;font-size:.95rem;font-weight:700;color:#111">What we can tell from the enquiry</h3>
+        <h3 style="margin:0;font-size:.95rem;font-weight:700;color:#111">What we can tell from the inquiry</h3>
         <p class="text-muted" style="margin:.2rem 0 0;font-size:.78rem">
             Worked out from what they sent us. Nobody has confirmed any of it.
         </p>

@@ -8,9 +8,9 @@ namespace App\Services\Web;
  * Which site a web lead came from.
  *
  * Two public sites post to the same webhook. Until now both wrote source='web' and nothing
- * recorded which, so "how many enquiries does usscproducts.com actually bring in" had no
+ * recorded which, so "how many inquiries does usscproducts.com actually bring in" had no
  * answer, and when a spam rule deleted 117 web leads on 13 Nov 2026 there was no way to
- * tell whether genuine enquiries went with them.
+ * tell whether genuine inquiries went with them.
  *
  * Three signals, in order of how much they can be trusted:
  *

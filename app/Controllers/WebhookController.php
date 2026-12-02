@@ -28,7 +28,7 @@ class WebhookController extends Controller
      * Keep the form exactly as it arrived, beside the lead it made.
      *
      * Never fatal: the lead and its notification have already happened by the time
-     * this runs, and losing the whole enquiry because the record of it would not
+     * this runs, and losing the whole inquiry because the record of it would not
      * save is a worse outcome than losing the record. The failure goes to the log.
      */
     private function record(int $leadId, array $d): void

@@ -10,7 +10,7 @@
   <table style="width:100%;border-collapse:collapse">
     <tr>
       <td style="vertical-align:top;padding-right:2rem">
-        <?= view('site._enquiry_form', [
+        <?= view('site._inquiry_form', [
             'about' => $about, 'back' => $back, 'sent' => $sent, 'error' => $error,
             'quote' => $quote, 'form' => $form ?? 'contact',
         ]) ?>

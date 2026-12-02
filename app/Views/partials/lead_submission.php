@@ -6,7 +6,7 @@
  *
  * This sits in the MAIN column, above opportunities and quotes, because on a web
  * lead it is the only thing on the page nobody can reconstruct: the opportunities
- * and quotes panels start empty, and the enquiry is why the record exists.
+ * and quotes panels start empty, and the inquiry is why the record exists.
  *
  * Guarded and uniquely named per the convention — two views defining one function
  * in a request is fatal, and the symptom is a page that stops halfway.

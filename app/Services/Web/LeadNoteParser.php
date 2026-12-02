@@ -73,7 +73,7 @@ final class LeadNoteParser
      * Labelled lines at the top, then the message to the end.
      *
      * Reading only line 0 was too strict: the storefront's own contact form writes
-     * an "About: " line above the subject when the enquiry came from a listing, so
+     * an "About: " line above the subject when the inquiry came from a listing, so
      * the subject sat on line 1 and was swallowed into the message instead.
      */
     private static function parseContact(array $lines): array

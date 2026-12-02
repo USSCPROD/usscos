@@ -8,7 +8,7 @@ declare(strict_types=1);
  *   php database/seed_demo_lead_two.php            dry run
  *   php database/seed_demo_lead_two.php --commit   writes it
  *
- * The first one (Cherokee County Parks) shows the straight line: enquiry, quote,
+ * The first one (Cherokee County Parks) shows the straight line: inquiry, quote,
  * order, ship, invoice. This one shows the part a salesperson actually lives in —
  * a deal being worked, with things to do and dates they are due.
  *

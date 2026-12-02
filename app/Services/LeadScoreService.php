@@ -102,7 +102,7 @@ final class LeadScoreService
          */
         /*
          * Consumer mail, including the big ISP addresses outside the US. The first
-         * version listed only the American ones, so a Brisbane enquiry on bigpond.com
+         * version listed only the American ones, so a Brisbane inquiry on bigpond.com
          * was credited with a "work email address" — which it is not, and the reason
          * line said so on screen.
          *
@@ -118,7 +118,7 @@ final class LeadScoreService
             // US consumer ISPs
             'comcast.net', 'verizon.net', 'att.net', 'sbcglobal.net', 'bellsouth.net',
             'cox.net', 'charter.net', 'earthlink.net', 'frontier.com', 'windstream.net',
-            // Elsewhere — international enquiries are normal here
+            // Elsewhere — international inquiries are normal here
             'bigpond.com', 'bigpond.net.au', 'optusnet.com.au', 'telstra.com',
             'btinternet.com', 'sky.com', 'virginmedia.com', 'talktalk.net',
             'sympatico.ca', 'rogers.com', 'shaw.ca', 'telus.net', 'videotron.ca',
@@ -154,7 +154,7 @@ final class LeadScoreService
         }
 
         /*
-         * Overseas is NOT a fit penalty. International enquiries arrive regularly and
+         * Overseas is NOT a fit penalty. International inquiries arrive regularly and
          * are perfectly good business; they just ship differently. Noted so the rep
          * knows, scored at zero so the list does not quietly bury them.
          */

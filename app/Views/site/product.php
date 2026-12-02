@@ -267,7 +267,7 @@ $crumbs  = $crumbs ?? [];
     <?php endif; ?>
 
     <div style="display:flex;gap:.6rem;flex-wrap:wrap;margin-bottom:1.75rem">
-      <a class="b <?= !empty($cartable) ? 'b-s' : 'b-p' ?>" href="<?= $price <= 0 ? '#enquiry' : (($form ?? 'contact') === 'stencil_quote' ? '/stencil-quote?about=' : '/quote?about=') . e(rawurlencode(trim((string)($pr['website_name'] ?? '')) ?: $pr['name'])) ?>">Request a quote</a>
+      <a class="b <?= !empty($cartable) ? 'b-s' : 'b-p' ?>" href="<?= $price <= 0 ? '#inquiry' : (($form ?? 'contact') === 'stencil_quote' ? '/stencil-quote?about=' : '/quote?about=') . e(rawurlencode(trim((string)($pr['website_name'] ?? '')) ?: $pr['name'])) ?>">Request a quote</a>
       <a class="b b-s" href="tel:<?= e(preg_replace('/\D/','',config('site.company.phone'))) ?>">
         Call <?= e(config('site.company.phone')) ?>
       </a>
@@ -298,7 +298,7 @@ $crumbs  = $crumbs ?? [];
 
     <?php if ($price <= 0): ?>
       <!-- Priced with the customer: the form is the way to start, artwork and all. -->
-      <?= view('site._enquiry_form', [
+      <?= view('site._inquiry_form', [
           'about' => trim((string)($pr['website_name'] ?? '')) ?: $pr['name'],
           'back'  => $hereUrl,
           'sent'  => $sent ?? '',

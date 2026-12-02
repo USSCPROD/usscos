@@ -543,8 +543,17 @@ Router::post('/account/quotes/{id}/delete',   [AccountController::class, 'delete
 Router::post('/webhook/square',   [CheckoutController::class, 'webhook'])->name('webhook.square');
 
 // The contact and quote form. Public, like the webhook: no session, so no CSRF token;
-// a honeypot and a minimum time on the page instead (SiteController::enquire).
-Router::post('/enquire', [SiteController::class, 'enquire'])->name('site.enquire');
+// a honeypot and a minimum time on the page instead (SiteController::inquire).
+Router::post('/inquire', [SiteController::class, 'inquire'])->name('site.inquire');
+/*
+ * The old spelling, kept working.
+ *
+ * This endpoint was /enquire until 2 Dec 2026. Our own forms post to /inquire now, but
+ * this is a public URL and anything out there still posting to the old one would fail
+ * silently — a lost lead looks exactly like no lead. One line is cheaper than finding
+ * that out from a customer.
+ */
+Router::post('/enquire', [SiteController::class, 'inquire'])->name('site.enquire_legacy');
 
 // Flat pages the shell links to directly.
 foreach (['about', 'contact', 'quote', 'paint-quote', 'stencil-quote', 'catalogs', 'privacy', 'terms', 'returns', 'stencil-materials'] as $siteSlug) {

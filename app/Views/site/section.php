@@ -154,7 +154,7 @@
    * The stencil quote form, on the stencils pages.
    *
    * Below the listings, not above them: somebody who can find the stencil they want
-   * should buy it, and a quote form at the top of a catalogue page invites an enquiry
+   * should buy it, and a quote form at the top of a catalogue page invites an inquiry
    * for something already on sale further down. It is here for the ones we do not
    * stock - custom wording, odd sizes, artwork.
    */
@@ -168,7 +168,7 @@
         Custom wording, a logo, an odd size or a material we haven't listed — tell us what you
         need cut and we'll quote it.
       </p>
-      <?= view('site._enquiry_form', [
+      <?= view('site._inquiry_form', [
           'about' => $stencilAbout,
           'back'  => $stencilBack,
           'sent'  => $sent ?? '',

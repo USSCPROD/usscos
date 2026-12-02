@@ -123,7 +123,7 @@ if (count($bySite) > 1):
                             <td class="text-sm text-muted">
                                 <?= $sourceLabel[$lead['source']] ?? e($lead['source']) ?>
                                 <?php /* Which form, when we know. "Web" alone cannot tell a
-                                         two-line enquiry from somebody asking to be quoted
+                                         two-line inquiry from somebody asking to be quoted
                                          for a pallet, and those want answering differently. */ ?>
                                 <?php if (!empty($lead['source_detail'])): ?>
                                     <div style="font-size:.78rem;color:#9ca3af">

@@ -225,7 +225,7 @@ class QuoteService
         /*
          * A quote can be raised against a lead. A sales order cannot.
          *
-         * Quoting a lead is the normal way round — somebody enquires, you price it,
+         * Quoting a lead is the normal way round — somebody inquires, you price it,
          * and they become a customer when they say yes. But a sales order needs a
          * customer, so the lead has to be converted first, and nothing on the quote
          * said so. Pressing Convert to SO on a lead's quote failed on the customer

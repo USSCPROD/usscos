@@ -186,7 +186,7 @@ try {
             json_encode($parsed, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR),
             // The lead's own creation time: the nearest thing there is to when
             // the form was sent, and inventing "now" would date every recovered
-            // enquiry to the day of the backfill.
+            // inquiry to the day of the backfill.
             $lead['created_at'],
         ]);
     }

@@ -72,7 +72,7 @@ Two passes, in `App\Services\Email\EmailMatcher`:
 1. **Exact address** on a customer or lead record. Certain.
 2. **Domain**, where the domain belongs to a company rather than a mail provider. You
    emailed `bob@school.edu` and the record has `jane@school.edu`. This is where most of the
-   value is, because the person who enquires and the person who buys are often not the same
+   value is, because the person who inquires and the person who buys are often not the same
    person.
 
 A domain match is a weaker claim and says so — on the timeline entry and in the intake

@@ -9,7 +9,7 @@ use App\Repositories\LeadSubmissionRepository;
 use App\Services\Web\LeadForm;
 
 /**
- * Turning a website enquiry into a lead, for every door one comes in by.
+ * Turning a website inquiry into a lead, for every door one comes in by.
  *
  * Two doors today: the webhook the old public site posts to, and the storefront's own
  * forms, which call straight in - they are inside this application, so posting to its
@@ -227,7 +227,7 @@ class WebsiteLeadService
      * Record the form as it arrived, beside the lead it made (migration 134).
      *
      * Never fatal: the lead and its notification have already happened, and losing
-     * the enquiry because the record of it would not save is the worse outcome.
+     * the inquiry because the record of it would not save is the worse outcome.
      */
     public function recordSubmission(int $leadId, string $formType, array $payload, ?string $site): void
     {
@@ -300,7 +300,7 @@ class WebsiteLeadService
         return implode("\n", $lines);
     }
 
-    public function siteEnquiry(array $d, ?array $file): int
+    public function siteInquiry(array $d, ?array $file): int
     {
         $formType = (string)($d['form_type'] ?? 'contact');
 
@@ -338,7 +338,7 @@ class WebsiteLeadService
         ]);
 
         /*
-         * The general enquiry is a captured form like any other, so it gets a
+         * The general inquiry is a captured form like any other, so it gets a
          * submission row. Without this the only storefront leads with one would be
          * the three dedicated forms, and the lead page would show a record for some
          * web leads and a paragraph for others with nothing explaining why.
@@ -526,7 +526,7 @@ class WebsiteLeadService
             trim((string)($d['address_line1'] ?? '')),
             trim((string)($d['address_line2'] ?? '')),
             $cityLine,
-            // Last line, as an address is written. Blank for a US enquiry, which is
+            // Last line, as an address is written. Blank for a US inquiry, which is
             // most of them, so the block looks exactly as it always has.
             trim((string)($d['country'] ?? '')),
         ], static fn ($part) => $part !== '');
@@ -548,7 +548,7 @@ class WebsiteLeadService
     private function insertLead(array $d, string $notes): int
     {
         // source stays the enum the channel filters are built on; source_detail
-        // carries which form it was, so a contact enquiry and a quote request differ.
+        // carries which form it was, so a contact inquiry and a quote request differ.
         $company = ($d['company'] ?? '') ?: trim($d['first_name'] . ' ' . $d['last_name']);
 
         $id = $this->leads->insertWebsiteLead([

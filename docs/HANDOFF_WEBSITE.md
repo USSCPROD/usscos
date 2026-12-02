@@ -37,7 +37,7 @@ to touch any lead that has been worked.
 
 The rule rested on an assumption the data could not support. Both sites post to the same
 webhook and both wrote `source='web'` with nothing recording which one sent it, so whether
-any of those 117 were genuine usscproducts.com enquiries cannot now be established.
+any of those 117 were genuine usscproducts.com inquiries cannot now be established.
 
 **Fixed 24 Nov 2026.** `leads.source_site` (migration 127) records the originating host,
 resolved by `App\Services\Web\LeadOrigin` from the payload's own `site` field — which
@@ -83,7 +83,7 @@ lead created, routed by Admin > Lead Routing, rep notified
 ```
 
 **The email is deliberately first and independent.** If USSCOS is down or the secret is
-wrong, the enquiry is still emailed. Nothing about this integration can cost an enquiry —
+wrong, the inquiry is still emailed. Nothing about this integration can cost an inquiry —
 which is why it was safe to put on a live site mid-testing.
 
 The WordPress side is a Code Snippets snippet, id 9, "USSCOS lead forwarding". The copy
@@ -96,7 +96,7 @@ that each cost an attempt.
 | Form | CF7 id | Sent as | State |
 |---|---|---|---|
 | Contact Form - Basic | 74 | `contact` | **Proven**, including the Phone field added 13 Nov |
-| Request a Quote | 14593 | `paint_quote` | **Proven by a real enquiry** — lead 134, Gabriel Barron at CUHSD asking about the RM-21 robot |
+| Request a Quote | 14593 | `paint_quote` | **Proven by a real inquiry** — lead 134, Gabriel Barron at CUHSD asking about the RM-21 robot |
 | Request a Stencil Quote | 18220 | `stencil_quote` | Data proven (lead 133). **File field is images-only and never tested** — see below |
 
 The newsletter, Georgia Proud Partner and Become a Dealer forms are deliberately *not*

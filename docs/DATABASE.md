@@ -83,7 +83,7 @@ existing leads from their stored submissions, splitting the `City, ST ZIP` line 
 columns; a line that does not match that pattern is left as street rather than guessed
 at, because an empty column reads as unknown and a wrong one does not.
 
-### Website enquiries
+### Website inquiries
 
 `lead_submissions` (migration 134) holds the web form exactly as it arrived, as JSON,
 one row per submission and `ON DELETE CASCADE` from the lead.

@@ -1,6 +1,6 @@
 <?php
 /**
- * The enquiry form: contact page, quote page, and every quote-only listing.
+ * The inquiry form: contact page, quote page, and every quote-only listing.
  *
  * $about  what it is about (a listing's name), carried into the lead
  * $back   where to come back to, with ?sent=1 or ?error=… appended
@@ -12,7 +12,7 @@
  *         in the middle: one endpoint, one honeypot, one validation path, because
  *         three copies of a form is three places for a spam check to go stale.
  *
- * Posts to /enquire as multipart, so artwork travels with it. The 'website' field is a
+ * Posts to /inquire as multipart, so artwork travels with it. The 'website' field is a
  * honeypot: hidden from people, filled in by bots.
  */
 $about = (string)($about ?? '');
@@ -36,7 +36,7 @@ if (!function_exists('enq_old')) {
 $paint   = $form === 'paint_quote';
 $stencil = $form === 'stencil_quote';
 ?>
-<div id="enquiry" style="border:1px solid var(--line);border-radius:10px;padding:1.5rem;background:#fff;max-width:40rem">
+<div id="inquiry" style="border:1px solid var(--line);border-radius:10px;padding:1.5rem;background:#fff;max-width:40rem">
   <?php if ($sent === '1'): ?>
     <h2 style="margin:0 0 .5rem;font-size:1.25rem">Thank you</h2>
     <p style="margin:0;color:#374151">
@@ -66,7 +66,7 @@ $stencil = $form === 'stencil_quote';
       <div style="font-size:.85rem;margin-bottom:1rem">About: <strong><?= e($about) ?></strong></div>
     <?php endif; ?>
 
-    <form method="POST" action="/enquire" enctype="multipart/form-data">
+    <form method="POST" action="/inquire" enctype="multipart/form-data">
       <input type="hidden" name="about" value="<?= e($about) ?>">
       <input type="hidden" name="form_type" value="<?= e($form) ?>">
       <input type="hidden" name="back" value="<?= e($back) ?>">
@@ -112,7 +112,7 @@ $stencil = $form === 'stencil_quote';
               <td style="width:50%;padding-right:.35rem">
                 <label class="fl" for="enq-state">State</label>
                 <?php /* A datalist, not a <select>: the 50 states are suggested and
-                         typed entry still works. A real enquiry came from Brisbane,
+                         typed entry still works. A real inquiry came from Brisbane,
                          and a closed dropdown would have had nothing for it. */ ?>
                 <input class="fi" id="enq-state" name="state" list="enq-states"
                        autocomplete="address-level1" value="<?= e(enq_old($old, 'state')) ?>">
@@ -132,7 +132,7 @@ $stencil = $form === 'stencil_quote';
                 </datalist>
               </td>
               <td style="width:50%;padding-left:.35rem">
-                <?php /* Free text, never a 5-digit check: enquiries come from Canada
+                <?php /* Free text, never a 5-digit check: inquiries come from Canada
                          and further afield, and a US-shaped validator turns them away. */ ?>
                 <label class="fl" for="enq-zip">ZIP / postcode</label>
                 <input class="fi" id="enq-zip" name="postal_code" autocomplete="postal-code" value="<?= e(enq_old($old, 'postal_code')) ?>">
@@ -142,7 +142,7 @@ $stencil = $form === 'stencil_quote';
         </tr>
         <tr>
           <td colspan="2">
-            <?php /* Asked, because without it an overseas enquiry has to put its
+            <?php /* Asked, because without it an overseas inquiry has to put its
                      answer in the State box: the Brisbane lead on record reads
                      "St Lucia, AL 4067", where AL is Alabama. Blank means US,
                      which is the common case and needs no typing. */ ?>
@@ -233,7 +233,7 @@ $stencil = $form === 'stencil_quote';
             <?php /* A subject line people write, not a list they pick from. The five
                      options here before ("A question", "A quote"...) told whoever
                      opened the lead nothing a glance at the message would not, and
-                     every enquiry arrived labelled with one of five words.
+                     every inquiry arrived labelled with one of five words.
                      Named `subject` so it is stored and labelled as one. */ ?>
             <label class="fl" for="enq-subject">Subject</label>
             <input class="fi" id="enq-subject" name="subject" maxlength="150"
@@ -284,5 +284,5 @@ $stencil = $form === 'stencil_quote';
 .fl{display:block;font-size:.8rem;font-weight:600;margin-bottom:.3rem;color:var(--ink)}
 .fi{width:100%;box-sizing:border-box;padding:.6rem .7rem;border:1px solid var(--line);border-radius:6px;font:inherit;font-size:.92rem;background:#fff}
 .fi:focus{outline:2px solid var(--blue);outline-offset:-1px;border-color:var(--blue)}
-@media (max-width:560px){#enquiry td{display:block;width:auto!important;padding:0!important}}
+@media (max-width:560px){#inquiry td{display:block;width:auto!important;padding:0!important}}
 </style>

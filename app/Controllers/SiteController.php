@@ -124,7 +124,7 @@ class SiteController extends Controller
             'products' => $this->shop->section(
                 $section['categories'] ?? [], $section['brands'] ?? [], 60, 0, $section['name_like'] ?? []
             ),
-            // For the enquiry form the stencils section carries. ?sent=1 and ?error=
+            // For the inquiry form the stencils section carries. ?sent=1 and ?error=
             // come back to the page the form posted from, so it has to read them.
             'sent'     => (string)($request->raw('sent') ?? ''),
             'error'    => (string)($request->raw('error') ?? ''),
@@ -193,7 +193,7 @@ class SiteController extends Controller
      * usscos.com forms use. Both fail open in the sense that matters - a bot is told it
      * worked, and nothing is written.
      */
-    public function enquire(Request $request, Response $response): Response
+    public function inquire(Request $request, Response $response): Response
     {
         $back  = (string)($request->raw('back') ?? '/contact');
         $back  = str_starts_with($back, '/') && !str_starts_with($back, '//') ? $back : '/contact';
@@ -202,7 +202,7 @@ class SiteController extends Controller
         $started = (int)($request->raw('started') ?? 0);
 
         if (trim((string)($request->raw('website') ?? '')) !== '' || ($started > 0 && time() - $started < 3)) {
-            return $response->redirect($back . $sep . 'sent=1#enquiry');
+            return $response->redirect($back . $sep . 'sent=1#inquiry');
         }
 
         /*
@@ -254,19 +254,19 @@ class SiteController extends Controller
             : (!filter_var($d['email'], FILTER_VALIDATE_EMAIL) ? 'Please give an email address we can reply to.'
             // Location is asked but never required - Chip, 30 Nov 2026. It only
             // sharpens the shipping estimate, and a quote request turned away for a
-            // missing ZIP is a lost enquiry traded for a figure we can ask for in the
+            // missing ZIP is a lost inquiry traded for a figure we can ask for in the
             // reply. `leads` has no address columns either way: these answers live in
             // the notes and the stored submission, not in a queryable field.
             : ($d['message'] === '' ? 'Please tell us what you need.'
                 : WebsiteLeadService::fileProblem($file)));
 
         if ($problem !== null) {
-            return $response->redirect($back . $sep . 'error=' . rawurlencode($problem) . '#enquiry');
+            return $response->redirect($back . $sep . 'error=' . rawurlencode($problem) . '#inquiry');
         }
 
-        (new WebsiteLeadService())->siteEnquiry($d, $file);
+        (new WebsiteLeadService())->siteInquiry($d, $file);
 
-        return $response->redirect($back . $sep . 'sent=1#enquiry');
+        return $response->redirect($back . $sep . 'sent=1#inquiry');
     }
 
     public function search(Request $request, Response $response): Response
@@ -319,7 +319,7 @@ class SiteController extends Controller
             ]);
         }
 
-        // Contact and the quote forms are all the enquiry form, asking different
+        // Contact and the quote forms are all the inquiry form, asking different
         // questions. The three usscos.com carried, served from here.
         $forms = [
             'contact'       => ['Contact us',              'contact'],

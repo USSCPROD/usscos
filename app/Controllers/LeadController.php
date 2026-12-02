@@ -69,7 +69,7 @@ class LeadController extends Controller
     }
 
     /**
-     * A file a customer attached to a website enquiry, for staff. Sent as a download,
+     * A file a customer attached to a website inquiry, for staff. Sent as a download,
      * never shown inline: it is the customer's file, and an SVG opened in the browser
      * would run with this application's origin.
      */
@@ -160,7 +160,7 @@ class LeadController extends Controller
          * Adding a customer by hand has warned about near-matches since it was built.
          * Converting a lead did not — it went straight to insertFromLead() — so the one
          * path that creates a customer from data somebody else typed, on a public form,
-         * was the one path with no check on it. Two enquiries from the same school in a
+         * was the one path with no check on it. Two inquiries from the same school in a
          * season is normal, and it produced two customer records with the orders split
          * between them.
          */
@@ -178,7 +178,7 @@ class LeadController extends Controller
          * Attaching the lead to the customer that already exists is the RIGHT answer most
          * of the time, and the hand-entry form cannot offer it - it has no lead to attach.
          * convert() brings the lead's quotes and opportunities across with it, so the
-         * enquiry ends up on the account that already has the history.
+         * inquiry ends up on the account that already has the history.
          */
         if ($linkTo > 0) {
             // Only a customer this user was actually shown. possibleDuplicates() redacts

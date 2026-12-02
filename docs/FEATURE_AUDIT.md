@@ -282,11 +282,11 @@ that precise and pretending otherwise is the whole problem with lead scores.
 **It does not score authority, budget or timeline.** A web form cannot tell you whether
 the person filling it in can sign for anything. Those are asked on a call and kept in a
 separate panel headed "What we have confirmed", below one headed "What we can tell from
-the enquiry". Blending them would get the whole thing trusted for the wrong half.
+the inquiry". Blending them would get the whole thing trusted for the wrong half.
 
 Two deliberate non-penalties:
 
-- **Outside the US scores zero, not negative.** International enquiries are normal and
+- **Outside the US scores zero, not negative.** International inquiries are normal and
   ship differently; they are not worth less. It is noted so the rep knows.
 - **Free email is not a disqualifier.** Plenty of coaches and groundsmen use Gmail. A
   work domain adds; a consumer one simply does not.

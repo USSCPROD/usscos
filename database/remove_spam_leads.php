@@ -45,12 +45,12 @@ $dead   = in_array('--dead', $args, true);
  *
  * THAT RULE EXPIRED ON 20 NOV 2026, and --web now refuses to run without --before.
  *
- * usscos.com takes real enquiries as of that date - its stencil form was proven end to
+ * usscos.com takes real inquiries as of that date - its stencil form was proven end to
  * end - so source='web' no longer means spam, it means "came through our own site".
  * Worse, the protections above barely help: a website lead is only given a task when it
- * is a stencil quote that also wants paint, so an ordinary contact enquiry has no quote,
+ * is a stencil quote that also wants paint, so an ordinary contact inquiry has no quote,
  * no opportunity and no task, and looks exactly like the 117 that were deleted in
- * November. Running --web unbounded today would delete real customers' enquiries and
+ * November. Running --web unbounded today would delete real customers' inquiries and
  * leave nothing to show it had happened.
  *
  * --before=YYYY-MM-DD bounds it to the era the rule was true for. 2026-11-20 is the
@@ -70,7 +70,7 @@ if ($webMode) {
         fwrite(STDERR,
             "--web needs --before=YYYY-MM-DD.\n\n" .
             "  Leads whose source is 'web' used to mean spam, because nothing linked to\n" .
-            "  usscos.com. Since 20 Nov 2026 that site takes real enquiries, so the rule\n" .
+            "  usscos.com. Since 20 Nov 2026 that site takes real inquiries, so the rule\n" .
             "  only holds for leads created before it went live.\n\n" .
             "  For the original cleanup:  --web --before=2026-11-20\n");
         exit(1);

@@ -15,7 +15,7 @@ use App\Core\Database;
  *  2. DOMAIN. Nobody at that exact address is on record, but somebody at the same company
  *     domain is - you emailed bob@cherokeecountyparks.org and the record has
  *     jane@cherokeecountyparks.org. This is where most of the real value is, because the
- *     person who enquired and the person who buys are frequently not the same person.
+ *     person who inquired and the person who buys are frequently not the same person.
  *
  * Free-mail domains are excluded from pass 2 and that exclusion is the whole safety of it:
  * without it one gmail.com address would match every private customer in the table and
