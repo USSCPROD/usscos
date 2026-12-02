@@ -458,6 +458,9 @@ Router::group(['middleware' => ['auth', 'company', 'internal', 'warehouse', 'csr
     Router::get('/admin/lead-routing',                       [AdminController::class, 'leadRouting'])->name('admin.lead_routing');
     Router::post('/admin/lead-routing',                      [AdminController::class, 'leadRoutingUpdate'])->name('admin.lead_routing.update');
     Router::get('/admin/lead-routing/reset-paint',           [AdminController::class, 'leadRoutingResetPaint'])->name('admin.lead_routing.reset_paint');
+    // Territories: a state with an owner never reaches the round robin.
+    Router::post('/admin/lead-routing/territory',            [AdminController::class, 'leadTerritoryAdd'])->name('admin.lead_territory.add');
+    Router::post('/admin/lead-routing/territory/{id}/delete',[AdminController::class, 'leadTerritoryDelete'])->name('admin.lead_territory.delete');
 
     // Shared deactivate/delete for every admin lookup list. {entity} is a slug validated
     // against AdminRepository::ENTITIES — it never reaches a query. Declared after the

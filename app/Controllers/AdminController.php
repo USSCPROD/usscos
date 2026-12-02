@@ -782,7 +782,73 @@ class AdminController extends Controller
             'title'    => 'Lead Routing — Admin',
             'settings' => $this->repo->getLeadRouting(),
             'users'    => $this->repo->allActiveUsers(),
+            // Who owns which state. Shown beside the rota because the two are one
+            // decision: a state with an owner never reaches the rota.
+            'territories' => \App\Core\Database::select(
+                'SELECT t.id, t.state_code, t.user_id, t.notes,
+                        u.first_name, u.last_name
+                   FROM lead_territories t
+                   JOIN users u ON u.id = t.user_id
+               ORDER BY u.last_name, u.first_name, t.state_code'
+            ),
+            'states'   => \App\Services\UsStates::ALL,
         ]);
+    }
+
+    /** Give a state to somebody. */
+    public function leadTerritoryAdd(Request $request, Response $response): Response
+    {
+        $code = \App\Services\UsStates::code((string)$request->post('state_code', ''));
+        $user = (int)$request->post('user_id', 0);
+
+        if ($code === null || $user <= 0) {
+            Session::flash('error', 'Pick a state and a person.');
+
+            return $response->redirect('/admin/lead-routing#territories');
+        }
+
+        /*
+         * REPLACE, not insert. A state has one owner, so moving Michigan from one rep to
+         * another is the same action as giving it away for the first time — and making
+         * somebody delete the old row first is how a state ends up briefly belonging to
+         * nobody.
+         */
+        \App\Core\Database::update(
+            'INSERT INTO lead_territories (state_code, user_id, notes)
+                  VALUES (:state_code, :user_id, :notes)
+             ON DUPLICATE KEY UPDATE user_id = VALUES(user_id), notes = VALUES(notes)',
+            [
+                'state_code' => $code,
+                'user_id'    => $user,
+                'notes'      => trim((string)$request->post('notes', '')) ?: null,
+            ]
+        );
+
+        Session::flash('success', \App\Services\UsStates::name($code) . ' leads now go to that person.');
+
+        return $response->redirect('/admin/lead-routing#territories');
+    }
+
+    /** Hand a state back to the rota. */
+    public function leadTerritoryDelete(Request $request, Response $response, string $id = '0'): Response
+    {
+        $row = \App\Core\Database::selectOne(
+            'SELECT state_code FROM lead_territories WHERE id = ?',
+            [(int)$id]
+        );
+
+        \App\Core\Database::update('DELETE FROM lead_territories WHERE id = ?', [(int)$id]);
+
+        // Say where those leads go now, rather than only that something was removed.
+        Session::flash(
+            'success',
+            $row === false
+                ? 'Removed.'
+                : \App\Services\UsStates::name((string)$row['state_code'])
+                  . ' leads go back into the round robin.'
+        );
+
+        return $response->redirect('/admin/lead-routing#territories');
     }
 
     public function leadRoutingUpdate(Request $request, Response $response): Response

@@ -148,5 +148,106 @@ $paintPool = array_values(array_filter(explode(',', $s['lead_routing_paint_pool'
 </form>
 
 <?php
+/*
+ * Territories.
+ *
+ * Its own form, outside the settings form above, because these are rows rather than
+ * settings and saving one must not depend on saving the other.
+ */
+$territories = $territories ?? [];
+$states      = $states      ?? [];
+$taken       = array_column($territories, 'state_code');
+?>
+
+<div id="territories" class="card" style="padding:0;overflow:hidden;margin-top:1.5rem">
+    <div style="padding:.9rem 1.1rem;border-bottom:1px solid #e5e7eb;background:#f8f9fb">
+        <h3 style="margin:0;font-size:.95rem;font-weight:700;color:#111">Territories</h3>
+        <p class="text-muted" style="margin:.3rem 0 0;font-size:.85rem;max-width:52rem">
+            A state listed here goes straight to its owner. Everything else — including
+            every lead with no state on it, which is most of them, and every inquiry from
+            outside the US — goes into the round robin above. A state with an owner never
+            reaches the rota, so it does not use up anybody's turn.
+        </p>
+    </div>
+
+    <?php if ($territories === []): ?>
+        <div style="padding:1.1rem;color:#6b7280;font-size:.9rem">
+            No territories yet — every paint lead is going through the round robin.
+        </div>
+    <?php else: ?>
+        <table style="width:100%;border-collapse:collapse">
+            <thead>
+                <tr style="background:#fafafa;border-bottom:1px solid #e5e7eb">
+                    <th style="text-align:left;padding:.5rem 1.1rem;font-size:.72rem;color:#6b7280;text-transform:uppercase">State</th>
+                    <th style="text-align:left;padding:.5rem .5rem;font-size:.72rem;color:#6b7280;text-transform:uppercase">Goes to</th>
+                    <th style="text-align:left;padding:.5rem .5rem;font-size:.72rem;color:#6b7280;text-transform:uppercase">Note</th>
+                    <th style="padding:.5rem 1.1rem"></th>
+                </tr>
+            </thead>
+            <tbody>
+            <?php foreach ($territories as $t): ?>
+                <tr style="border-bottom:1px solid #f1f2f5">
+                    <td style="padding:.6rem 1.1rem;font-weight:600;font-size:.9rem">
+                        <?= e(\App\Services\UsStates::name((string)$t['state_code'])) ?>
+                        <span class="text-muted" style="font-weight:400">(<?= e((string)$t['state_code']) ?>)</span>
+                    </td>
+                    <td style="padding:.6rem .5rem;font-size:.9rem">
+                        <?= e(trim((string)$t['first_name'] . ' ' . (string)$t['last_name'])) ?>
+                    </td>
+                    <td style="padding:.6rem .5rem;font-size:.85rem;color:#6b7280">
+                        <?= e((string)($t['notes'] ?? '')) ?>
+                    </td>
+                    <td style="padding:.6rem 1.1rem;text-align:right">
+                        <form method="POST" action="/admin/lead-routing/territory/<?= (int)$t['id'] ?>/delete"
+                              style="margin:0"
+                              onsubmit="return confirm('<?= e(\App\Services\UsStates::name((string)$t['state_code'])) ?> leads will go back into the round robin. Continue?')">
+                            <?= csrf_field() ?>
+                            <button type="submit" class="btn btn--secondary btn--sm">Remove</button>
+                        </form>
+                    </td>
+                </tr>
+            <?php endforeach; ?>
+            </tbody>
+        </table>
+    <?php endif; ?>
+
+    <form method="POST" action="/admin/lead-routing/territory"
+          style="padding:.9rem 1.1rem;border-top:1px solid #e5e7eb;background:#fafafa;display:flex;gap:.6rem;flex-wrap:wrap;align-items:flex-end">
+        <?= csrf_field() ?>
+
+        <div>
+            <label class="label">State</label>
+            <select name="state_code" class="input" style="min-width:13rem">
+                <?php foreach ($states as $code => $name): ?>
+                    <?php /* A state already given to somebody is still offered, and says
+                             so: changing an owner is the same action as setting one, and
+                             hiding it would mean deleting a row first. */ ?>
+                    <option value="<?= e((string)$code) ?>">
+                        <?= e($name) ?><?= in_array($code, $taken, true) ? ' — already assigned' : '' ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+
+        <div>
+            <label class="label">Goes to</label>
+            <select name="user_id" class="input" style="min-width:13rem">
+                <?php foreach ($users as $u): ?>
+                    <option value="<?= (int)$u['id'] ?>"><?= e($u['first_name'] . ' ' . $u['last_name']) ?></option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+
+        <div style="flex:1;min-width:14rem">
+            <label class="label">Note (optional)</label>
+            <input type="text" name="notes" class="input" maxlength="255" style="width:100%"
+                   placeholder="Why, for whoever inherits this">
+        </div>
+
+        <button type="submit" class="btn btn--primary">Add</button>
+    </form>
+</div>
+
+<?php
 $content = ob_get_clean();
 include BASE_PATH . '/app/Views/layouts/app.php';

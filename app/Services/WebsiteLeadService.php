@@ -103,9 +103,13 @@ class WebsiteLeadService
             $payload['attachment'] = $attachment;
         }
 
+        /*
+         * Stencil quotes have a fixed owner and are not territorial — Chip takes them all
+         * and hands them on if needed. Paint goes by territory first, then the rota.
+         */
         $assignedTo = $stencil
             ? ($routing['stencil_user_id'] ?? null)
-            : $this->nextPaintRep($routing);
+            : $this->assigneeFor($routing, $payload['state'] ?? null);
 
         $id = $this->createLead([
             'first_name'    => $payload['first_name'] ?? '',
@@ -190,6 +194,60 @@ class WebsiteLeadService
                 1,
             ]
         );
+    }
+
+    /**
+     * Who gets this lead: the state's owner if it has one, otherwise the next in the rota.
+     *
+     * Chip, 2 Dec 2026: "if it is Michigan, it will go to Chris Danis. If no state, round
+     * robin." So territory is a layer IN FRONT of the rota, not a replacement for it.
+     *
+     * The order matters twice over. Obviously a Michigan lead has to reach Chris. Less
+     * obviously, the rota's index must NOT advance when territory answered — nextPaintRep
+     * advances it as a side effect of being called, so calling it first "just to see" and
+     * then discarding the answer would push every other rep down the list every time a
+     * Michigan lead arrived. The rota is only consulted when it is actually used.
+     *
+     * A null state is not a problem to be solved here. Leads with no state are the common
+     * case — most of the ones in the system have none, because the public form rightly
+     * does not demand one from a customer in Ontario — and they fall through to the rota,
+     * which is what it is for.
+     */
+    public function assigneeFor(array $routing, ?string $state): ?int
+    {
+        $owner = self::repForState($state);
+
+        return $owner ?? $this->nextPaintRep($routing);
+    }
+
+    /**
+     * The user who owns this state's leads, or null.
+     *
+     * Static and dependency-free so the webhook, the storefront form and the check
+     * script all ask the same question of the same table.
+     */
+    public static function repForState(?string $state): ?int
+    {
+        $code = UsStates::code($state);
+
+        if ($code === null) {
+            return null;
+        }
+
+        /*
+         * Joined to users and filtered on is_active: a territory pointing at somebody
+         * who has left would route leads into a login nobody opens, which is worse than
+         * no territory at all. The rota picks those up instead.
+         */
+        $row = \App\Core\Database::selectOne(
+            'SELECT t.user_id
+               FROM lead_territories t
+               JOIN users u ON u.id = t.user_id AND u.is_active = 1
+              WHERE t.state_code = ?',
+            [$code]
+        );
+
+        return $row === false ? null : (int)$row['user_id'];
     }
 
     /**

@@ -177,8 +177,11 @@ class WebhookController extends Controller
 
     private function handlePaintQuote(array $d): void
     {
-        $routing    = $this->intake->routing();
-        $assignedTo = $this->intake->nextPaintRep($routing);
+        $routing = $this->intake->routing();
+        // Territory first, rota second — the same rule as the storefront form, asked of
+        // the same service, so a lead cannot be routed differently depending on which
+        // door it came in by.
+        $assignedTo = $this->intake->assigneeFor($routing, $d['state'] ?? null);
 
         $leadId = $this->intake->createLead([
             'first_name'   => $d['first_name'],
