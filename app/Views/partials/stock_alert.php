@@ -217,6 +217,23 @@ $shortageOpen     = ($shortageOpen ?? false) || $shortageForced;
     body.addEventListener('input',  window.checkStock);
     body.addEventListener('change', window.checkStock);
 
+    /*
+     * And on a click inside the table, which is how a product gets CHOSEN.
+     *
+     * Picking from the product dropdown sets the row's fields in JavaScript. That fires
+     * no input or change event, and it rewrites the cell — so the badge from the few
+     * letters typed a moment earlier was wiped at the exact moment the line finally
+     * said what it was. The alert looked like it worked, because typing a code that
+     * matched produced a badge just before the click removed it.
+     *
+     * The click bubbles here from the dropdown option, so one listener covers every
+     * form without each picker having to remember to announce itself.
+     */
+    body.addEventListener('click', window.checkStock);
+
+    /* Belt and braces for a pick made with the keyboard. */
+    body.addEventListener('focusout', window.checkStock);
+
     // And once on load, for an order being edited.
     setTimeout(check, 400);
     });
