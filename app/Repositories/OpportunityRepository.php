@@ -5,11 +5,58 @@ declare(strict_types=1);
 namespace App\Repositories;
 
 use App\Core\Database;
+use App\Services\AccessScope;
 
 class OpportunityRepository
 {
+    /**
+     * What a rep is allowed to see in the pipeline.
+     *
+     * Two ways in, because there are two ways a deal can be theirs: it is assigned to
+     * them (opportunities.rep_id is a USERS id), or it sits on a customer they own
+     * (customers.sales_rep_id is a SALES_REPS id). Assignment alone would hide a deal
+     * somebody in the office raised on their own account, and they would never know it
+     * existed — which is the kind of silence that loses an account.
+     *
+     * Returns ['', []] for anyone unrestricted, and fails closed for a restricted user
+     * with no rep record.
+     *
+     * @return array{0:string,1:array<string,int>}
+     */
+    private function scope(): array
+    {
+        if (!AccessScope::isRestricted()) {
+            return ['', []];
+        }
+
+        [$assignedSql, $assignedParams] = AccessScope::assignedCondition('o.rep_id', ':scope_user');
+        [$ownedSql,    $ownedParams]    = AccessScope::customerOwnedConditionNamed('o', ':scope_rep');
+
+        if ($assignedSql === '1=0' || $ownedSql === '1=0') {
+            return ['1=0', []];
+        }
+
+        return ["({$assignedSql} OR {$ownedSql})", $assignedParams + $ownedParams];
+    }
+
+    /** The same fragment ready to append to an existing WHERE. */
+    private function scopeAnd(array &$params): string
+    {
+        [$sql, $scopeParams] = $this->scope();
+
+        if ($sql === '') {
+            return '';
+        }
+
+        $params += $scopeParams;
+
+        return ' AND ' . $sql;
+    }
     public function allByStage(): array
     {
+        $params = [];
+        $scope  = $this->scopeAnd($params);
+
         $rows = Database::select("
             SELECT o.*,
                    l.company_name AS lead_name,
@@ -19,9 +66,9 @@ class OpportunityRepository
             LEFT JOIN leads l    ON l.id = o.lead_id
             LEFT JOIN customers c ON c.id = o.customer_id
             LEFT JOIN users u    ON u.id = o.rep_id
-            WHERE o.stage NOT IN ('closed_won','closed_lost')
+            WHERE o.stage NOT IN ('closed_won','closed_lost'){$scope}
             ORDER BY o.expected_value DESC
-        ");
+        ", $params);
 
         $stages = ['prospecting' => [], 'proposal' => [], 'negotiation' => []];
         foreach ($rows as $row) {
@@ -32,6 +79,10 @@ class OpportunityRepository
 
     public function find(int $id): ?array
     {
+        // Scoped, so a rep cannot open another rep's deal by its number.
+        $params = [];
+        $scope  = $this->scopeAnd($params);
+
         return Database::selectOne("
             SELECT o.*,
                    l.company_name AS lead_name,
@@ -41,8 +92,8 @@ class OpportunityRepository
             LEFT JOIN leads l     ON l.id = o.lead_id
             LEFT JOIN customers c ON c.id = o.customer_id
             LEFT JOIN users u     ON u.id = o.rep_id
-            WHERE o.id = ?
-        ", [$id]) ?: null;
+            WHERE o.id = :id{$scope}
+        ", [':id' => $id] + $params) ?: null;
     }
 
     public function insert(array $data): int
@@ -170,6 +221,9 @@ class OpportunityRepository
      */
     public function closed(int $limit = 200): array
     {
+        $params = [];
+        $scope  = $this->scopeAnd($params);
+
         return Database::select("
             SELECT o.*,
                    u.first_name AS rep_first, u.last_name AS rep_last,
@@ -179,10 +233,10 @@ class OpportunityRepository
               LEFT JOIN users u      ON u.id = o.rep_id
               LEFT JOIN customers c  ON c.id = o.customer_id
               LEFT JOIN leads l      ON l.id = o.lead_id
-             WHERE o.stage IN ('closed_won','closed_lost')
+             WHERE o.stage IN ('closed_won','closed_lost'){$scope}
              ORDER BY o.updated_at DESC, o.id DESC
              LIMIT {$limit}
-        ");
+        ", $params);
     }
 
     /**
@@ -215,6 +269,13 @@ class OpportunityRepository
         if ($repId !== null) {
             $where[]           = 'o.rep_id = :rep_id';
             $params[':rep_id'] = $repId;
+        }
+
+        // The $repId above is a CHOICE made on screen; this is the boundary.
+        [$scopeSql, $scopeParams] = $this->scope();
+        if ($scopeSql !== '') {
+            $where[] = $scopeSql;
+            $params += $scopeParams;
         }
 
         $sql = "
@@ -304,6 +365,13 @@ class OpportunityRepository
             $where[]           = 'o.rep_id = :rep_id';
             $params[':rep_id'] = $repId;
         }
+
+        // The $repId above is a CHOICE made on screen; this is the boundary.
+        [$scopeSql, $scopeParams] = $this->scope();
+        if ($scopeSql !== '') {
+            $where[] = $scopeSql;
+            $params += $scopeParams;
+        }
         if ($since !== null) {
             $where[]          = 'o.updated_at >= :since';
             $params[':since'] = $since;
@@ -360,18 +428,21 @@ class OpportunityRepository
     public function lostReasons(?string $since = null): array
     {
         $params = [];
+        $scope  = '';
         $extra  = '';
         if ($since !== null) {
             $extra            = ' AND o.updated_at >= :since';
             $params[':since'] = $since;
         }
 
+        $scope = $this->scopeAnd($params);
+
         return Database::select("
             SELECT o.lost_reason_code AS code,
                    COUNT(*)           AS n,
                    COALESCE(SUM(o.expected_value), 0) AS value
             FROM opportunities o
-            WHERE o.stage = 'closed_lost'{$extra}
+            WHERE o.stage = 'closed_lost'{$extra}{$scope}
             GROUP BY o.lost_reason_code
             ORDER BY value DESC, n DESC
         ", $params);
@@ -382,6 +453,12 @@ class OpportunityRepository
     {
         $params = [];
         $where  = ["o.stage = 'closed_lost'"];
+
+        [$scopeSql, $scopeParams] = $this->scope();
+        if ($scopeSql !== '') {
+            $where[] = $scopeSql;
+            $params += $scopeParams;
+        }
 
         if ($code === null || $code === '') {
             $where[] = "(o.lost_reason_code IS NULL OR o.lost_reason_code = '')";
@@ -417,6 +494,12 @@ class OpportunityRepository
 
     public function getPipelineStats(): array
     {
+        // The KPI row above the board. It has to count the same deals the board shows,
+        // or a rep reads a pipeline value made of other people's deals.
+        $params = [];
+        $scope  = $this->scopeAnd($params);
+        $scope  = $scope === '' ? '' : ' WHERE ' . substr($scope, 5);
+
         return Database::selectOne("
             SELECT
                 SUM(CASE WHEN stage NOT IN ('closed_won','closed_lost') THEN expected_value ELSE 0 END) AS pipeline_value,
@@ -425,8 +508,8 @@ class OpportunityRepository
                 SUM(CASE WHEN stage = 'closed_lost' THEN expected_value ELSE 0 END) AS lost_value,
                 COUNT(CASE WHEN stage NOT IN ('closed_won','closed_lost') THEN 1 END) AS open_count,
                 COUNT(CASE WHEN stage = 'closed_won'  THEN 1 END) AS won_count
-            FROM opportunities
-        ") ?: [];
+            FROM opportunities o{$scope}
+        ", $params) ?: [];
     }
 
     public function getByCustomer(int $customerId): array

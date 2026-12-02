@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Repositories;
 
 use App\Core\Database;
+use App\Services\AccessScope;
 
 class TaskRepository
 {
@@ -36,6 +37,19 @@ class TaskRepository
         if (!empty($filters['assigned_to'])) {
             $where[]              = 't.assigned_to = :assigned_to';
             $params[':assigned_to'] = (int)$filters['assigned_to'];
+        }
+
+        /*
+         * A rep sees their own tasks and no one else's.
+         *
+         * The assigned_to filter above is a CONVENIENCE, not a boundary: it comes from the
+         * query string, so a rep who cleared it saw the whole company's task list. This
+         * is the boundary, and it is applied whether or not the filter was used.
+         */
+        [$scopeSql, $scopeParams] = AccessScope::assignedCondition('t.assigned_to');
+        if ($scopeSql !== '') {
+            $where[] = $scopeSql;
+            $params += $scopeParams;
         }
         if (!empty($filters['due'])) {
             if ($filters['due'] === 'overdue') {
@@ -99,6 +113,14 @@ class TaskRepository
 
     public function find(int $id): ?array
     {
+        /*
+         * A rep must not open another rep's task by typing its number. The list is
+         * filtered, so without this the only thing protecting a task is that nobody
+         * guessed its id — which is not protection.
+         */
+        [$scopeSql, $scopeParams] = AccessScope::assignedCondition('t.assigned_to');
+        $scopeSql = $scopeSql === '' ? '' : ' AND ' . $scopeSql;
+
         $stmt = $this->pdo->prepare("
             SELECT t.*,
                    a.first_name AS assigned_first, a.last_name AS assigned_last,
@@ -116,9 +138,9 @@ class TaskRepository
             LEFT JOIN opportunities opp ON opp.id = t.opportunity_id
             LEFT JOIN quotes q       ON q.id   = t.quote_id
             LEFT JOIN sales_orders so ON so.id = t.sales_order_id
-            WHERE t.id = :id
+            WHERE t.id = :id{$scopeSql}
         ");
-        $stmt->execute([':id' => $id]);
+        $stmt->execute([':id' => $id] + $scopeParams);
         $row = $stmt->fetch(\PDO::FETCH_ASSOC);
         return $row ?: null;
     }
@@ -216,8 +238,27 @@ class TaskRepository
 
     public function getStats(int $userId = 0): array
     {
-        $where  = $userId ? 'WHERE assigned_to = ' . $userId : '';
-        $stmt   = $this->pdo->query("
+        $params = [];
+        $where  = [];
+
+        if ($userId) {
+            $where[]             = 'assigned_to = :user_id';
+            $params[':user_id']  = $userId;
+        }
+
+        // Same boundary as paginate(). These counters sit above the list, and a rep
+        // reading "41 open" over a list of their own four is being told about work that
+        // is not theirs.
+        [$scopeSql, $scopeParams] = AccessScope::assignedCondition('assigned_to', ':scope_user');
+        if ($scopeSql !== '') {
+            $where[] = $scopeSql;
+            $params += $scopeParams;
+        }
+
+        $where = $where ? 'WHERE ' . implode(' AND ', $where) : '';
+
+        // prepare(), not query(): this used to interpolate the id straight into the SQL.
+        $stmt = $this->pdo->prepare("
             SELECT
                 SUM(CASE WHEN status = 'open'        THEN 1 ELSE 0 END) AS open_count,
                 SUM(CASE WHEN status = 'in_progress' THEN 1 ELSE 0 END) AS in_progress_count,
@@ -226,6 +267,8 @@ class TaskRepository
                 SUM(CASE WHEN priority = 'urgent' AND status NOT IN ('completed','cancelled') THEN 1 ELSE 0 END) AS urgent_count
             FROM tasks {$where}
         ");
+        $stmt->execute($params);
+
         return $stmt->fetch(\PDO::FETCH_ASSOC);
     }
 }

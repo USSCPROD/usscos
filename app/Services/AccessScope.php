@@ -164,6 +164,33 @@ class AccessScope
         ];
     }
 
+    /**
+     * A condition on a column holding a USERS.id — who a thing is assigned to.
+     *
+     * This is the other kind of ownership, and it is not interchangeable with the one
+     * above. A customer is owned through sales_reps.id; a task, an opportunity or a note
+     * is assigned through users.id. Passing one where the other is expected silently
+     * matches the wrong person's rows, which is worse than matching none.
+     *
+     * Fails closed: a restricted user with no login id sees nothing.
+     *
+     * @return array{0:string,1:array<string,int>}
+     */
+    public static function assignedCondition(string $expr, string $key = ':scope_user'): array
+    {
+        if (!self::isRestricted()) {
+            return ['', []];
+        }
+
+        $userId = Auth::id();
+
+        if ($userId === null) {
+            return ['1=0', []];
+        }
+
+        return ["{$expr} = {$key}", [$key => $userId]];
+    }
+
     /** True if the current user may see this customer. */
     public static function canSeeCustomer(?int $customerId): bool
     {

@@ -186,6 +186,9 @@ $qs       = static fn(array $over = []): string =>
 <?php endif; ?>
 
 <!-- By rep -->
+<?php /* Not rendered at all for a rep — an empty league table under a "By rep" heading
+         reads as "you have no wins", which is a different and wrong statement. */ ?>
+<?php if ($byRep !== []): ?>
 <div class="card" style="padding:0;overflow:hidden">
     <div style="padding:.85rem 1.1rem;border-bottom:1px solid #e5e7eb;background:#f8f9fb">
         <h3 style="margin:0;font-size:.95rem;font-weight:700;color:#111">By rep</h3>
@@ -223,6 +226,7 @@ $qs       = static fn(array $over = []): string =>
         </tbody>
     </table>
 </div>
+<?php endif; ?>
 
 <?php endif; ?>
 

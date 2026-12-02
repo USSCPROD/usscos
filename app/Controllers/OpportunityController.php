@@ -9,6 +9,7 @@ use App\Core\Controller;
 use App\Core\Database;
 use App\Core\Request;
 use App\Core\Response;
+use App\Services\AccessScope;
 use App\Core\Session;
 use App\Repositories\AdminRepository;
 use App\Repositories\CustomerRepository;
@@ -98,7 +99,15 @@ class OpportunityController extends Controller
             'period'   => $period,
             'since'    => $since,
             'totals'   => $this->opps->winLoss(null, $since),
-            'byRep'    => $this->opps->winLossByRep($since),
+            /*
+             * The whole team's win rates side by side. A rep does not get this one at
+             * all: the other repositories here are filtered to their own deals, but a
+             * league table filtered to one row is not a league table — it is a rep
+             * being shown how they compare to people they cannot see, or being shown
+             * nothing while the heading promises a comparison. Hidden, and the view
+             * says so.
+             */
+            'byRep'    => AccessScope::isRestricted() ? [] : $this->opps->winLossByRep($since),
             'reasons'  => $this->opps->lostReasons($since),
             'reason'   => $reasonCode,
             // 'none' is how the URL carries "no reason recorded", because an empty query

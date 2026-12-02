@@ -114,16 +114,27 @@ final class CustomerIssueRepository
     /** Counts for the filter chips, so the queue says how much is waiting. */
     public function counts(): array
     {
+        /*
+         * Scoped the same way queue() is. These numbers sit on the chips directly above
+         * the list, and an unscoped count over a scoped list tells a rep there are
+         * eleven open complaints while showing them two — which reads as a broken page,
+         * then as a reason to distrust the page that is right.
+         */
+        [$scopeSql, $scopeParams] = AccessScope::customerConditionNamed('c');
+        $join  = $scopeSql === '' ? '' : ' JOIN customers c ON c.id = i.customer_id';
+        $where = $scopeSql === '' ? '' : ' WHERE ' . $scopeSql;
+
         $row = Database::selectOne(
             "SELECT
-                SUM(CASE WHEN status NOT IN ('resolved','closed') THEN 1 ELSE 0 END) AS open_count,
-                SUM(CASE WHEN status NOT IN ('resolved','closed')
-                          AND priority IN ('urgent','high')      THEN 1 ELSE 0 END) AS hot_count,
-                SUM(CASE WHEN status NOT IN ('resolved','closed')
-                          AND promised_by_date IS NOT NULL
-                          AND promised_by_date < CURDATE()       THEN 1 ELSE 0 END) AS overdue_count,
+                SUM(CASE WHEN i.status NOT IN ('resolved','closed') THEN 1 ELSE 0 END) AS open_count,
+                SUM(CASE WHEN i.status NOT IN ('resolved','closed')
+                          AND i.priority IN ('urgent','high')      THEN 1 ELSE 0 END) AS hot_count,
+                SUM(CASE WHEN i.status NOT IN ('resolved','closed')
+                          AND i.promised_by_date IS NOT NULL
+                          AND i.promised_by_date < CURDATE()       THEN 1 ELSE 0 END) AS overdue_count,
                 COUNT(*) AS all_count
-             FROM customer_issues"
+             FROM customer_issues i{$join}{$where}",
+            $scopeParams
         );
 
         return $row === false ? ['open_count' => 0, 'hot_count' => 0, 'overdue_count' => 0, 'all_count' => 0] : $row;

@@ -27,7 +27,10 @@ use App\Core\Database;
 use App\Repositories\InvoiceRepository;
 use App\Repositories\LeadRepository;
 use App\Repositories\QuoteRepository;
+use App\Repositories\CustomerIssueRepository;
+use App\Repositories\OpportunityRepository;
 use App\Repositories\SalesOrderRepository;
+use App\Repositories\TaskRepository;
 use App\Services\AccessScope;
 
 /** Pretend to be this user for the duration of one check. */
@@ -58,6 +61,30 @@ $checks = [
     'leads' => fn () => [
         'list'  => count((new LeadRepository())->paginate(1, 500, '', 'all')['data'] ?? []),
         'cards' => (int)((new LeadRepository())->getStats()['total'] ?? 0),
+    ],
+    /*
+     * Tasks and pipeline were added 2 Dec 2026 and both leaked. The task list took an
+     * assigned_to filter FROM THE QUERY STRING and nothing else, so a rep who cleared it
+     * read the whole company's work; the pipeline board had no scoping at all.
+     */
+    'tasks' => fn () => [
+        'list'  => count((new TaskRepository())->paginate(1, 500, [])['data'] ?? []),
+        'cards' => array_sum(array_map('intval', array_slice(
+            (new TaskRepository())->getStats(), 0, 3
+        ))),
+    ],
+    'pipeline' => function () {
+        $opps   = new OpportunityRepository();
+        $stages = $opps->allByStage();
+
+        return [
+            'list'  => array_sum(array_map('count', $stages)),
+            'cards' => (int)($opps->getPipelineStats()['open_count'] ?? 0),
+        ];
+    },
+    'issues' => fn () => [
+        'list'  => count((new CustomerIssueRepository())->queue(['status' => 'open'], 500)),
+        'cards' => (int)((new CustomerIssueRepository())->counts()['open_count'] ?? 0),
     ],
 ];
 
