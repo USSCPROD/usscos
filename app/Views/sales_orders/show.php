@@ -98,7 +98,41 @@ function soTh(): string  { return 'padding:.6rem .75rem;font-size:.7rem;font-wei
     $soRestricted = \App\Services\AccessScope::isRestricted();
     ?>
     <div style="display:flex;gap:.75rem;align-items:center;flex-wrap:wrap">
-        <?php
+        <?php if (($so['status'] ?? '') === 'draft'): ?>
+            <?php /* The thing to do with a draft, on the page people actually open.
+                     It lived only on the edit form, which is not where anybody looks. */ ?>
+            <form method="POST" action="/sales-orders/<?= (int)$so['id'] ?>/submit" style="margin:0">
+                <?= csrf_field() ?>
+                <button type="submit" class="btn btn--primary"
+                        onclick="return confirm('Submit SO #<?= e($so['so_number']) ?> for shipping?')">
+                    Submit for shipping
+                </button>
+            </form>
+        <?php endif; ?>
+        <?php $packBlock = $pack_block ?? null; ?>
+        <?php if (!$isLocked && !$soRestricted && ($so['status'] ?? '') !== 'draft'): ?>
+            <?php if ($packBlock === null): ?>
+                <button class="btn btn--primary" onclick="document.getElementById('shipModal').style.display='flex'">Ship &amp; Invoice</button>
+            <?php else: ?>
+                <?php /* The gate refuses this already. Offering the button anyway and
+                         letting it bounce teaches people that buttons lie — so say
+                         what is missing, on the page, and link to the screen that
+                         fixes it. Not in a title attribute: the bench is a tablet and
+                         hover does not happen there. */ ?>
+                <a href="/shipping/<?= (int)$so['id'] ?>/pick" class="btn btn--secondary">Pick &amp; pack first</a>
+                <span style="font-size:.8rem;color:#92400e;max-width:26rem"><?= e($packBlock) ?></span>
+            <?php endif; ?>
+        <?php endif; ?>
+        <?php if (!$soRestricted && in_array($so['status'], ['confirmed', 'processing', 'partially_shipped'])): ?>
+            <button class="btn btn--success" onclick="document.getElementById('paymentModal').style.display='flex'">Collect Payment</button>
+        <?php endif; ?>
+        <a href="/sales-orders/<?= (int)$so['id'] ?>/print" target="_blank" class="btn btn--secondary">Print / PDF</a>
+        <a href="/sales-orders/<?= (int)$so['id'] ?>/packing-slip" target="_blank" class="btn btn--secondary">Packing Slip</a>
+        <button class="btn btn--secondary" onclick="document.getElementById('emailModal').style.display='flex'">Email</button>
+    </div>
+</div>
+
+<?php
 /*
  * The shortage banner. The one thing a shipping clerk opening this order must not have
  * to go looking for.
@@ -155,40 +189,6 @@ $shortDecision = $so['shortage_decision'] ?? null;
         <?php endif; ?>
     </div>
 <?php endif; ?>
-
-<?php if (($so['status'] ?? '') === 'draft'): ?>
-            <?php /* The thing to do with a draft, on the page people actually open.
-                     It lived only on the edit form, which is not where anybody looks. */ ?>
-            <form method="POST" action="/sales-orders/<?= (int)$so['id'] ?>/submit" style="margin:0">
-                <?= csrf_field() ?>
-                <button type="submit" class="btn btn--primary"
-                        onclick="return confirm('Submit SO #<?= e($so['so_number']) ?> for shipping?')">
-                    Submit for shipping
-                </button>
-            </form>
-        <?php endif; ?>
-        <?php $packBlock = $pack_block ?? null; ?>
-        <?php if (!$isLocked && !$soRestricted && ($so['status'] ?? '') !== 'draft'): ?>
-            <?php if ($packBlock === null): ?>
-                <button class="btn btn--primary" onclick="document.getElementById('shipModal').style.display='flex'">Ship &amp; Invoice</button>
-            <?php else: ?>
-                <?php /* The gate refuses this already. Offering the button anyway and
-                         letting it bounce teaches people that buttons lie — so say
-                         what is missing, on the page, and link to the screen that
-                         fixes it. Not in a title attribute: the bench is a tablet and
-                         hover does not happen there. */ ?>
-                <a href="/shipping/<?= (int)$so['id'] ?>/pick" class="btn btn--secondary">Pick &amp; pack first</a>
-                <span style="font-size:.8rem;color:#92400e;max-width:26rem"><?= e($packBlock) ?></span>
-            <?php endif; ?>
-        <?php endif; ?>
-        <?php if (!$soRestricted && in_array($so['status'], ['confirmed', 'processing', 'partially_shipped'])): ?>
-            <button class="btn btn--success" onclick="document.getElementById('paymentModal').style.display='flex'">Collect Payment</button>
-        <?php endif; ?>
-        <a href="/sales-orders/<?= (int)$so['id'] ?>/print" target="_blank" class="btn btn--secondary">Print / PDF</a>
-        <a href="/sales-orders/<?= (int)$so['id'] ?>/packing-slip" target="_blank" class="btn btn--secondary">Packing Slip</a>
-        <button class="btn btn--secondary" onclick="document.getElementById('emailModal').style.display='flex'">Email</button>
-    </div>
-</div>
 
 <?php if (($so['status'] ?? '') === 'draft'): ?>
     <?php /* A draft is invisible to the shipping queue, and nothing on this page used to
