@@ -112,6 +112,7 @@ table.lines tr:nth-child(even) td { background: #f9fafb; }
                     <tr><td style="color:#888;padding-right:10px;padding-bottom:3px">Order Date:</td><td style="font-weight:600"><?= e(date('M j, Y', strtotime($so['order_date']))) ?></td></tr>
                     <?php if ($so['requested_ship_date'] ?? ''): ?><tr><td style="color:#888;padding-right:10px;padding-bottom:3px">Ship Date:</td><td style="font-weight:600"><?= e(date('M j, Y', strtotime($so['requested_ship_date']))) ?></td></tr><?php endif; ?>
                     <?php if ($so['po_number'] ?? ''): ?><tr><td style="color:#888;padding-right:10px;padding-bottom:3px">Customer PO:</td><td><?= e($so['po_number']) ?></td></tr><?php endif; ?>
+                    <?php if ($so['payment_type'] ?? ''): ?><tr><td style="color:#888;padding-right:10px;padding-bottom:3px">Payment:</td><td><?= e(\App\Services\PaymentType::label($so['payment_type'])) ?></td></tr><?php endif; ?>
                     <?php if ($so['ship_via_name'] ?? ''): ?><tr><td style="color:#888;padding-right:10px;padding-bottom:3px">Ship Via:</td><td><?= e($so['ship_via_name']) ?></td></tr><?php endif; ?>
                     <?php if (($so['rep_first'] ?? '') || ($so['rep_last'] ?? '')): ?><tr><td style="color:#888;padding-right:10px">Rep:</td><td><?= e(trim(($so['rep_first'] ?? '') . ' ' . ($so['rep_last'] ?? ''))) ?></td></tr><?php endif; ?>
                 </table>

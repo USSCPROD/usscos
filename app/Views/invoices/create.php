@@ -179,6 +179,15 @@ $currentUser = \App\Core\Auth::user();
                         <option value="<?= (int)$pt['id'] ?>" <?= $termSelected ? 'selected' : '' ?>><?= e($pt['name']) ?></option>
                     <?php endforeach; ?>
                 </select>
+                <?php /* Prefilled from the sales order when this invoice came from one. */ ?>
+                <div style="<?= invLblStyle() ?>;margin-top:.6rem">Payment type</div>
+                <select name="payment_type" style="<?= invInpStyle() ?>">
+                    <option value="">— Not recorded —</option>
+                    <?php $invPayType = $isPrefill ? (string)($prefill_so['payment_type'] ?? '') : ''; ?>
+                    <?php foreach (\App\Services\PaymentType::LABELS as $ptKey => $ptLabel): ?>
+                        <option value="<?= $ptKey ?>" <?= $invPayType === $ptKey ? 'selected' : '' ?>><?= e($ptLabel) ?></option>
+                    <?php endforeach; ?>
+                </select>
             </td>
             <td style="padding:.85rem 1.25rem;border-right:1px solid #d1d5db;vertical-align:top;width:20%">
                 <div style="<?= invLblStyle() ?>">Rep</div>

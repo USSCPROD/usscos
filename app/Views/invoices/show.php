@@ -258,6 +258,15 @@ function invReadBox(): string {
                             <option value="<?= (int)$pt['id'] ?>" <?= (int)($inv['payment_term_id'] ?? 0) === (int)$pt['id'] ? 'selected' : '' ?>><?= e($pt['name']) ?></option>
                         <?php endforeach; ?>
                     </select>
+                    <?php /* Terms say WHEN, this says BY WHAT. Carried from the sales
+                             order where there was one. */ ?>
+                    <div style="<?= invLbl() ?>;margin-top:.75rem">Payment type</div>
+                    <select name="payment_type" style="<?= invInp() ?>">
+                        <option value="">— Not recorded —</option>
+                        <?php foreach (\App\Services\PaymentType::LABELS as $ptKey => $ptLabel): ?>
+                            <option value="<?= $ptKey ?>" <?= (string)($inv['payment_type'] ?? '') === $ptKey ? 'selected' : '' ?>><?= e($ptLabel) ?></option>
+                        <?php endforeach; ?>
+                    </select>
                 <?php else: ?>
                     <div style="<?= invReadBox() ?>;margin-bottom:.75rem"><?= date('M j, Y', strtotime($inv['invoice_date'])) ?></div>
                     <div style="<?= invLbl() ?>">Due Date</div>
@@ -266,6 +275,8 @@ function invReadBox(): string {
                         <div style="<?= invLbl() ?>">Terms</div>
                         <div style="<?= invReadBox() ?>"><?= e($inv['payment_term_name']) ?></div>
                     <?php endif; ?>
+                    <div style="<?= invLbl() ?>;margin-top:.75rem">Payment type</div>
+                    <div style="<?= invReadBox() ?>"><?= e(\App\Services\PaymentType::label($inv['payment_type'] ?? null)) ?></div>
                 <?php endif; ?>
             </td>
 

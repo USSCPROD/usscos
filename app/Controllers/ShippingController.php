@@ -277,7 +277,13 @@ class ShippingController extends Controller
         $userId    = (int)(\App\Core\Auth::user()['id'] ?? 0);
         $shipVia   = (int)($_POST['ship_via_id'] ?? 0);
 
-        $this->repo->approve($soId, $userId, $shipVia > 0 ? $shipVia : null);
+        $refused = $this->repo->approve($soId, $userId, $shipVia > 0 ? $shipVia : null);
+
+        if ($refused !== null) {
+            Session::flash('error', $refused);
+
+            return $response->redirect('/shipping/approve');
+        }
 
         Session::flash('success', 'Approved — it is on the warehouse list now.');
 

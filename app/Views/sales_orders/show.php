@@ -585,6 +585,35 @@ $benchShort = ($so['pick_status'] ?? '') === 'short';
                 <?php else: ?>
                     <div style="<?= soRO() ?>"><?= e($so['po_number'] ?? '—') ?></div>
                 <?php endif; ?>
+
+                <?php /*
+                 * How this order is being paid for. Chip, 2 Dec 2026.
+                 *
+                 * Shown even when the order is locked, because this is the page somebody
+                 * opens to ask why a card order has not gone to the warehouse. The reason
+                 * is spelled out underneath rather than left to be worked out from a
+                 * payment type and a total.
+                 */ ?>
+                <?php $soPayBlock = \App\Services\PaymentType::releaseBlock((int)$so['id']); ?>
+                <div style="margin-top:.6rem">
+                    <div style="<?= soLbl() ?>">Payment type</div>
+                    <?php if (!$isLocked): ?>
+                        <select name="payment_type" style="<?= soInp() ?>">
+                            <option value="">— Not recorded —</option>
+                            <?php foreach (\App\Services\PaymentType::LABELS as $ptKey => $ptLabel): ?>
+                                <option value="<?= $ptKey ?>" <?= (string)($so['payment_type'] ?? '') === $ptKey ? 'selected' : '' ?>><?= e($ptLabel) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    <?php else: ?>
+                        <div style="<?= soRO() ?>"><?= e(\App\Services\PaymentType::label($so['payment_type'] ?? null)) ?></div>
+                    <?php endif; ?>
+                    <?php if ($soPayBlock !== null): ?>
+                        <div style="margin-top:.4rem;padding:.5rem .65rem;background:#fef2f2;border:1px solid #fca5a5;
+                                    border-radius:6px;color:#b91c1c;font-size:.78rem;line-height:1.35">
+                            <strong>Not going to shipping yet.</strong><br><?= e($soPayBlock) ?>
+                        </div>
+                    <?php endif; ?>
+                </div>
             </td>
             <td style="padding:.85rem 1.25rem;border-right:1px solid #d1d5db;vertical-align:top;width:25%">
                 <div style="<?= soLbl() ?>">Ship Via</div>

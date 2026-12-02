@@ -115,6 +115,9 @@ table.lines tr:nth-child(even) td { background: #f9fafb; }
                     <tr><td style="color:#888;padding-right:10px;padding-bottom:3px">Invoice Date:</td><td style="font-weight:600"><?= e(date('M j, Y', strtotime($invoice['invoice_date']))) ?></td></tr>
                     <tr><td style="color:#888;padding-right:10px;padding-bottom:3px">Due Date:</td><td style="font-weight:600"><?= e(date('M j, Y', strtotime($invoice['due_date']))) ?></td></tr>
                     <?php if ($invoice['payment_term_name'] ?? ''): ?><tr><td style="color:#888;padding-right:10px;padding-bottom:3px">Terms:</td><td><?= e($invoice['payment_term_name']) ?></td></tr><?php endif; ?>
+                    <?php /* On the printed document too: the copy that gets posted or
+                             emailed is the one the customer argues from. */ ?>
+                    <?php if ($invoice['payment_type'] ?? ''): ?><tr><td style="color:#888;padding-right:10px;padding-bottom:3px">Payment:</td><td><?= e(\App\Services\PaymentType::label($invoice['payment_type'])) ?></td></tr><?php endif; ?>
                     <?php if ($invoice['po_number'] ?? ''): ?><tr><td style="color:#888;padding-right:10px">Customer PO:</td><td><?= e($invoice['po_number']) ?></td></tr><?php endif; ?>
                     <?php if (($invoice['rep_first'] ?? '') || ($invoice['rep_last'] ?? '')): ?><tr><td style="color:#888;padding-right:10px">Rep:</td><td><?= e(trim(($invoice['rep_first'] ?? '') . ' ' . ($invoice['rep_last'] ?? ''))) ?></td></tr><?php endif; ?>
                 </table>

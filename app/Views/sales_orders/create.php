@@ -193,6 +193,24 @@ $currentUser = \App\Core\Auth::user();
                         <option value="<?= (int)$pt['id'] ?>" <?= (int)$pt['id'] === $defaultTermId ? 'selected' : '' ?>><?= e($pt['name']) ?></option>
                     <?php endforeach; ?>
                 </select>
+
+                <?php /*
+                 * How this order is being paid for. Chip, 2 Dec 2026: every order and invoice
+                 * needs it on the face of the document, and a credit card order cannot go to
+                 * shipping until the money is in.
+                 *
+                 * Not the same thing as Terms above: terms are when payment is due, this is by
+                 * what means. An order can be on Net 30 and settled by ACH.
+                 */ ?>
+                <div style="margin-top:.6rem">
+                    <div style="<?= soLblStyle() ?>">Payment type</div>
+                    <select name="payment_type" style="<?= soInpStyle() ?>">
+                        <option value="">— Not recorded —</option>
+                        <?php foreach (\App\Services\PaymentType::LABELS as $ptKey => $ptLabel): ?>
+                            <option value="<?= $ptKey ?>" <?= (string)old('payment_type', '') === $ptKey ? 'selected' : '' ?>><?= e($ptLabel) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
             </td>
             <td style="padding:.85rem 1.25rem;border-right:1px solid #d1d5db;vertical-align:top;width:20%">
                 <div style="<?= soLblStyle() ?>">Rep</div>

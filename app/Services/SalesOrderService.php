@@ -195,6 +195,9 @@ class SalesOrderService
             ':total_amount'       => $totals['total'],
             ':memo'               => ($post['memo'] ?? '') ?: null,
             ':internal_notes'     => ($post['internal_notes'] ?? '') ?: null,
+            // What was agreed, not what has arrived. payment_method is the other one and
+            // is written only when money is taken.
+            ':payment_type'       => \App\Services\PaymentType::clean($post['payment_type'] ?? null),
             ...$this->shortageFields($post, $userId),
             ...$this->channelFields($post),
         ]);
@@ -287,6 +290,7 @@ class SalesOrderService
             ':total_amount'       => $totals['total'],
             ':memo'               => ($post['memo'] ?? '') ?: null,
             ':internal_notes'     => ($post['internal_notes'] ?? '') ?: null,
+            ':payment_type'       => \App\Services\PaymentType::clean($post['payment_type'] ?? null),
             // The existing answer is passed in so an unrelated edit does not re-date a
             // promise that has not changed.
             ...$this->shortageFields(

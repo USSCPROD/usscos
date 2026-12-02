@@ -160,8 +160,31 @@ $prio = [
                                 short on today's counts — approve anyway
                             </div>
                         <?php endif; ?>
+                        <?php
+                        /*
+                         * A credit card order that has not been paid for does not go to
+                         * the floor: Chip, 2 Dec 2026.
+                         *
+                         * Worked out from the row rather than queried per order, and said
+                         * here instead of behind a button that would bounce. Somebody at
+                         * this screen can do nothing about it themselves — the fix is a
+                         * payment or a change of payment type on the order — so the row
+                         * links to the order rather than offering a dead button.
+                         */
+                        $payUnpaid = ($o['payment_type'] ?? '') === \App\Services\PaymentType::CARD
+                            && (float)($o['paid_amount'] ?? 0) + 0.005 < (float)$o['total_amount'];
+                        ?>
+                        <?php if ($payUnpaid): ?>
+                            <div style="font-size:.72rem;color:#b91c1c;margin-bottom:.3rem;text-align:right">
+                                Credit card, <?= (float)($o['paid_amount'] ?? 0) > 0
+                                    ? e(money((float)$o['paid_amount'])) . ' of ' . e(money((float)$o['total_amount'])) . ' taken'
+                                    : 'not paid yet' ?>
+                            </div>
+                            <a href="/sales-orders/<?= (int)$o['id'] ?>" class="btn btn--sm btn--secondary">Take payment</a>
+                        <?php else: ?>
                         <button type="submit" form="approve-<?= (int)$o['id'] ?>"
                                 class="btn btn--sm btn--primary">OK to ship</button>
+                        <?php endif; ?>
                     </td>
                 </tr>
             <?php endforeach; ?>

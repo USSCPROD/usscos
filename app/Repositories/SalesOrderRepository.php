@@ -189,6 +189,10 @@ class SalesOrderRepository
         ':shortage_decided_by'       => null,
         ':shortage_decided_at'       => null,
         ':shortage_note'             => null,
+        // NULL means nobody recorded how this order is being paid for. Left alone on
+        // purpose: 80 of the orders already in the system have no answer, and guessing
+        // one would send a card gate after orders nobody ever called a card order.
+        ':payment_type'              => null,
         ':priority'                  => 'normal',
         ':requested_ship_date'       => null,
         ':po_number'                 => null,
@@ -258,6 +262,7 @@ class SalesOrderRepository
                  subtotal, discount_amount, tax_amount, total_amount,
                  memo, internal_notes,
                  shortage_decision, shortage_decided_by, shortage_decided_at, shortage_note,
+                 payment_type,
                  channel, channel_reference, marketplace_tax_collected,
                  marketplace_fee, marketplace_fee_source)
             VALUES
@@ -268,6 +273,7 @@ class SalesOrderRepository
                  :subtotal, :discount_amount, :tax_amount, :total_amount,
                  :memo, :internal_notes,
                  :shortage_decision, :shortage_decided_by, :shortage_decided_at, :shortage_note,
+                 :payment_type,
                  :channel, :channel_reference, :marketplace_tax_collected,
                  :marketplace_fee, :marketplace_fee_source)
         ");
@@ -295,6 +301,7 @@ class SalesOrderRepository
                 shortage_decided_by = :shortage_decided_by,
                 shortage_decided_at = :shortage_decided_at,
                 shortage_note       = :shortage_note,
+                payment_type        = :payment_type,
                 created_by          = :created_by,
                 order_date          = :order_date,
                 requested_ship_date = :requested_ship_date,
@@ -969,7 +976,13 @@ class SalesOrderRepository
                    SUM(CASE
                          WHEN li.product_id IS NOT NULL
                           AND COALESCE(p.qty_on_hand, 0) < li.qty_ordered
-                         THEN 1 ELSE 0 END) AS lines_tight
+                         THEN 1 ELSE 0 END) AS lines_tight,
+
+                   so.payment_type,
+                   -- Taken from the payments table, not so.payment_amount: that column is
+                   -- one payment's worth and this order may have been part paid twice.
+                   (SELECT COALESCE(SUM(pay.amount), 0)
+                      FROM payments pay WHERE pay.sales_order_id = so.id) AS paid_amount
 
             FROM sales_orders so
             JOIN customers c      ON c.id = so.customer_id
@@ -1059,8 +1072,19 @@ class SalesOrderRepository
         return null;
     }
 
-    /** Let an order out to the warehouse, optionally settling the carrier on the way. */
-    public function approve(int $soId, int $userId, ?int $shipViaId = null): void
+    /**
+     * Let an order out to the warehouse, optionally settling the carrier on the way.
+     *
+     * Returns the reason it was refused, or null when it went out. A credit card order
+     * that has not been paid for does not reach the floor: Chip, 2 Dec 2026. The check
+     * lives here rather than in the controller because this is the only method that
+     * writes approved_at, so there is no second way in.
+     *
+     * The carrier is still saved when the release is refused. Somebody choosing the
+     * carrier and the payment chaser are rarely the same person, and losing that choice
+     * because the card had not cleared would just make it be made twice.
+     */
+    public function approve(int $soId, int $userId, ?int $shipViaId = null): ?string
     {
         if ($shipViaId !== null) {
             Database::statement(
@@ -1068,11 +1092,19 @@ class SalesOrderRepository
             );
         }
 
+        $block = \App\Services\PaymentType::releaseBlock($soId);
+
+        if ($block !== null) {
+            return $block;
+        }
+
         Database::statement("
             UPDATE sales_orders
             SET approved_at = NOW(), approved_by = ?
             WHERE id = ? AND approved_at IS NULL
         ", [$userId, $soId]);
+
+        return null;
     }
 
     /** Pull an order back off the floor. Only while nothing has been picked. */

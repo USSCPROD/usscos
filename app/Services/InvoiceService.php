@@ -48,6 +48,7 @@ class InvoiceService extends Service
             ':subtotal'=>0, ':discount_amount'=>0, ':tax_amount'=>0, ':total_amount'=>0, ':balance_due'=>0,
             ':memo'=>$so['memo'] ?: null, ':internal_notes'=>$so['internal_notes'] ?: null,
             ':created_by'=>$userId, ':rep_id'=>$so['rep_id'] ?: null,
+            ':payment_type'=>\App\Services\PaymentType::clean($so['payment_type'] ?? null),
         ]);
         $this->invoices->replaceLineItems($invoiceId,$lines);
         $this->applyTax($invoiceId,$lines,[
@@ -146,6 +147,7 @@ class InvoiceService extends Service
             ':internal_notes'   => ($post['internal_notes'] ?? '') ?: null,
             ':created_by'       => $userId,
             ':rep_id'           => ($post['rep_id'] ?? '') !== '' ? (int)$post['rep_id'] : null,
+            ':payment_type'     => \App\Services\PaymentType::clean($post['payment_type'] ?? null),
         ]);
 
         $this->invoices->replaceLineItems($invoiceId, $lines);
@@ -272,6 +274,10 @@ class InvoiceService extends Service
             ':internal_notes'   => $so['internal_notes'] ?: null,
             ':created_by'       => $userId,
             ':rep_id'           => !empty($so['rep_id']) ? (int)$so['rep_id'] : null,
+            // What the order said. The invoice is the document that gets chased for
+            // payment, so it has to carry the agreed method rather than send somebody
+            // back to the order to find it.
+            ':payment_type'     => \App\Services\PaymentType::clean($so['payment_type'] ?? null),
         ]);
 
         // Copy SO line items onto the invoice.
@@ -528,6 +534,12 @@ class InvoiceService extends Service
                 'invoice_date'    => $post['invoice_date']         ?? $invoice['invoice_date'],
                 'due_date'        => $post['due_date']             ?? $invoice['due_date'],
                 'payment_term_id' => ($post['payment_term_id'] ?? '') !== '' ? (int)$post['payment_term_id'] : null,
+                // Absent key keeps what is there. The form always posts the select, so
+                // an empty value really does mean "clear it"; a caller that does not
+                // know about the field must not wipe it.
+                'payment_type'    => array_key_exists('payment_type', $post)
+                    ? $post['payment_type']
+                    : ($invoice['payment_type'] ?? null),
                 'rep_id'          => ($post['rep_id'] ?? '') !== '' ? (int)$post['rep_id'] : null,
                 'ship_date'       => ($post['ship_date'] ?? '') ?: ($invoice['ship_date'] ?? null),
                 'tracking_number' => trim($post['tracking_number'] ?? '') ?: ($invoice['tracking_number'] ?? null),
