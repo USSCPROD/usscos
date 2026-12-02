@@ -242,8 +242,8 @@ foreach ($line_items as $li) {
                  * what means. An order can be on Net 30 and settled by ACH.
                  */ ?>
                 <div style="margin-top:.6rem">
-                    <div style="<?= soInpStyle2('lbl') ?>">Payment type</div>
-                    <select name="payment_type" style="<?= soInpStyle2('inp') ?>">
+                    <div style="<?= soInpStyle2('lbl') ?>">Payment type <span style="color:#b91c1c">*</span></div>
+                    <select name="payment_type" required style="<?= soInpStyle2('inp') ?>">
                         <option value="">— Not recorded —</option>
                         <?php foreach (\App\Services\PaymentType::LABELS as $ptKey => $ptLabel): ?>
                             <option value="<?= $ptKey ?>" <?= (string)($so['payment_type'] ?? '') === $ptKey ? 'selected' : '' ?>><?= e($ptLabel) ?></option>

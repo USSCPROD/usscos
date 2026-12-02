@@ -170,11 +170,23 @@ final class StockAvailability
      */
     public static function forOrder(int $salesOrderId): array
     {
+        /*
+         * The product's own sku and name come back with the line.
+         *
+         * Chip, 2 Dec 2026: the banner said "2 lines cannot be filled" and left
+         * somebody to work out WHICH. A shortage is only actionable once it names the
+         * paint — you cannot ring the customer about "2 lines". The line's description
+         * is deliberately not used: it is free text on the order and may have been
+         * typed over, while the sku is what the shelf, the PO and the phone call all
+         * use for the same tin.
+         */
         $lines = Database::select(
-            'SELECT id, product_id, qty_ordered, qty_shipped
-               FROM sales_order_line_items
-              WHERE sales_order_id = ? AND product_id IS NOT NULL
-           ORDER BY sort_order, id',
+            'SELECT li.id, li.product_id, li.qty_ordered, li.qty_shipped,
+                    p.sku, p.name AS product_name
+               FROM sales_order_line_items li
+               JOIN products p ON p.id = li.product_id
+              WHERE li.sales_order_id = ? AND li.product_id IS NOT NULL
+           ORDER BY li.sort_order, li.id',
             [$salesOrderId]
         );
 
@@ -209,8 +221,20 @@ final class StockAvailability
             }
 
             // The shared product verdict, restated against this line's own outstanding
-            // quantity so the row reads about itself.
-            $out[(int)$line['id']] = $byProduct[$pid] + ['wanted' => $remaining];
+            // quantity so the row reads about itself, and carrying the name so every
+            // screen can say what is short rather than how many things are.
+            /*
+             * array_merge, not `+`. The union operator keeps the LEFT side's keys, so
+             * the per-line restatement below was silently doing nothing: both 'wanted'
+             * and 'short_by' already exist in the product verdict, and a line on an
+             * order with two lines of the same item kept the combined figure.
+             */
+            $out[(int)$line['id']] = array_merge($byProduct[$pid], [
+                'wanted'   => $remaining,
+                'sku'      => (string)$line['sku'],
+                'name'     => (string)$line['product_name'],
+                'short_by' => max(0.0, round($remaining - (float)$byProduct[$pid]['on_hand'], 4)),
+            ]);
         }
 
         return $out;

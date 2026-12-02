@@ -203,8 +203,8 @@ $currentUser = \App\Core\Auth::user();
                  * what means. An order can be on Net 30 and settled by ACH.
                  */ ?>
                 <div style="margin-top:.6rem">
-                    <div style="<?= soLblStyle() ?>">Payment type</div>
-                    <select name="payment_type" style="<?= soInpStyle() ?>">
+                    <div style="<?= soLblStyle() ?>">Payment type <span style="color:#b91c1c">*</span></div>
+                    <select name="payment_type" required style="<?= soInpStyle() ?>">
                         <option value="">— Not recorded —</option>
                         <?php foreach (\App\Services\PaymentType::LABELS as $ptKey => $ptLabel): ?>
                             <option value="<?= $ptKey ?>" <?= (string)old('payment_type', '') === $ptKey ? 'selected' : '' ?>><?= e($ptLabel) ?></option>

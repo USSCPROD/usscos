@@ -182,8 +182,27 @@ $benchShort = ($so['pick_status'] ?? '') === 'short';
                     <em>&ldquo;<?= e((string)$so['pick_note']) ?>&rdquo;</em><?php
                     else: ?>.<?php endif; ?>
             <?php else: ?>
-                <?= count($shortLines) ?> line<?= count($shortLines) === 1 ? '' : 's' ?>
-                cannot be filled from stock on hand.
+                <?php /*
+                 * Named, not counted. Chip, 2 Dec 2026: the banner used to say "2 lines
+                 * cannot be filled" and left whoever read it to go and find out which —
+                 * and you cannot ring a customer about "2 lines".
+                 *
+                 * Each one says how many are needed and how many are on the shelf,
+                 * because that is the sentence the phone call is made of: "we have four
+                 * of the nine".
+                 */ ?>
+                <div style="margin:.3rem 0 .1rem">
+                    <?php foreach ($shortLines as $sl): ?>
+                        <div style="padding:.2rem 0">
+                            <strong><?= e((string)($sl['sku'] ?? '')) ?></strong>
+                            <?= e((string)($sl['name'] ?? '')) ?>
+                            &mdash; need <?= rtrim(rtrim(number_format((float)$sl['wanted'], 2), '0'), '.') ?>,
+                            <?= (float)$sl['on_hand'] > 0
+                                ? rtrim(rtrim(number_format((float)$sl['on_hand'], 2), '0'), '.') . ' on hand'
+                                : 'none on hand' ?>
+                        </div>
+                    <?php endforeach; ?>
+                </div>
             <?php endif; ?>
             <?php if ($shortDecision === 'split'): ?>
                 Ship what is here now; the rest follows when it arrives. The customer
@@ -455,6 +474,24 @@ $benchShort = ($so['pick_status'] ?? '') === 'short';
 <form method="POST" action="/sales-orders/<?= (int)$so['id'] ?>/edit" id="soForm">
 <?= csrf_field() ?>
     <input type="hidden" name="customer_id" value="<?= (int)$so['customer_id'] ?>">
+
+<?php
+/*
+ * Where the customer's answer gets recorded.
+ *
+ * Chip, 2 Dec 2026: the banner above said the order could not ship and then offered
+ * nothing to do about it. This is the page everybody opens — the create form had the
+ * split/hold choice and this one did not, so the only way to record an answer was to
+ * have been the person who keyed the order in the first place.
+ *
+ * Opened on load when the order is already short, because the server knows that before
+ * the page is drawn and should not make somebody tickle a quantity box to find out.
+ */
+$shortageDecision = $so['shortage_decision'] ?? null;
+$shortageNote     = $so['shortage_note']     ?? null;
+$shortageForced   = ($shortLines !== [] || $benchShort);
+?>
+<?php include BASE_PATH . '/app/Views/partials/stock_alert.php'; ?>
 <?php endif; ?>
 
 <div style="background:#fff;border:1px solid #d1d5db;border-radius:8px;box-shadow:0 1px 4px rgba(0,0,0,.08);font-family:inherit">
@@ -596,9 +633,9 @@ $benchShort = ($so['pick_status'] ?? '') === 'short';
                  */ ?>
                 <?php $soPayBlock = \App\Services\PaymentType::releaseBlock((int)$so['id']); ?>
                 <div style="margin-top:.6rem">
-                    <div style="<?= soLbl() ?>">Payment type</div>
+                    <div style="<?= soLbl() ?>">Payment type <span style="color:#b91c1c">*</span></div>
                     <?php if (!$isLocked): ?>
-                        <select name="payment_type" style="<?= soInp() ?>">
+                        <select name="payment_type" required style="<?= soInp() ?>">
                             <option value="">— Not recorded —</option>
                             <?php foreach (\App\Services\PaymentType::LABELS as $ptKey => $ptLabel): ?>
                                 <option value="<?= $ptKey ?>" <?= (string)($so['payment_type'] ?? '') === $ptKey ? 'selected' : '' ?>><?= e($ptLabel) ?></option>
@@ -983,6 +1020,10 @@ var EXISTING_LINES = <?= json_encode($soGoodsLines, JSON_HEX_TAG) ?>;
                 <input type="hidden" name="line_product_id[]" class="f-pid" value="${esc(d.product_id||'')}">
                 <input type="text" name="line_item[]" value="${esc(d.sku||d.quickbooks_item||'')}" class="f-code" placeholder="Item" autocomplete="off" style="${INP}">
                 <div class="f-drop" style="display:none;position:absolute;top:100%;left:0;min-width:440px;z-index:9999;margin-top:1px;background:#fff;border:1px solid #c8c8c8;border-radius:6px;box-shadow:0 8px 28px rgba(0,0,0,.18);max-height:300px;overflow-y:auto"></div>
+                <!-- Stock verdict for this line, filled in by the shortage lookup. The
+                     create form has had one of these since the alert was built; this
+                     page did not, so the banner named a count and the rows said nothing. -->
+                <div class="f-stock" style="margin-top:.15rem;min-height:1em"></div>
             </td>
             <td style="padding:.3rem .4rem;vertical-align:middle"><input type="text" name="line_desc[]" value="${esc(d.description||d.product_name||'')}" class="f-desc" placeholder="Description" style="${INP}"></td>
             <td style="padding:.3rem .4rem;vertical-align:middle"><input type="number" name="line_qty[]"      value="${d.qty_ordered!=null?parseFloat(d.qty_ordered):1}" class="f-qty f-calc" step="0.01" min="0" style="${INP_R}"></td>

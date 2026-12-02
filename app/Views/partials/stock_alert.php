@@ -81,6 +81,24 @@ $shortageForced   = $shortageForced   ?? false;
 <script>
 (function(){
     /*
+     * Wait for the page before looking for the lines table.
+     *
+     * This partial is included above the line items on the order page and below them on
+     * the create and edit forms, so at the moment this script runs #lineBody may not
+     * exist yet. Binding straight away threw there and took the rest of the page's
+     * JavaScript with it. Waiting costs nothing and makes the include position a layout
+     * decision rather than a working-or-not one.
+     */
+    function ready(fn) {
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', fn);
+        } else {
+            fn();
+        }
+    }
+
+    ready(function () {
+    /*
      * Ask the server what is in stock for the lines currently on screen.
      *
      * The whole form is posted rather than a hand-built payload: it already carries the
@@ -165,10 +183,14 @@ $shortageForced   = $shortageForced   ?? false;
     };
 
     // Lines are added by JavaScript after this runs, so bind on the table, not the rows.
-    document.getElementById('lineBody').addEventListener('input',  window.checkStock);
-    document.getElementById('lineBody').addEventListener('change', window.checkStock);
+    var body = document.getElementById('lineBody');
+    if (!body) { return; }
+
+    body.addEventListener('input',  window.checkStock);
+    body.addEventListener('change', window.checkStock);
 
     // And once on load, for an order being edited.
     setTimeout(check, 400);
+    });
 })();
 </script>

@@ -180,8 +180,8 @@ $currentUser = \App\Core\Auth::user();
                     <?php endforeach; ?>
                 </select>
                 <?php /* Prefilled from the sales order when this invoice came from one. */ ?>
-                <div style="<?= invLblStyle() ?>;margin-top:.6rem">Payment type</div>
-                <select name="payment_type" style="<?= invInpStyle() ?>">
+                <div style="<?= invLblStyle() ?>;margin-top:.6rem">Payment type <span style="color:#b91c1c">*</span></div>
+                <select name="payment_type" required style="<?= invInpStyle() ?>">
                     <option value="">— Not recorded —</option>
                     <?php $invPayType = $isPrefill ? (string)($prefill_so['payment_type'] ?? '') : ''; ?>
                     <?php foreach (\App\Services\PaymentType::LABELS as $ptKey => $ptLabel): ?>

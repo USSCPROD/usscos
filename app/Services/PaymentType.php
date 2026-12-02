@@ -47,6 +47,34 @@ final class PaymentType
         return isset(self::LABELS[$value]) ? $value : null;
     }
 
+    /**
+     * The value to store, or a refusal when nobody chose one.
+     *
+     * Chip, 2 Dec 2026: the field is required. The forms mark it required, which stops
+     * every ordinary save, and this is the backstop for the ways round that — a stale
+     * tab open since before the change, a browser that ignores the attribute, anything
+     * posting directly.
+     *
+     * Existing orders are not touched. 80 of them have no payment type and nothing here
+     * goes looking for them; they are asked the question the next time somebody saves
+     * one, which is the only moment there is a person present who knows the answer.
+     *
+     * @throws \RuntimeException when nothing usable was chosen.
+     */
+    public static function require_(?string $value): string
+    {
+        $clean = self::clean($value);
+
+        if ($clean === null) {
+            throw new \RuntimeException(
+                'Choose a payment type before saving — it is how this order gets paid for, '
+                . 'and shipping needs it to know whether the goods can leave.'
+            );
+        }
+
+        return $clean;
+    }
+
     /** What to show. Says so plainly when nobody has recorded one. */
     public static function label(?string $value): string
     {

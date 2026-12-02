@@ -98,7 +98,22 @@ class SalesOrderController extends Controller
     public function store(Request $request, Response $response): Response
     {
         $user = Auth::user();
-        $soId = $this->service->store((int)$user['id'], $_POST);
+
+        try {
+            $soId = $this->service->store((int)$user['id'], $_POST);
+        } catch (\PDOException $e) {
+            throw $e;
+        } catch (\RuntimeException $e) {
+            /*
+             * Nothing was saved, so the keyed order is still only in the browser. The
+             * typed values go back with it — losing a phoned-in order to a validation
+             * message would be a worse fault than the one being prevented.
+             */
+            Session::flashInput($_POST);
+            Session::flash('error', $e->getMessage());
+
+            return $response->redirect('/sales-orders/create');
+        }
 
         $fileProblem = $this->fileAttachedDocument($soId);
 
