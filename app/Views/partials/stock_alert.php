@@ -11,6 +11,7 @@
  *   $shortageDecision  'split' | 'hold' | null
  *   $shortageNote      string|null
  *   $shortageForced    true when the WAREHOUSE has reported the order short
+ *   $shortageOpen      true to show the panel on load without claiming a bench report
  *
  * $shortageForced exists because the two sources of truth disagree and the human one
  * wins. The stock table can say nothing is wrong — it has rows for a couple of dozen
@@ -25,10 +26,24 @@
 $shortageDecision = $shortageDecision ?? null;
 $shortageNote     = $shortageNote     ?? null;
 $shortageForced   = $shortageForced   ?? false;
+
+/*
+ * Two different things, and conflating them put words in the warehouse's mouth.
+ *
+ * $shortageForced means a picker went to the shelf and could not fill it. $shortageOpen
+ * means only "show this panel straight away" — true on an order the stock figures
+ * already say is short, where nobody has been to the shelf at all. A bench report is
+ * always a reason to open it; the reverse is not true.
+ */
+$shortageOpen     = ($shortageOpen ?? false) || $shortageForced;
 ?>
 
+<?php /* data-forced is the BENCH report only: it is what stops the stock lookup
+         closing the panel. Opening on load is a separate thing — a stock-short order
+         shows the panel immediately but must still be allowed to close it when the
+         short line is taken off. */ ?>
 <div id="shortagePanel" data-forced="<?= $shortageForced ? '1' : '' ?>"
-     style="display:<?= $shortageForced ? 'block' : 'none' ?>;margin:1rem 0;border:1px solid #fca5a5;border-radius:8px;background:#fef2f2;overflow:hidden">
+     style="display:<?= $shortageOpen ? 'block' : 'none' ?>;margin:1rem 0;border:1px solid #fca5a5;border-radius:8px;background:#fef2f2;overflow:hidden">
     <div style="padding:.8rem 1.1rem;border-bottom:1px solid #fecaca;display:flex;align-items:baseline;gap:.6rem">
         <strong style="color:#b91c1c;font-size:.95rem">
             <?= $shortageForced

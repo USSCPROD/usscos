@@ -489,7 +489,8 @@ $benchShort = ($so['pick_status'] ?? '') === 'short';
  */
 $shortageDecision = $so['shortage_decision'] ?? null;
 $shortageNote     = $so['shortage_note']     ?? null;
-$shortageForced   = ($shortLines !== [] || $benchShort);
+$shortageForced   = $benchShort;
+$shortageOpen     = ($shortLines !== [] || $benchShort);
 ?>
 <?php include BASE_PATH . '/app/Views/partials/stock_alert.php'; ?>
 <?php endif; ?>
