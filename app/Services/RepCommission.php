@@ -114,6 +114,12 @@ final class RepCommission
                 -- revenue beside a commission computed on a subset gave three numbers
                 -- that did not reconcile, and a reader who subtracts them is right to.
                 COALESCE(SUM(CASE WHEN {$wholesale} IS NOT NULL THEN ili.line_total END), 0) AS revenue_costed,
+                -- The revenue the commission was actually computed on: costed AND
+                -- commissionable. Dividing the commission by revenue that includes
+                -- credit-only accounts reports a margin on sales that could never pay
+                -- one, which is how Chris's 1,853,448 produced -0.3% on 154 real lines.
+                COALESCE(SUM(CASE WHEN {$wholesale} IS NOT NULL AND c.pays_commission = 1
+                                  THEN ili.line_total END), 0) AS revenue_commissionable,
                 COALESCE(SUM({$wholesale} * ili.qty), 0)   AS wholesale,
                 -- The commission, which skips accounts that earn none (see
                 -- commissionExpr) rather than counting their margin.
@@ -145,6 +151,7 @@ final class RepCommission
             'total'              => (float)($row['total'] ?? 0),
             'revenue'            => (float)($row['revenue'] ?? 0),
             'revenue_costed'     => (float)($row['revenue_costed'] ?? 0),
+            'revenue_commissionable' => (float)($row['revenue_commissionable'] ?? 0),
             'wholesale'          => (float)($row['wholesale'] ?? 0),
             'lines'              => (int)($row['line_count'] ?? 0),
             'invoices'           => (int)($row['invoices'] ?? 0),
@@ -232,7 +239,12 @@ final class RepCommission
               -- this listed retired reps the goals screen does not, so the two screens
               -- disagreed about who the team is.
               AND sr.is_active = 1
-            GROUP BY {$attributed}, sr.name
+            -- GROUP BY the ALIAS, not the expression again. MySQL runs with
+            -- only_full_group_by and would not accept the repeated COALESCE/CASE as
+            -- matching the one in the SELECT list, so this query threw 1055 every time
+            -- it ran. It only renders for an unrestricted user, which is why the error
+            -- sat here unnoticed from the day it was written.
+            GROUP BY sales_rep_id, sr.name
             ORDER BY total DESC
         ", [':from' => $from, ':to' => $to]);
     }

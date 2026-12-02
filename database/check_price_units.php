@@ -140,15 +140,15 @@ foreach (Database::select(
     $summary = RepCommission::summary((int)$rep['id'], $from, $to);
     $lines   = RepCommission::lines((int)$rep['id'], $from, $to, 5);
 
-    $margin = $summary['revenue_costed'] > 0
-        ? ($summary['total'] / $summary['revenue_costed']) * 100
+    $margin = $summary['revenue_commissionable'] > 0
+        ? ($summary['total'] / $summary['revenue_commissionable']) * 100
         : 0.0;
 
     printf(
         "  %-22s %12s on %12s  %6s%%  %d line(s), %d credit only\n",
         substr((string)$rep['name'], 0, 22),
         number_format($summary['total']),
-        number_format($summary['revenue']),
+        number_format($summary['revenue_commissionable']),
         number_format($margin, 1),
         $summary['lines'],
         $summary['lines_no_commission']

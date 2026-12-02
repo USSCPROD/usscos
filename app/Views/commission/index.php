@@ -112,8 +112,9 @@ $link = static function (array $over) use ($periodType, $periodDate, $rep): stri
         <div class="kpi-card">
             <div class="kpi-card__label">Margin</div>
             <div class="kpi-card__value">
-                <?= (float)$summary['revenue_costed'] > 0
-                    ? number_format(((float)$summary['total'] / (float)$summary['revenue_costed']) * 100, 1) . '%'
+                <?php /* Over commissionable revenue, not all of it — see summary(). */ ?>
+                <?= (float)$summary['revenue_commissionable'] > 0
+                    ? number_format(((float)$summary['total'] / (float)$summary['revenue_commissionable']) * 100, 1) . '%'
                     : '—' ?>
             </div>
             <div class="kpi-card__meta">
