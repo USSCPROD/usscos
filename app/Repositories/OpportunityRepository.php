@@ -25,15 +25,28 @@ class OpportunityRepository
      */
     private function scope(): array
     {
-        if (!AccessScope::isRestricted()) {
+        if (!AccessScope::seesOnlyAssignedWork()) {
             return ['', []];
         }
 
         [$assignedSql, $assignedParams] = AccessScope::assignedCondition('o.rep_id', ':scope_user');
         [$ownedSql,    $ownedParams]    = AccessScope::customerOwnedConditionNamed('o', ':scope_rep');
 
-        if ($assignedSql === '1=0' || $ownedSql === '1=0') {
+        /*
+         * A deal is theirs if it is assigned to them OR it belongs to one of their
+         * accounts. The second half only means anything for somebody who owns accounts.
+         *
+         * An employee owns none — they have no sales_reps row at all — so the owned
+         * half comes back '1=0'. Treating that as "see nothing" (which this did) would
+         * have hidden an employee's own pipeline from them the moment they were scoped.
+         * A half that cannot apply is dropped, not fatal; both halves failing still is.
+         */
+        if ($assignedSql === '1=0') {
             return ['1=0', []];
+        }
+
+        if ($ownedSql === '1=0' || $ownedSql === '') {
+            return [$assignedSql, $assignedParams];
         }
 
         return ["({$assignedSql} OR {$ownedSql})", $assignedParams + $ownedParams];

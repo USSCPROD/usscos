@@ -19,7 +19,7 @@ class LeadRepository
      */
     private static function repScope(string $alias): array
     {
-        if (!\App\Services\AccessScope::isRestricted()) {
+        if (!\App\Services\AccessScope::seesOnlyAssignedWork()) {
             return ['', []];
         }
 
@@ -29,8 +29,19 @@ class LeadRepository
             return ['1=0', []];      // fail closed, as AccessScope does
         }
 
+        /*
+         * Theirs, and only theirs. The unowned leads used to be shown to everybody who
+         * was scoped — the reasoning being that a lead nobody has picked up is better
+         * seen than lost.
+         *
+         * Chip settled it on 2 Dec 2026: reps and employees see their own, everyone
+         * above sees all. Nothing is lost by it. Every web lead is assigned on arrival,
+         * by territory or by the rota, so an unowned lead is a rarity — and when there
+         * is one it is a manager's to hand out, not something for whoever happens to
+         * open the list first to claim.
+         */
         return [
-            "({$alias}.rep_id = :lead_scope_user OR {$alias}.rep_id IS NULL)",
+            "{$alias}.rep_id = :lead_scope_user",
             ['lead_scope_user' => $userId],
         ];
     }

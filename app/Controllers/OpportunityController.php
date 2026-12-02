@@ -70,7 +70,7 @@ class OpportunityController extends Controller
              * is noise they cannot act on.
              */
             'nag' => $closed ? [] : $this->opps->needingAttention(
-                \App\Services\AccessScope::isRestricted() ? \App\Services\AccessScope::repId() : null
+                \App\Services\AccessScope::seesOnlyAssignedWork() ? \App\Services\AccessScope::repId() : null
             ),
         ]);
     }
@@ -107,7 +107,8 @@ class OpportunityController extends Controller
              * nothing while the heading promises a comparison. Hidden, and the view
              * says so.
              */
-            'byRep'    => AccessScope::isRestricted() ? [] : $this->opps->winLossByRep($since),
+            // Everyone above a rep or an employee sees the by-rep breakdown; they do not.
+            'byRep'    => AccessScope::seesOnlyAssignedWork() ? [] : $this->opps->winLossByRep($since),
             'reasons'  => $this->opps->lostReasons($since),
             'reason'   => $reasonCode,
             // 'none' is how the URL carries "no reason recorded", because an empty query

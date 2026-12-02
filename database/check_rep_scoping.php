@@ -42,7 +42,8 @@ function actAs(?array $user): void
 
 $users = Database::select(
     "SELECT id, first_name, last_name, role FROM users
-      WHERE is_active = 1 AND role IN ('owner','rep') ORDER BY role DESC, last_name"
+      WHERE is_active = 1 AND role IN ('owner','rep','employee','manager')
+   ORDER BY FIELD(role,'owner','manager','employee','rep'), last_name"
 );
 
 $checks = [
@@ -105,7 +106,18 @@ foreach ($users as $u) {
              * 2,077 invoices against a 500-row page, which is correct behaviour.
              */
             $truncated = $r['list'] >= 500;
-            $mismatch  = AccessScope::isRestricted() && !$truncated && $r['cards'] > $r['list'];
+
+            /*
+             * Which scope governs depends on the page. Customers, orders, invoices and
+             * quotes go by whose ACCOUNT it is; leads, tasks and the pipeline go by
+             * whose WORK it is, and an employee is scoped on the second only.
+             * Chip, 2 Dec 2026.
+             */
+            $scoped = in_array($page, ['leads', 'tasks', 'pipeline'], true)
+                ? AccessScope::seesOnlyAssignedWork()
+                : AccessScope::isRestricted();
+
+            $mismatch  = $scoped && !$truncated && $r['cards'] > $r['list'];
 
             if ($mismatch) {
                 $problems++;

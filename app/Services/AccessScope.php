@@ -29,7 +29,35 @@ class AccessScope
 {
     private const RESTRICTED_ROLES = ['rep', 'distributor'];
 
+    /**
+     * Who sees only the work assigned to them: leads, opportunities and tasks.
+     *
+     * Chip, 2 Dec 2026: "sales reps and employees only see their leads. Everything above
+     * sales reps and employees can see all leads, pipelines and tasks."
+     *
+     * Deliberately a SECOND list rather than adding 'employee' to RESTRICTED_ROLES.
+     * That one governs customers, invoices and sales orders, and it is keyed on
+     * `customers.sales_rep_id` — an employee owns no accounts, so restricting them that
+     * way would show them an empty customer list and stop them keying an order at all.
+     * The two questions are different: "whose accounts are these" and "whose work is
+     * this".
+     */
+    private const ASSIGNED_ONLY_ROLES = ['rep', 'distributor', 'employee'];
+
     private static ?array $cache = null;
+
+    /**
+     * True when the current user sees only the leads, deals and tasks assigned to them.
+     *
+     * Everyone above — owner, admin, manager, bookkeeper — sees all of it, which is the
+     * point: somebody has to be able to find a lead nobody has picked up.
+     */
+    public static function seesOnlyAssignedWork(): bool
+    {
+        $user = Auth::user();
+
+        return $user !== null && in_array($user['role'] ?? '', self::ASSIGNED_ONLY_ROLES, true);
+    }
 
     /** True when the current user only sees their own customers. */
     public static function isRestricted(): bool
@@ -178,7 +206,7 @@ class AccessScope
      */
     public static function assignedCondition(string $expr, string $key = ':scope_user'): array
     {
-        if (!self::isRestricted()) {
+        if (!self::seesOnlyAssignedWork()) {
             return ['', []];
         }
 
