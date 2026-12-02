@@ -438,6 +438,15 @@ foreach ($line_items as $li) {
         <div></div>
     </div>
 
+<?php /* The shortage alert and the customer's answer. Placed here so it sits directly
+         above the Submit button: the last thing read before an order goes to shipping. */ ?>
+<?php
+/* The answer already on the order, so an edit does not silently drop it. */
+$shortageDecision = $so['shortage_decision'] ?? null;
+$shortageNote     = $so['shortage_note']     ?? null;
+include BASE_PATH . '/app/Views/partials/stock_alert.php';
+?>
+
     <!-- ── Actions ──────────────────────────────────────────────────────── -->
     <div style="display:flex;justify-content:flex-end;gap:.75rem;padding:1rem 1.5rem;background:#f8f9fb">
         <a href="/sales-orders/<?= (int)$so['id'] ?>" class="btn btn--secondary">Cancel</a>
@@ -451,15 +460,6 @@ foreach ($line_items as $li) {
             <button type="submit" class="btn btn--primary">Save Changes</button>
         <?php endif; ?>
     </div>
-
-<?php /* The shortage alert and the customer's answer. Placed here so it sits directly
-         above the Submit button: the last thing read before an order goes to shipping. */ ?>
-<?php
-/* The answer already on the order, so an edit does not silently drop it. */
-$shortageDecision = $so['shortage_decision'] ?? null;
-$shortageNote     = $so['shortage_note']     ?? null;
-include BASE_PATH . '/app/Views/partials/stock_alert.php';
-?>
 
 </div>
 </form>

@@ -255,6 +255,25 @@ final class StockAvailability
             return null;
         }
 
+        /*
+         * Never block an order that has already been picked.
+         *
+         * The gate exists to stop work STARTING on something that cannot be finished.
+         * Once goods are off the shelf the work exists whatever the gate thinks, and
+         * picks get corrected — so refusing the pick screen at that point would lock
+         * somebody out of fixing a mistake. Found on SO #10, which was fully picked and
+         * then went short because stock moved underneath it.
+         */
+        $picked = Database::selectOne(
+            'SELECT COALESCE(SUM(qty_picked), 0) AS picked
+               FROM sales_order_line_items WHERE sales_order_id = ?',
+            [$salesOrderId]
+        );
+
+        if ($picked !== false && (float)$picked['picked'] > 0) {
+            return null;
+        }
+
         $n = count($short);
 
         return sprintf(
@@ -321,6 +340,12 @@ final class StockAvailability
                 AND so.shortage_decision IS NULL
                 AND w.wanted > 0
                 AND w.wanted > ps.on_hand
+                -- Same exemption as pickBlock(): work already underway is never blocked.
+                AND NOT EXISTS (
+                      SELECT 1 FROM sales_order_line_items pk
+                       WHERE pk.sales_order_id = w.sales_order_id
+                         AND pk.qty_picked > 0
+                    )
            GROUP BY w.sales_order_id",
             $ids
         );
