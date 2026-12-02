@@ -37,6 +37,22 @@ final class AttentionService
     /** Most at-risk accounts to surface. The list is a prompt, not a backlog. */
     private const AT_RISK_SHOWN = 5;
 
+    /**
+     * Most reorders to surface, and why there is a cap at all.
+     *
+     * A rep with a big book has dozens of accounts nominally due, and the first run of
+     * this screen was thirteen identical REORDER rows with nothing else visible. One
+     * source flooding the list defeats the whole point of merging them: the reader goes
+     * back to ignoring it, exactly as they ignored the five screens it replaced.
+     *
+     * The cap takes the most VALUABLE, not the most overdue — see reorders() — and the
+     * page says how many were left out and where to see them.
+     */
+    private const REORDERS_SHOWN = 6;
+
+    /** How many reorders the cap left out, for the line that says so. */
+    private int $reordersHidden = 0;
+
     public function __construct(
         private readonly ReorderService $reorders = new ReorderService(),
         private readonly AccountRiskService $risk = new AccountRiskService(),
@@ -70,7 +86,11 @@ final class AttentionService
             $counts[$item['band']]++;
         }
 
-        return ['items' => $items, 'counts' => $counts];
+        return [
+            'items'           => $items,
+            'counts'          => $counts,
+            'reorders_hidden' => $this->reordersHidden,
+        ];
     }
 
     /**
@@ -227,20 +247,47 @@ final class AttentionService
         $queue = $this->reorders->queue($salesRepId);
         $out   = [];
 
-        foreach (array_merge($queue['due'], $queue['soon']) as $row) {
-            $days = (int)$row['days_away'];
+        $candidates = [];
 
-            if ($days > self::SOON_DAYS) {
+        foreach (array_merge($queue['due'], $queue['soon']) as $row) {
+            if ((int)$row['days_away'] > self::SOON_DAYS) {
                 continue;
             }
+
+            $candidates[] = $row;
+        }
+
+        /*
+         * Ranked by what the account is worth, not by how late it is. An account that
+         * spends $4,000 a time and is a fortnight late is a better call than one that
+         * spends $200 and is three months late — and sorting by lateness puts them the
+         * other way round, which is how a rep learns to distrust the list.
+         *
+         * A date the CUSTOMER gave us always comes first, whatever the value: they told
+         * us when to ring, and not ringing is a different kind of failure.
+         */
+        usort($candidates, static function ($a, $b) {
+            $confirmed = (int)($b['source'] === 'customer') <=> (int)($a['source'] === 'customer');
+
+            return $confirmed !== 0
+                ? $confirmed
+                : (float)($b['avg_order_value'] ?? 0) <=> (float)($a['avg_order_value'] ?? 0);
+        });
+
+        $this->reordersHidden = max(0, count($candidates) - self::REORDERS_SHOWN);
+
+        foreach (array_slice($candidates, 0, self::REORDERS_SHOWN) as $row) {
+            $days  = (int)$row['days_away'];
+            $worth = (float)($row['avg_order_value'] ?? 0);
 
             $out[] = $this->item(
                 'reorder',
                 'Reorder',
                 (string)$row['company_name'],
-                $row['source'] === 'customer'
+                ($row['source'] === 'customer'
                     ? 'They said they would order about now'
-                    : 'Usually orders every ' . (int)($row['interval_days'] ?? 0) . ' days',
+                    : 'Usually orders every ' . (int)($row['interval_days'] ?? 0) . ' days')
+                    . ($worth > 0 ? ' — about ' . money($worth) . ' a time' : ''),
                 $days < 0 ? 'Expected ' . abs($days) . ' days ago' : ($days === 0 ? 'Expected today' : 'Expected in ' . $days . ' days'),
                 '/customers/' . (int)$row['customer_id'],
                 $days,

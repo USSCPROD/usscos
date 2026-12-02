@@ -69,7 +69,17 @@ $total = count($items);
         <p class="text-muted" style="margin:.25rem 0 0;font-size:.88rem">
             <?php /* The count is the headline. "You have nine things" is the answer to
                      the question somebody opened this page to ask. */ ?>
-            <?php if ($total === 0): ?>
+            <?php if (!empty($reorders_hidden)): ?>
+    <?php /* Said plainly rather than silently truncating. The cap keeps one source from
+             flooding the list; hiding the fact would make the page quietly wrong about
+             how much is waiting. */ ?>
+    <p class="text-muted" style="margin:-.25rem 0 1rem;font-size:.85rem">
+        Showing the <?= count(array_filter($items, fn($i) => $i['kind'] === 'reorder')) ?> most valuable accounts due to reorder.
+        <a href="/reorders">See all <?= (int)$reorders_hidden + count(array_filter($items, fn($i) => $i['kind'] === 'reorder')) ?></a>.
+    </p>
+<?php endif; ?>
+
+<?php if ($total === 0): ?>
                 Nothing waiting on you.
             <?php else: ?>
                 <strong><?= $total ?></strong> thing<?= $total === 1 ? '' : 's' ?> waiting on you<?php
