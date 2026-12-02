@@ -343,6 +343,21 @@ foreach ($line_items as $li) {
         </tr>
     </table>
 
+<?php
+/*
+ * The shortage alert and the customer's answer, directly above the lines.
+ *
+ * It used to sit below the Submit buttons at the foot of the page, where an alert is
+ * read after the decision it was meant to inform. Chip, 2 Dec 2026.
+ */
+/* The answer already on the order, so an edit does not silently drop it. */
+$shortageDecision = $so['shortage_decision'] ?? null;
+$shortageNote     = $so['shortage_note']     ?? null;
+/* The warehouse has already been to the shelf and could not fill it. */
+$shortageForced   = ($so['pick_status'] ?? '') === 'short';
+include BASE_PATH . '/app/Views/partials/stock_alert.php';
+?>
+
     <!-- ── Line Items ───────────────────────────────────────────────────── -->
     <div style="border-bottom:2px solid #d1d5db">
         <div style="display:flex;justify-content:flex-end;padding:.6rem 1rem;background:#f8f9fb;border-bottom:1px solid #d1d5db">
@@ -456,16 +471,6 @@ foreach ($line_items as $li) {
         <div></div>
     </div>
 
-<?php /* The shortage alert and the customer's answer. Placed here so it sits directly
-         above the Submit button: the last thing read before an order goes to shipping. */ ?>
-<?php
-/* The answer already on the order, so an edit does not silently drop it. */
-$shortageDecision = $so['shortage_decision'] ?? null;
-$shortageNote     = $so['shortage_note']     ?? null;
-/* The warehouse has already been to the shelf and could not fill it. */
-$shortageForced   = ($so['pick_status'] ?? '') === 'short';
-include BASE_PATH . '/app/Views/partials/stock_alert.php';
-?>
 
     <!-- ── Actions ──────────────────────────────────────────────────────── -->
     <div style="display:flex;justify-content:flex-end;gap:.75rem;padding:1rem 1.5rem;background:#f8f9fb">

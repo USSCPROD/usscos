@@ -136,10 +136,23 @@ $shortageOpen     = ($shortageOpen ?? false) || $shortageForced;
 
         if (!info || !info.label) { cell.innerHTML = ''; return; }
 
+        /*
+         * A negative count is read as none.
+         *
+         * product_stock goes below zero when more has shipped than was ever counted in,
+         * which with almost nothing counted yet is routine. "-20 on hand" is not a
+         * sentence anybody can use on the phone, and it makes the figure look like a
+         * fault in the screen rather than in the stock record.
+         */
+        var onHand = parseFloat(info.on_hand);
+        var hand   = !isFinite(onHand) || onHand <= 0
+            ? 'none on hand'
+            : (Math.round(onHand * 100) / 100) + ' on hand';
+
         cell.innerHTML = '<span style="font-size:.72rem;font-weight:700;color:' + info.colour + '">'
             + info.label.replace(/[<>&]/g, '')
             + (info.state === 'short' || info.state === 'last'
-                ? ' <span style="font-weight:400">(' + info.on_hand + ' on hand)</span>'
+                ? ' <span style="font-weight:400">(' + hand + ')</span>'
                 : '')
             + '</span>';
     }

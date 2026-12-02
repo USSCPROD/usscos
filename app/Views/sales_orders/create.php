@@ -244,6 +244,16 @@ $currentUser = \App\Core\Auth::user();
         </tr>
     </table>
 
+<?php /*
+ * The shortage alert and the customer's answer, directly above the lines.
+ *
+ * It used to sit below the Submit buttons, at the very bottom of the page. Chip, 2 Dec
+ * 2026: a sales person keying an order has to be told WHILE the customer is on the
+ * phone, and an alert below the button that ends the task is one nobody reads. The row
+ * badge marks which line; this says what to do about it.
+ */ ?>
+<?php include BASE_PATH . '/app/Views/partials/stock_alert.php'; ?>
+
     <!-- ── Line Items ───────────────────────────────────────────────────── -->
     <div style="border-bottom:2px solid #d1d5db">
         <div style="display:flex;justify-content:flex-end;padding:.6rem 1rem;background:#f8f9fb;border-bottom:1px solid #d1d5db">
@@ -391,10 +401,6 @@ $currentUser = \App\Core\Auth::user();
         <button type="submit" name="so_action" value="draft" class="btn btn--secondary">Save as draft</button>
         <button type="submit" name="so_action" value="submit" class="btn btn--primary">Submit for shipping</button>
     </div>
-
-<?php /* The shortage alert and the customer's answer. Placed here so it sits directly
-         above the Submit button: the last thing read before an order goes to shipping. */ ?>
-<?php include BASE_PATH . '/app/Views/partials/stock_alert.php'; ?>
 
 </div><!-- /document -->
 </form>
