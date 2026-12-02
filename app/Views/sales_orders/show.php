@@ -146,12 +146,25 @@ $shortLines = array_filter(
     fn (array $a) => $a['state'] === \App\Services\StockAvailability::SHORT
 );
 $shortDecision = $so['shortage_decision'] ?? null;
+
+/*
+ * Two ways an order is short, and the second one is the stronger.
+ *
+ * The stock records say what we think is on the shelf. A short report says what the
+ * picker FOUND when they went to it — and with almost nothing counted yet, that is
+ * routinely the only evidence there is. An order can be reported short while the stock
+ * table says nothing at all, so the banner has to listen to both.
+ */
+$benchShort = ($so['pick_status'] ?? '') === 'short';
 ?>
 
-<?php if ($shortLines !== []): ?>
+<?php if ($shortLines !== [] || $benchShort): ?>
     <?php
     [$bannerBg, $bannerBorder, $bannerText, $bannerHead] = $shortDecision === null
-        ? ['#fef2f2', '#fca5a5', '#7f1d1d', 'Short — and nobody has asked the customer yet']
+        ? ['#fef2f2', '#fca5a5', '#7f1d1d',
+           $benchShort
+               ? 'The warehouse reported this order short — the customer has not been asked'
+               : 'Short — and nobody has asked the customer yet']
         : ($shortDecision === 'split'
             ? ['#eff6ff', '#bfdbfe', '#1e3a5f', 'Short — the customer agreed to split the shipment']
             : ['#fffbeb', '#fcd34d', '#92400e', 'Short — the customer wants the order held']);
@@ -160,17 +173,32 @@ $shortDecision = $so['shortage_decision'] ?? null;
         <strong style="font-size:.95rem"><?= e($bannerHead) ?></strong>
 
         <div style="font-size:.88rem;margin-top:.35rem">
-            <?= count($shortLines) ?> line<?= count($shortLines) === 1 ? '' : 's' ?>
-            cannot be filled from stock on hand.
+            <?php if ($benchShort): ?>
+                <?php /* The picker's own words, quoted. A paraphrase of "only 4 cases of
+                         white, need 9" loses the part somebody has to read out on the
+                         phone. */ ?>
+                The warehouse went to the shelf and could not fill it<?php
+                    if (!empty($so['pick_note'])): ?>:
+                    <em>&ldquo;<?= e((string)$so['pick_note']) ?>&rdquo;</em><?php
+                    else: ?>.<?php endif; ?>
+            <?php else: ?>
+                <?= count($shortLines) ?> line<?= count($shortLines) === 1 ? '' : 's' ?>
+                cannot be filled from stock on hand.
+            <?php endif; ?>
             <?php if ($shortDecision === 'split'): ?>
                 Ship what is here now; the rest follows when it arrives. The customer
                 has agreed to pay freight twice.
             <?php elseif ($shortDecision === 'hold'): ?>
                 <strong>Do not ship any of it</strong> until every item is in stock.
             <?php else: ?>
-                <strong>Do not pick this order.</strong> Somebody has to ask the customer
-                whether to split the shipment or hold it, and record the answer on the
-                order first.
+                <?php if ($benchShort): ?>
+                    <strong>Nothing ships until the customer is asked</strong> whether to
+                    split the shipment or hold it. Record their answer below.
+                <?php else: ?>
+                    <strong>Do not pick this order.</strong> Somebody has to ask the customer
+                    whether to split the shipment or hold it, and record the answer on the
+                    order first.
+                <?php endif; ?>
             <?php endif; ?>
         </div>
 

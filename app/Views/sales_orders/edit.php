@@ -444,6 +444,8 @@ foreach ($line_items as $li) {
 /* The answer already on the order, so an edit does not silently drop it. */
 $shortageDecision = $so['shortage_decision'] ?? null;
 $shortageNote     = $so['shortage_note']     ?? null;
+/* The warehouse has already been to the shelf and could not fill it. */
+$shortageForced   = ($so['pick_status'] ?? '') === 'short';
 include BASE_PATH . '/app/Views/partials/stock_alert.php';
 ?>
 

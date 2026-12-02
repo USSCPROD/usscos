@@ -366,6 +366,47 @@ final class StockAvailability
         return $out;
     }
 
+    /**
+     * Why this order must not ship yet, or null when it may.
+     *
+     * This is the OTHER end of the same situation. pickBlock() stops work starting on an
+     * order the stock records say cannot be filled; this stops a partial shipment going
+     * out after the warehouse has stood at the shelf and reported what is missing.
+     *
+     * Only a human short report blocks here, not the stock records. By the time an order
+     * is ready to ship it has been picked, and goods in a box beat a product_stock table
+     * that has rows for a couple of dozen products — blocking a picked order because an
+     * uncounted record disagreed with it would be trusting the weaker evidence. The
+     * picker saying "we only have four of the nine" is the strongest evidence in the
+     * building, and it is the one that stops the truck.
+     *
+     * A recorded answer from the customer clears it either way: split means send the
+     * partial, hold means it is not going anywhere regardless.
+     */
+    public static function shipBlock(int $salesOrderId): ?string
+    {
+        $order = Database::selectOne(
+            'SELECT pick_status, pick_note, shortage_decision
+               FROM sales_orders WHERE id = ?',
+            [$salesOrderId]
+        );
+
+        if ($order === false || ($order['pick_status'] ?? '') !== 'short') {
+            return null;
+        }
+
+        if ($order['shortage_decision'] !== null) {
+            return null;
+        }
+
+        $note = trim((string)($order['pick_note'] ?? ''));
+
+        return 'The warehouse reported this order short'
+            . ($note !== '' ? ' — "' . $note . '"' : '')
+            . '. Ask the customer whether to split the shipment or hold it, and record '
+            . 'their answer on the order before any of it goes out.';
+    }
+
     /** Wording for the badge, so every screen says the same thing. */
     public static function label(string $state): string
     {

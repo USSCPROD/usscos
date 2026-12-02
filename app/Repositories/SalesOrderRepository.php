@@ -1013,6 +1013,22 @@ class SalesOrderRepository
             return null;
         }
 
+        /*
+         * The warehouse said it cannot be filled, and nobody has asked the customer what
+         * to do about it. Checked FIRST, because it outranks every reason below: whether
+         * the box has been scanned is beside the point when the question is whether a
+         * partial shipment should be going out at all.
+         *
+         * The judgement lives in StockAvailability, not here — this method is a gate that
+         * happens to sit in a repository, and asking the service keeps the rule in one
+         * place rather than growing a second copy of it in SQL.
+         */
+        $shortBlock = \App\Services\StockAvailability::shipBlock($soId);
+
+        if ($shortBlock !== null) {
+            return $shortBlock;
+        }
+
         $row = Database::selectOne("
             SELECT COALESCE(SUM(li.qty_picked), 0)  AS picked,
                    COALESCE(SUM(li.qty_packed), 0)  AS packed

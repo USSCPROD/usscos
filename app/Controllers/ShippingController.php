@@ -1070,6 +1070,74 @@ class ShippingController extends Controller
         return $response->redirect('/shipping/' . (int)$id . '/pick');
     }
 
+    /**
+     * Give somebody the job of ringing the customer, and say who got it.
+     *
+     * Assigned to the person who entered the order where there is one, because they are
+     * the one who spoke to the customer about it. Falls back to the account's rep.
+     *
+     * Returns the name for the message, or null when there is nobody to assign it to —
+     * which the caller says out loud rather than quietly dropping the job.
+     */
+    private function shortStockTask(int $soId, string $note): ?string
+    {
+        $order = \App\Core\Database::selectOne(
+            'SELECT so.so_number, so.customer_id, so.created_by,
+                    c.company_name,
+                    sr.user_id AS rep_user_id
+               FROM sales_orders so
+          LEFT JOIN customers c   ON c.id = so.customer_id
+          LEFT JOIN sales_reps sr ON sr.id = c.sales_rep_id
+              WHERE so.id = ?',
+            [$soId]
+        );
+
+        if ($order === false) {
+            return null;
+        }
+
+        $assignTo = (int)($order['created_by'] ?? 0) ?: (int)($order['rep_user_id'] ?? 0);
+
+        if ($assignTo <= 0) {
+            return null;
+        }
+
+        $who = \App\Core\Database::selectOne(
+            'SELECT first_name, last_name FROM users WHERE id = ? AND is_active = 1',
+            [$assignTo]
+        );
+
+        if ($who === false) {
+            return null;
+        }
+
+        /*
+         * Urgent and due today. A customer waiting on goods we have already picked part
+         * of is not a next-week job, and this is the one task in the system where the
+         * delay is visible to the person paying us.
+         */
+        (new \App\Repositories\TaskRepository())->insert([
+            ':title'          => 'Short on SO #' . $order['so_number'] . ' — ask about splitting',
+            ':description'    => "The warehouse cannot fill this order in full.\n\n"
+                               . 'They said: ' . $note . "\n\n"
+                               . 'Ask the customer whether to split the shipment (they pay '
+                               . 'freight twice) or hold the order until stock arrives, then '
+                               . 'record the answer on the order. Nothing ships until you do.',
+            ':status'         => 'open',
+            ':priority'       => 'urgent',
+            ':due_date'       => date('Y-m-d'),
+            ':assigned_to'    => $assignTo,
+            ':created_by'     => \App\Core\Auth::id(),
+            ':customer_id'    => $order['customer_id'] ?: null,
+            ':lead_id'        => null,
+            ':opportunity_id' => null,
+            ':quote_id'       => null,
+            ':sales_order_id' => $soId,
+        ]);
+
+        return trim((string)$who['first_name'] . ' ' . (string)$who['last_name']);
+    }
+
     /** "We don't have everything" — hand the order back to whoever owns it. */
     public function short(Request $request, Response $response, string $id = '0'): Response
     {
@@ -1081,7 +1149,27 @@ class ShippingController extends Controller
         }
 
         $this->repo->reportShort((int)$id, $note, \App\Core\Auth::id());
-        \App\Core\Session::flash('success', 'Reported as short. The order has been flagged.');
+
+        /*
+         * A flag on a queue is not a hand-off.
+         *
+         * This used to set pick_status = 'short' and send the picker back to the queue,
+         * where the order sat with a badge on it. Nobody was told, so the only way the
+         * customer ever got asked was somebody noticing the badge. The warehouse cannot
+         * ring the customer and the sales person does not open the shipping queue, so
+         * the report has to travel to a named person.
+         */
+        $owner = $this->shortStockTask((int)$id, $note);
+
+        \App\Core\Session::flash(
+            'success',
+            $owner !== null
+                ? 'Reported as short. ' . $owner . ' has been given the job of asking the '
+                  . 'customer whether to split it or hold it. Nothing ships until they answer.'
+                : 'Reported as short. Nothing on this order ships until somebody asks the '
+                  . 'customer whether to split it or hold it — but this order has no owner '
+                  . 'to give that job to, so tell the office.'
+        );
 
         return $response->redirect('/shipping');
     }

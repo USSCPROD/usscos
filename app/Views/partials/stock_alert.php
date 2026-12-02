@@ -7,9 +7,15 @@
  * an item is short WHILE the customer is on the phone, and capture what the customer said
  * to do about it so shipping does not have to ring them again.
  *
- * Expects (both optional, for the edit form):
+ * Expects (all optional, for the edit form):
  *   $shortageDecision  'split' | 'hold' | null
  *   $shortageNote      string|null
+ *   $shortageForced    true when the WAREHOUSE has reported the order short
+ *
+ * $shortageForced exists because the two sources of truth disagree and the human one
+ * wins. The stock table can say nothing is wrong — it has rows for a couple of dozen
+ * products — while a picker has already stood at the shelf and found it empty. When
+ * that has happened the panel opens on load and the lookup cannot close it.
  *
  * The panel is hidden until the server says something is short. It is never shown on a
  * guess: the page does not decide what "short" means, StockAvailability does, so the
@@ -18,11 +24,17 @@
 
 $shortageDecision = $shortageDecision ?? null;
 $shortageNote     = $shortageNote     ?? null;
+$shortageForced   = $shortageForced   ?? false;
 ?>
 
-<div id="shortagePanel" style="display:none;margin:1rem 0;border:1px solid #fca5a5;border-radius:8px;background:#fef2f2;overflow:hidden">
+<div id="shortagePanel" data-forced="<?= $shortageForced ? '1' : '' ?>"
+     style="display:<?= $shortageForced ? 'block' : 'none' ?>;margin:1rem 0;border:1px solid #fca5a5;border-radius:8px;background:#fef2f2;overflow:hidden">
     <div style="padding:.8rem 1.1rem;border-bottom:1px solid #fecaca;display:flex;align-items:baseline;gap:.6rem">
-        <strong style="color:#b91c1c;font-size:.95rem">Not everything on this order is in stock</strong>
+        <strong style="color:#b91c1c;font-size:.95rem">
+            <?= $shortageForced
+                ? 'The warehouse could not fill this order'
+                : 'Not everything on this order is in stock' ?>
+        </strong>
         <span id="shortageItems" style="font-size:.85rem;color:#7f1d1d"></span>
     </div>
 
@@ -121,7 +133,15 @@ $shortageNote     = $shortageNote     ?? null;
                     }
                 });
 
-                panel.style.display = d.short ? 'block' : 'none';
+                /*
+                 * A warehouse report outranks the lookup. The stock table can easily say
+                 * nothing is wrong about an order somebody has already failed to pick,
+                 * and hiding the panel under them would take away the only place to
+                 * record what the customer said.
+                 */
+                var forced = panel.getAttribute('data-forced') === '1';
+
+                panel.style.display = (d.short || forced) ? 'block' : 'none';
                 items.textContent = short.length ? short.join(', ') : '';
 
                 /*
@@ -130,7 +150,7 @@ $shortageNote     = $shortageNote     ?? null;
                  * shipping, and nobody would be looking at a panel that is no longer on
                  * screen.
                  */
-                if (!d.short) {
+                if (!d.short && !forced) {
                     form.querySelectorAll('input[name="shortage_decision"]').forEach(function (el) {
                         el.checked = false;
                     });

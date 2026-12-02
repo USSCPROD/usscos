@@ -164,6 +164,53 @@ if ($drift > 0) {
     echo "  Both copies of the rule agree on all " . count($ids) . " orders.\n";
 }
 
+/*
+ * The ship gate: the other half of the same situation.
+ *
+ * A warehouse short report has to stop a partial shipment going out until somebody has
+ * asked the customer. Run through packGate() rather than shipBlock() directly, because
+ * packGate is what the three ship actions actually consult — testing the service alone
+ * would prove the rule exists without proving anything enforces it.
+ */
+echo "\nShip gate\n";
+echo str_repeat('=', 74), "\n";
+
+$repo    = new App\Repositories\SalesOrderRepository();
+$benched = Database::select(
+    "SELECT id, so_number, pick_note, shortage_decision
+       FROM sales_orders WHERE pick_status = 'short'"
+);
+
+$notStopped = 0;
+
+foreach ($benched as $row) {
+    $gate     = $repo->packGate((int)$row['id']);
+    $decided  = $row['shortage_decision'] !== null;
+    $stopped  = $gate !== null && str_contains($gate, 'reported this order short');
+
+    if (!$decided && !$stopped) {
+        $notStopped++;
+        printf(
+            "  SO %-10s reported short, no answer from the customer, and NOT STOPPED\n",
+            (string)$row['so_number']
+        );
+    }
+}
+
+printf(
+    "  %d order(s) reported short by the warehouse, %d of them still awaiting an answer.\n",
+    count($benched),
+    count(array_filter($benched, static fn (array $r) => $r['shortage_decision'] === null))
+);
+
+if ($notStopped > 0) {
+    $problems += $notStopped;
+} elseif ($benched !== []) {
+    echo "  Every one of them is stopped from shipping.\n";
+} else {
+    echo "  None to check - nothing has been reported short yet.\n";
+}
+
 // And the endpoint's own path, which builds its SQL by concatenation like everything else.
 $sample = Database::select(
     "SELECT id FROM products WHERE item_type = 'inventory_part' ORDER BY id LIMIT 5"
