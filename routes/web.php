@@ -283,6 +283,9 @@ Router::group(['middleware' => ['auth', 'company', 'internal', 'warehouse', 'csr
     Router::get('/sales-orders',                 [SalesOrderController::class, 'index'])->name('sales_orders');
     Router::get('/sales-orders/create',          [SalesOrderController::class, 'create'])->name('sales_orders.create');
     Router::post('/sales-orders/quote-shipping', [SalesOrderController::class, 'quoteShipping'])->name('sales_orders.quote_shipping');
+    // Live stock for the lines being typed, so a shortage surfaces while the customer
+    // is still on the phone.
+    Router::post('/sales-orders/stock-check', [SalesOrderController::class, 'stockCheck'])->name('sales_orders.stock_check');
     Router::post('/sales-orders',                [SalesOrderController::class, 'store'])->name('sales_orders.store');
     Router::get('/sales-orders/{id}',            [SalesOrderController::class, 'show'])->name('sales_orders.show');
     Router::get('/sales-orders/{id}/edit',       [SalesOrderController::class, 'edit'])->name('sales_orders.edit');

@@ -116,6 +116,44 @@ class SalesOrderService
         return $this->repo->soNumber($id);
     }
 
+
+    /**
+     * What the customer said to do about a short item, ready for the repository.
+     *
+     * The timestamp and the name are stamped only when the ANSWER CHANGES. Re-saving an
+     * order for an unrelated edit must not re-date a promise somebody made last Tuesday,
+     * because shipping reads that date to decide how stale the answer is.
+     *
+     * An empty choice clears the lot. That is deliberate: if the shortage is gone, or
+     * somebody deleted the short line, a stale "hold the whole order" would silently stop
+     * a shippable order and nobody would be looking at the panel any more.
+     *
+     * @return array<string,mixed>
+     */
+    private function shortageFields(array $post, ?int $userId, ?string $existing = null): array
+    {
+        $choice = (string)($post['shortage_decision'] ?? '');
+        $choice = in_array($choice, ['split', 'hold'], true) ? $choice : null;
+
+        if ($choice === null) {
+            return [
+                ':shortage_decision'   => null,
+                ':shortage_decided_by' => null,
+                ':shortage_decided_at' => null,
+                ':shortage_note'       => null,
+            ];
+        }
+
+        $changed = $choice !== $existing;
+
+        return [
+            ':shortage_decision'   => $choice,
+            ':shortage_decided_by' => $changed ? $userId : null,
+            ':shortage_decided_at' => $changed ? date('Y-m-d H:i:s') : null,
+            ':shortage_note'       => trim((string)($post['shortage_note'] ?? '')) ?: null,
+        ];
+    }
+
     public function store(int $userId, array $post): int
     {
         $lines    = $this->parseLines($post);
@@ -157,6 +195,7 @@ class SalesOrderService
             ':total_amount'       => $totals['total'],
             ':memo'               => ($post['memo'] ?? '') ?: null,
             ':internal_notes'     => ($post['internal_notes'] ?? '') ?: null,
+            ...$this->shortageFields($post, $userId),
             ...$this->channelFields($post),
         ]);
 
@@ -248,6 +287,13 @@ class SalesOrderService
             ':total_amount'       => $totals['total'],
             ':memo'               => ($post['memo'] ?? '') ?: null,
             ':internal_notes'     => ($post['internal_notes'] ?? '') ?: null,
+            // The existing answer is passed in so an unrelated edit does not re-date a
+            // promise that has not changed.
+            ...$this->shortageFields(
+                $post,
+                \App\Core\Auth::id(),
+                $so['shortage_decision'] ?? null
+            ),
             ...$this->channelFields($post),
         ]);
 

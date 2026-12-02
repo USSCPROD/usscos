@@ -7,6 +7,7 @@ $reps              = $reps              ?? [];
 $payment_terms     = $payment_terms     ?? [];
 $users             = $users             ?? [];
 $line_items        = $line_items        ?? [];
+$stock             = $stock             ?? [];
 
 $isLocked = in_array($so['status'], ['invoiced', 'cancelled']);
 $isPaid   = $so['status'] === 'paid';
@@ -97,7 +98,65 @@ function soTh(): string  { return 'padding:.6rem .75rem;font-size:.7rem;font-wei
     $soRestricted = \App\Services\AccessScope::isRestricted();
     ?>
     <div style="display:flex;gap:.75rem;align-items:center;flex-wrap:wrap">
-        <?php if (($so['status'] ?? '') === 'draft'): ?>
+        <?php
+/*
+ * The shortage banner. The one thing a shipping clerk opening this order must not have
+ * to go looking for.
+ *
+ * Whether the order IS short is recomputed here — stock moves after an order is taken.
+ * What the customer said about it is read off the order, because that was a conversation
+ * and it does not change on its own.
+ */
+$shortLines = array_filter(
+    $stock,
+    fn (array $a) => $a['state'] === \App\Services\StockAvailability::SHORT
+);
+$shortDecision = $so['shortage_decision'] ?? null;
+?>
+
+<?php if ($shortLines !== []): ?>
+    <?php
+    [$bannerBg, $bannerBorder, $bannerText, $bannerHead] = $shortDecision === null
+        ? ['#fef2f2', '#fca5a5', '#7f1d1d', 'Short — and nobody has asked the customer yet']
+        : ($shortDecision === 'split'
+            ? ['#eff6ff', '#bfdbfe', '#1e3a5f', 'Short — the customer agreed to split the shipment']
+            : ['#fffbeb', '#fcd34d', '#92400e', 'Short — the customer wants the order held']);
+    ?>
+    <div style="margin:0 0 1rem;border:1px solid <?= $bannerBorder ?>;border-radius:8px;background:<?= $bannerBg ?>;padding:.9rem 1.1rem;color:<?= $bannerText ?>">
+        <strong style="font-size:.95rem"><?= e($bannerHead) ?></strong>
+
+        <div style="font-size:.88rem;margin-top:.35rem">
+            <?= count($shortLines) ?> line<?= count($shortLines) === 1 ? '' : 's' ?>
+            cannot be filled from stock on hand.
+            <?php if ($shortDecision === 'split'): ?>
+                Ship what is here now; the rest follows when it arrives. The customer
+                has agreed to pay freight twice.
+            <?php elseif ($shortDecision === 'hold'): ?>
+                <strong>Do not ship any of it</strong> until every item is in stock.
+            <?php else: ?>
+                <strong>Do not pick this order.</strong> Somebody has to ask the customer
+                whether to split the shipment or hold it, and record the answer on the
+                order first.
+            <?php endif; ?>
+        </div>
+
+        <?php if (!empty($so['shortage_note'])): ?>
+            <div style="font-size:.86rem;margin-top:.4rem;padding:.4rem .6rem;background:rgba(255,255,255,.7);border-radius:5px">
+                <?= e((string)$so['shortage_note']) ?>
+            </div>
+        <?php endif; ?>
+
+        <?php if ($shortDecision !== null && !empty($so['shortage_decided_at'])): ?>
+            <?php /* The date matters: an answer given three weeks ago about an item that
+                     has still not arrived is worth asking again. */ ?>
+            <div style="font-size:.8rem;margin-top:.35rem;opacity:.8">
+                Recorded <?= date('M j, Y', strtotime((string)$so['shortage_decided_at'])) ?>.
+            </div>
+        <?php endif; ?>
+    </div>
+<?php endif; ?>
+
+<?php if (($so['status'] ?? '') === 'draft'): ?>
             <?php /* The thing to do with a draft, on the page people actually open.
                      It lived only on the edit form, which is not where anybody looks. */ ?>
             <form method="POST" action="/sales-orders/<?= (int)$so['id'] ?>/submit" style="margin:0">
@@ -668,7 +727,22 @@ function soTh(): string  { return 'padding:.6rem .75rem;font-size:.7rem;font-wei
                                         <span style="color:#6b7280"><?= e($li['quickbooks_item'] ?? '—') ?></span>
                                     <?php endif; ?>
                                 </td>
-                                <td style="padding:.6rem .75rem;font-size:.875rem;color:#374151"><?= e($li['description'] ?? $li['product_name'] ?? '') ?></td>
+                                <td style="padding:.6rem .75rem;font-size:.875rem;color:#374151">
+                                    <?= e($li['description'] ?? $li['product_name'] ?? '') ?>
+                                    <?php
+                                    /* Today's stock for this line, so the clerk about to
+                                       pick it is not relying on what was true when the
+                                       order was taken. */
+                                    $av = $stock[(int)$li['id']] ?? null;
+                                    if ($av !== null && $av['state'] !== \App\Services\StockAvailability::NOT_STOCKED
+                                        && $av['state'] !== \App\Services\StockAvailability::OK):
+                                    ?>
+                                        <div style="font-size:.74rem;font-weight:700;margin-top:.15rem;color:<?= \App\Services\StockAvailability::colour($av['state']) ?>">
+                                            <?= e(\App\Services\StockAvailability::label($av['state'])) ?>
+                                            <span style="font-weight:400">(<?= rtrim(rtrim(number_format($av['on_hand'], 2), '0'), '.') ?> on hand)</span>
+                                        </div>
+                                    <?php endif; ?>
+                                </td>
                                 <td style="padding:.6rem .75rem;text-align:right"><?= rtrim(rtrim(number_format((float)$li['qty_ordered'], 4), '0'), '.') ?></td>
                                 <td style="padding:.6rem .75rem;font-size:.8rem;color:#6b7280"><?= e($li['uom_code'] ?? '') ?></td>
                                 <td style="padding:.6rem .75rem;text-align:right">$<?= number_format((float)$li['unit_price'], 2) ?></td>

@@ -63,6 +63,15 @@ class SalesOrderController extends Controller
             // is offered at all — the gate already refuses, but offering a button that
             // refuses teaches people to distrust the buttons.
             'pack_block'    => (new SalesOrderRepository())->packGate((int)$id),
+
+            /*
+             * Stock, worked out now rather than read off the order.
+             *
+             * An order taken on Monday against stock that was there on Monday is not
+             * necessarily fillable on Wednesday, so the shipping clerk needs today's
+             * answer, not the one the sales person saw.
+             */
+            'stock'         => \App\Services\StockAvailability::forOrder((int)$id),
             'artwork'       => $artwork->forSalesOrder((int)$id),
             'artworkCounts' => $artwork->counts((int)$id),
             'jobDocuments'  => $documents->forSalesOrder((int)$id),
@@ -327,6 +336,66 @@ class SalesOrderController extends Controller
      * Answers from the posted form rather than from a saved order, because the person
      * asking is part way through typing one.
      */
+    /**
+     * Stock for the lines on screen, as they are typed.
+     *
+     * The dropdown answers "is there any" when a product is picked; this answers "is
+     * there enough for THIS quantity", which is the question that decides whether the
+     * customer needs to be asked about splitting the shipment. It has to be re-asked
+     * whenever the quantity changes, so it is one query for every line at once.
+     */
+    public function stockCheck(Request $request, Response $response): Response
+    {
+        /*
+         * The line field names the FORM already uses, so the browser can post the whole
+         * form straight at this and nothing has to assemble a payload by hand. It also
+         * means the CSRF token comes along for free, and create and edit work the same
+         * way without a line of shared JavaScript between them.
+         */
+        $ids  = (array)($request->input('line_product_id') ?? []);
+        $qtys = (array)($request->input('line_qty') ?? []);
+
+        /*
+         * Summed per product, not per row. Two lines of the same item are filled from one
+         * shelf, and judging each against the full quantity on hand would tell somebody
+         * ordering 60 and 60 of a product with 100 that both lines are fine.
+         */
+        $wanted = [];
+        foreach ($ids as $i => $id) {
+            $id = (int)$id;
+            if ($id > 0) {
+                $wanted[$id] = ($wanted[$id] ?? 0) + max(0.0, (float)($qtys[$i] ?? 0));
+            }
+        }
+
+        if ($wanted === []) {
+            return $this->json(['lines' => [], 'short' => false]);
+        }
+
+        $stock = \App\Services\StockAvailability::forLines($wanted);
+        $short = false;
+        $out   = [];
+
+        foreach ($ids as $i => $id) {
+            $id = (int)$id;
+            if ($id <= 0 || !isset($stock[$id])) {
+                continue;
+            }
+
+            $state = $stock[$id]['state'];
+            $short = $short || $state === \App\Services\StockAvailability::SHORT;
+
+            $out[$i] = [
+                'state'   => $state,
+                'label'   => \App\Services\StockAvailability::label($state),
+                'colour'  => \App\Services\StockAvailability::colour($state),
+                'on_hand' => $stock[$id]['on_hand'],
+            ];
+        }
+
+        return $this->json(['lines' => $out, 'short' => $short]);
+    }
+
     public function quoteShipping(Request $request, Response $response): Response
     {
         $lines = [];

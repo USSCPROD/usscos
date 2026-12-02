@@ -452,6 +452,15 @@ foreach ($line_items as $li) {
         <?php endif; ?>
     </div>
 
+<?php /* The shortage alert and the customer's answer. Placed here so it sits directly
+         above the Submit button: the last thing read before an order goes to shipping. */ ?>
+<?php
+/* The answer already on the order, so an edit does not silently drop it. */
+$shortageDecision = $so['shortage_decision'] ?? null;
+$shortageNote     = $so['shortage_note']     ?? null;
+include BASE_PATH . '/app/Views/partials/stock_alert.php';
+?>
+
 </div>
 </form>
 
@@ -593,6 +602,7 @@ function soInpStyle2(string $type): string {
                 <input type="hidden" name="line_product_id[]" class="f-pid" value="${esc(d.product_id||'')}">
                 <input type="text" name="line_item[]" value="${esc(d.sku||d.quickbooks_item||'')}" class="f-code" placeholder="Item" autocomplete="off" style="${INP}">
                 <div class="f-drop" style="display:none;position:absolute;top:100%;left:0;min-width:440px;z-index:9999;margin-top:1px;background:#fff;border:1px solid #c8c8c8;border-radius:6px;box-shadow:0 8px 28px rgba(0,0,0,.18);max-height:300px;overflow-y:auto"></div>
+                <div class="f-stock" style="margin-top:.15rem;min-height:1em"></div>
             </td>
             <td style="padding:.3rem .4rem;vertical-align:middle"><input type="text" name="line_desc[]" value="${esc(d.description||d.product_name||'')}" class="f-desc" placeholder="Description" style="${INP}"></td>
             <td style="padding:.3rem .4rem;vertical-align:middle"><input type="number" name="line_qty[]"      value="${d.qty_ordered!=null?parseInt(d.qty_ordered):1}" class="f-qty f-calc" step="1" min="0" style="${INP_R}"></td>

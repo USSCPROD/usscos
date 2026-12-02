@@ -183,6 +183,12 @@ class SalesOrderRepository
      */
     private const CREATE_DEFAULTS = [
         ':rep_id'                    => null,
+        // NULL means nobody has recorded what the customer wants about a short item,
+        // which is a real state and not the same as "nothing is short".
+        ':shortage_decision'         => null,
+        ':shortage_decided_by'       => null,
+        ':shortage_decided_at'       => null,
+        ':shortage_note'             => null,
         ':priority'                  => 'normal',
         ':requested_ship_date'       => null,
         ':po_number'                 => null,
@@ -251,6 +257,7 @@ class SalesOrderRepository
                  ship_city, ship_state, ship_zip, ship_phone,
                  subtotal, discount_amount, tax_amount, total_amount,
                  memo, internal_notes,
+                 shortage_decision, shortage_decided_by, shortage_decided_at, shortage_note,
                  channel, channel_reference, marketplace_tax_collected,
                  marketplace_fee, marketplace_fee_source)
             VALUES
@@ -260,6 +267,7 @@ class SalesOrderRepository
                  :ship_city, :ship_state, :ship_zip, :ship_phone,
                  :subtotal, :discount_amount, :tax_amount, :total_amount,
                  :memo, :internal_notes,
+                 :shortage_decision, :shortage_decided_by, :shortage_decided_at, :shortage_note,
                  :channel, :channel_reference, :marketplace_tax_collected,
                  :marketplace_fee, :marketplace_fee_source)
         ");
@@ -283,6 +291,10 @@ class SalesOrderRepository
         $stmt = $this->pdo->prepare("
             UPDATE sales_orders SET
                 status              = :status,
+                shortage_decision   = :shortage_decision,
+                shortage_decided_by = :shortage_decided_by,
+                shortage_decided_at = :shortage_decided_at,
+                shortage_note       = :shortage_note,
                 created_by          = :created_by,
                 order_date          = :order_date,
                 requested_ship_date = :requested_ship_date,

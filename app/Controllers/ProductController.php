@@ -144,8 +144,24 @@ class ProductController extends Controller
             );
         }
 
+        /*
+         * Stock for the whole result set, in one query like the prices above. A sales
+         * person should see a shortage in the dropdown, before they pick the line — that
+         * is the moment the customer is still on the phone.
+         *
+         * qty 1 here: the dropdown cannot know how many they are about to order, so this
+         * answers "is there any" and the line re-asks properly once a quantity is typed.
+         */
+        $stock = \App\Services\StockAvailability::forLines(
+            array_fill_keys(array_map('intval', array_column($rows, 'id')), 1.0)
+        );
+
         foreach ($rows as $i => $row) {
             $row['_agreed'] = $agreedRows[(int)$row['id']] ?? null;
+
+            $avail = $stock[(int)$row['id']] ?? null;
+            $rows[$i]['stock_state']   = $avail['state']   ?? \App\Services\StockAvailability::UNKNOWN;
+            $rows[$i]['stock_on_hand'] = $avail['on_hand'] ?? 0;
 
             $chosen = \App\Services\CustomerPricing::priceFor($row, $customerType, $customerId ?: null);
 

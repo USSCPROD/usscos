@@ -1,0 +1,154 @@
+<?php
+/**
+ * Shortage alert and the customer's answer, shared by the sales order create and edit
+ * forms.
+ *
+ * Two jobs, and they belong together because one causes the other: tell the sales person
+ * an item is short WHILE the customer is on the phone, and capture what the customer said
+ * to do about it so shipping does not have to ring them again.
+ *
+ * Expects (both optional, for the edit form):
+ *   $shortageDecision  'split' | 'hold' | null
+ *   $shortageNote      string|null
+ *
+ * The panel is hidden until the server says something is short. It is never shown on a
+ * guess: the page does not decide what "short" means, StockAvailability does, so the
+ * screen and the order cannot disagree about it.
+ */
+
+$shortageDecision = $shortageDecision ?? null;
+$shortageNote     = $shortageNote     ?? null;
+?>
+
+<div id="shortagePanel" style="display:none;margin:1rem 0;border:1px solid #fca5a5;border-radius:8px;background:#fef2f2;overflow:hidden">
+    <div style="padding:.8rem 1.1rem;border-bottom:1px solid #fecaca;display:flex;align-items:baseline;gap:.6rem">
+        <strong style="color:#b91c1c;font-size:.95rem">Not everything on this order is in stock</strong>
+        <span id="shortageItems" style="font-size:.85rem;color:#7f1d1d"></span>
+    </div>
+
+    <div style="padding:.9rem 1.1rem">
+        <p style="margin:0 0 .7rem;font-size:.88rem;color:#7f1d1d">
+            Ask the customer what they want to do. Shipping will do what you record here.
+        </p>
+
+        <?php /* Radios, not a dropdown: both choices cost the customer something and
+                 should be read side by side, not found one at a time. */ ?>
+        <label style="display:block;padding:.5rem .6rem;border:1px solid #fecaca;border-radius:6px;background:#fff;margin-bottom:.45rem;cursor:pointer">
+            <input type="radio" name="shortage_decision" value="split"
+                   <?= $shortageDecision === 'split' ? 'checked' : '' ?>>
+            <strong style="font-size:.9rem">Split the shipment</strong>
+            <div style="font-size:.84rem;color:#6b7280;margin-left:1.4rem">
+                Send what we have now, the rest when it arrives. The customer pays freight twice.
+            </div>
+        </label>
+
+        <label style="display:block;padding:.5rem .6rem;border:1px solid #fecaca;border-radius:6px;background:#fff;margin-bottom:.45rem;cursor:pointer">
+            <input type="radio" name="shortage_decision" value="hold"
+                   <?= $shortageDecision === 'hold' ? 'checked' : '' ?>>
+            <strong style="font-size:.9rem">Hold the whole order</strong>
+            <div style="font-size:.84rem;color:#6b7280;margin-left:1.4rem">
+                Nothing ships until every item is in stock. One freight charge, later delivery.
+            </div>
+        </label>
+
+        <input type="text" name="shortage_note" maxlength="255"
+               value="<?= e((string)($shortageNote ?? '')) ?>"
+               placeholder="Who agreed to it, and anything shipping needs to know"
+               style="width:100%;padding:.45rem .6rem;border:1px solid #d1d5db;border-radius:6px;font-size:.88rem">
+
+        <?php /* Said plainly, because the alternative is a sales person inventing an
+                 answer to clear a red box while the customer waits. An order that nobody
+                 has asked about is a real state and shipping is shown it as one. */ ?>
+        <p style="margin:.6rem 0 0;font-size:.83rem;color:#6b7280">
+            Haven't asked yet? Leave this blank and save. Shipping will see the order is
+            short and that the customer has not been asked, and will not pick it.
+        </p>
+    </div>
+</div>
+
+<script>
+(function(){
+    /*
+     * Ask the server what is in stock for the lines currently on screen.
+     *
+     * The whole form is posted rather than a hand-built payload: it already carries the
+     * line fields and the CSRF token, and it means this file works unchanged on both the
+     * create and the edit form.
+     *
+     * Debounced, because this is wired to every keystroke in a quantity box.
+     */
+    var form = document.getElementById('soForm');
+    if (!form) { return; }
+
+    var panel = document.getElementById('shortagePanel');
+    var items = document.getElementById('shortageItems');
+    var timer = null;
+    var seq   = 0;
+
+    function badge(tr, info) {
+        var cell = tr.querySelector('.f-stock');
+        if (!cell) { return; }
+
+        if (!info || !info.label) { cell.innerHTML = ''; return; }
+
+        cell.innerHTML = '<span style="font-size:.72rem;font-weight:700;color:' + info.colour + '">'
+            + info.label.replace(/[<>&]/g, '')
+            + (info.state === 'short' || info.state === 'last'
+                ? ' <span style="font-weight:400">(' + info.on_hand + ' on hand)</span>'
+                : '')
+            + '</span>';
+    }
+
+    function check() {
+        var rows = [].slice.call(document.querySelectorAll('#lineBody tr'));
+        var mine = ++seq;
+
+        fetch('/sales-orders/stock-check', { method: 'POST', body: new FormData(form) })
+            .then(function (r) { return r.json(); })
+            .then(function (d) {
+                // A slower earlier request must not overwrite a newer answer.
+                if (mine !== seq) { return; }
+
+                var short = [];
+
+                rows.forEach(function (tr, i) {
+                    var info = d.lines ? d.lines[i] : null;
+                    badge(tr, info);
+
+                    if (info && info.state === 'short') {
+                        var code = tr.querySelector('.f-code');
+                        short.push(code && code.value ? code.value : 'an item');
+                    }
+                });
+
+                panel.style.display = d.short ? 'block' : 'none';
+                items.textContent = short.length ? short.join(', ') : '';
+
+                /*
+                 * Clear the answer when the shortage goes away. Leaving "hold the whole
+                 * order" set on an order that is now fillable would quietly stop it
+                 * shipping, and nobody would be looking at a panel that is no longer on
+                 * screen.
+                 */
+                if (!d.short) {
+                    form.querySelectorAll('input[name="shortage_decision"]').forEach(function (el) {
+                        el.checked = false;
+                    });
+                }
+            })
+            .catch(function () { /* A failed lookup must never block order entry. */ });
+    }
+
+    window.checkStock = function () {
+        clearTimeout(timer);
+        timer = setTimeout(check, 250);
+    };
+
+    // Lines are added by JavaScript after this runs, so bind on the table, not the rows.
+    document.getElementById('lineBody').addEventListener('input',  window.checkStock);
+    document.getElementById('lineBody').addEventListener('change', window.checkStock);
+
+    // And once on load, for an order being edited.
+    setTimeout(check, 400);
+})();
+</script>
