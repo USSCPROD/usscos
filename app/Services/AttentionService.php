@@ -80,6 +80,8 @@ final class AttentionService
          */
         usort($items, static fn ($a, $b) => [$a['band_order'], $a['days']] <=> [$b['band_order'], $b['days']]);
 
+        $items = $this->mergeDuplicateAccounts($items);
+
         $counts = ['overdue' => 0, 'today' => 0, 'soon' => 0];
 
         foreach ($items as $item) {
@@ -291,6 +293,7 @@ final class AttentionService
                 $days < 0 ? 'Expected ' . abs($days) . ' days ago' : ($days === 0 ? 'Expected today' : 'Expected in ' . $days . ' days'),
                 '/customers/' . (int)$row['customer_id'],
                 $days,
+                (int)$row['customer_id'],
                 (int)$row['customer_id']
             );
         }
@@ -323,11 +326,63 @@ final class AttentionService
                 implode(' · ', $reasons) . ' — ' . money((float)$row['revenue_at_risk']) . ' of last year not repeating',
                 'Last ordered ' . (int)$row['silent_days'] . ' days ago',
                 '/customers/' . (int)$row['customer_id'],
-                self::SOON_DAYS
+                self::SOON_DAYS,
+                null,
+                (int)$row['customer_id']
             );
         }
 
         return $out;
+    }
+
+
+    /**
+     * One account, one row.
+     *
+     * A customer due to reorder AND going quiet appeared twice — once under Overdue as
+     * a reorder, once under This week as at-risk. Two rows, one phone call. Worse, the
+     * second row pushed somebody else's genuine item off the top of the list.
+     *
+     * The earlier row wins, because the list is already sorted by urgency, and the
+     * loser's reason is folded into it rather than thrown away: "also spending less" is
+     * worth knowing before you dial, and it is the whole value of merging these sources
+     * in the first place.
+     */
+    private function mergeDuplicateAccounts(array $items): array
+    {
+        $seen = [];
+        $out  = [];
+
+        foreach ($items as $item) {
+            $customerId = $item['customer_id'] ?? null;
+
+            // Only the two sources that are both "this account needs a call" are
+            // merged. A task and a reorder on one customer are different work and both
+            // belong on the list.
+            $mergeable = in_array($item['kind'], ['reorder', 'at_risk'], true);
+
+            if ($customerId === null || !$mergeable) {
+                $out[] = $item;
+                continue;
+            }
+
+            if (!isset($seen[$customerId])) {
+                $seen[$customerId] = count($out);
+                $out[] = $item;
+                continue;
+            }
+
+            $at = $seen[$customerId];
+
+            // Fold the dropped row's point into the one that stays.
+            $extra = $item['kind'] === 'at_risk'
+                ? strtolower(explode(' — ', (string)$item['what'])[0])
+                : 'also due to reorder';
+
+            $out[$at]['what'] .= ' · ' . $extra;
+        }
+
+        return array_values($out);
     }
 
     /** One row, in the shape the page renders. */
@@ -339,7 +394,8 @@ final class AttentionService
         string $why,
         string $href,
         int $days,
-        ?int $snoozeCustomerId = null
+        ?int $snoozeCustomerId = null,
+        ?int $customerId = null
     ): array {
         [$band, $order] = match (true) {
             $days <  0 => ['overdue', 0],
@@ -360,6 +416,7 @@ final class AttentionService
             // Only where the underlying feature actually supports it. A snooze button
             // that quietly does nothing is worse than no button.
             'snooze_customer_id' => $snoozeCustomerId,
+            'customer_id'        => $customerId,
         ];
     }
 
