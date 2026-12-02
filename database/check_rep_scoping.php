@@ -72,10 +72,13 @@ foreach ($users as $u) {
         try {
             $r = $run();
 
-            // The cards may legitimately count more than one page of the list, so the
-            // test is only that a restricted user's cards never exceed the list they
-            // can actually reach.
-            $mismatch = AccessScope::isRestricted() && $r['cards'] > $r['list'];
+            /*
+             * The cards count everything; the list is one page. So cards > list is only
+             * a fault when the list was NOT truncated — otherwise this flags Chris's
+             * 2,077 invoices against a 500-row page, which is correct behaviour.
+             */
+            $truncated = $r['list'] >= 500;
+            $mismatch  = AccessScope::isRestricted() && !$truncated && $r['cards'] > $r['list'];
 
             if ($mismatch) {
                 $problems++;
