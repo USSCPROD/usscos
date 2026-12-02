@@ -2,7 +2,7 @@
 --
 -- Two public sites post to the same webhook and both write source='web' with nothing
 -- recording which one sent it. On 13 Nov 2026 a spam rule deleted 117 web leads on that
--- basis, and whether any of them were genuine usscproducts.com enquiries is a question
+-- basis, and whether any of them were genuine usscproducts.com inquiries is a question
 -- that cannot now be answered - it could only ever have been answered by a column that
 -- did not exist.
 --

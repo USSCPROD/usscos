@@ -1,6 +1,6 @@
 -- The web form exactly as it arrived.
 --
--- Until now a website enquiry was flattened into leads.notes: every answer run
+-- Until now a website inquiry was flattened into leads.notes: every answer run
 -- together into prose, the field names lost, and the original payload thrown
 -- away. The notification email got a labelled table while the CRM record - the
 -- copy anyone actually works from - got the blob. This keeps the submission.

@@ -23,7 +23,7 @@ lead created, routed, rep notified
 
 **The email is deliberately first and deliberately independent.** If USSCOS is down
 or the secret is wrong, the email has already been delivered and whoever normally
-receives it still does. Nothing about this change can cost you an enquiry — which is
+receives it still does. Nothing about this change can cost you an inquiry — which is
 what makes it safe to put on a live site before you have finished testing the other end.
 
 ## Setting it up
@@ -122,7 +122,7 @@ Added 13 Nov 2026, optional, paired with Subject in a two-column row. Also added
 form's Mail tab, so the email staff receive carries it too — the email is still the path
 people read, and a lead with a number is one somebody can ring.
 
-Optional on purpose: a required phone number loses the enquiries from people who only
+Optional on purpose: a required phone number loses the inquiries from people who only
 want an email back, and a lead you can email is worth more than no lead.
 
 **Adding the field was not enough on its own.** The snippet decides what arrives, and it

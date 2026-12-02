@@ -8,7 +8,7 @@
 --
 -- All nullable. A lead is a stranger who filled in a form; location is optional
 -- on every form that asks for it (Chip, 30 Nov 2026), so a NOT NULL column here
--- would reject the enquiries this is meant to record.
+-- would reject the inquiries this is meant to record.
 --
 -- country is free text and deliberately has no default: writing 'US' into every
 -- row would invent an answer nobody gave, and one of the 19 existing leads is

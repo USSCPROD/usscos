@@ -3,7 +3,7 @@
 -- The webhook handlers each set a descriptive source - "Website — Contact Form",
 -- "Website — Paint Quote Request", "Website — Stencil Quote Request" - and
 -- createLead() discarded it and wrote the enum value 'web' instead. So every website
--- lead looked identical and nobody could tell a contact-form enquiry from somebody
+-- lead looked identical and nobody could tell a contact-form inquiry from somebody
 -- asking to be quoted for a pallet of paint.
 --
 -- leads.source stays the enum it is: it answers "which channel", and the reporting

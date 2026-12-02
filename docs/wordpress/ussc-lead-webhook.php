@@ -45,7 +45,7 @@ define( 'USSCOS_LEAD_URL', 'https://os.usscos.com/webhook/lead' );
  * The newsletter, Georgia Proud Partner and Become a Dealer forms are absent on
  * purpose. A newsletter signup is not a lead, and making it one is how a lead
  * list fills with people nobody intends to ring — at which point the reps stop
- * reading it and the real enquiries go with it.
+ * reading it and the real inquiries go with it.
  */
 function usscos_lead_forms() {
 	return array(
@@ -131,7 +131,7 @@ function usscos_forward_lead( $contact_form ) {
 		array(
 			// Blocking on purpose. Fire-and-forget would never tell us it failed,
 			// and a lead feed that stopped six months ago is discovered by somebody
-			// asking where the enquiries went. Five seconds is plenty for a healthy
+			// asking where the inquiries went. Five seconds is plenty for a healthy
 			// server and short enough that a sick one does not hold up the visitor.
 			'timeout'  => 5,
 			'blocking' => true,
@@ -187,7 +187,7 @@ function usscos_f( $posted, $names, $joinArrays = false ) {
  * keeps the webhook plain JSON and avoids a second place for artwork to live.
  *
  * Returns '' on any failure, and the caller simply omits the attachment: the lead is
- * still worth having without it, and losing the whole enquiry over a file would be a
+ * still worth having without it, and losing the whole inquiry over a file would be a
  * poor trade.
  */
 function usscos_keep_upload( $submission, $field ) {
