@@ -6,9 +6,9 @@ $editing = !empty($item);
     <div class="page-header__left">
         <a href="/admin/payment-terms" class="back-link">
             <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
-            Payment Terms
+            Payment Type
         </a>
-        <h1 class="page-title"><?= $editing ? 'Edit Payment Term' : 'Add Payment Term' ?></h1>
+        <h1 class="page-title"><?= $editing ? 'Edit Payment Type' : 'Add Payment Type' ?></h1>
     </div>
 </div>
 
@@ -26,14 +26,19 @@ $editing = !empty($item);
             <input type="number" name="days_due" min="0" max="365"
                 value="<?= (int)($item['days_due'] ?? 0) ?>"
                 style="<?= admInp() ?>;width:120px">
-            <div style="font-size:.8rem;color:#6b7280;margin-top:.3rem">Use 0 for "Due on Receipt"</div>
+            <div style="font-size:.8rem;color:#6b7280;margin-top:.3rem">How long the customer has to pay. Use 0 for anything paid up front or on receipt &mdash; Cash, Prepaid, Samples, a card.</div>
         </div>
         <div style="margin-bottom:1rem">
-            <?= admLbl('Credit Card') ?>
+            <?= admLbl('Must be paid before shipping') ?>
             <select name="is_credit_card" style="<?= admInp() ?>;width:auto">
                 <option value="0" <?= !($item['is_credit_card'] ?? 0) ? 'selected' : '' ?>>No</option>
                 <option value="1" <?= ($item['is_credit_card'] ?? 0) ? 'selected' : '' ?>>Yes</option>
             </select>
+            <div style="font-size:.8rem;color:#6b7280;margin-top:.3rem">
+                Yes means an order on this payment type cannot be released to the warehouse
+                until the money is in. That is the credit card rule; leave it No for anything
+                billed after the goods leave.
+            </div>
         </div>
         <?php if ($editing): ?>
         <div style="margin-bottom:1.5rem">

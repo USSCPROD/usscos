@@ -56,11 +56,15 @@ class AdminRepository
         ],
         'payment-terms' => [
             'table'     => 'payment_terms',
-            'label'     => 'Payment term',
+            'label'     => 'Payment type',
             'name_col'  => 'name',
             'redirect'  => '/admin/payment-terms',
             'deletable' => true,
             'refs'      => [
+                // Sales orders since 3 Dec 2026, when Terms and Payment type became one
+                // field. The FK is ON DELETE SET NULL, so a type deleted without this
+                // line would quietly blank the payment type on every order using it.
+                ['sales_orders', 'payment_term_id', 'sales orders'],
                 ['invoices',  'payment_term_id', 'invoices'],
                 ['customers', 'payment_term_id', 'customers'],
                 ['quotes',    'payment_term_id', 'quotes'],

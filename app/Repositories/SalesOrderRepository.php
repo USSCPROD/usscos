@@ -104,6 +104,10 @@ class SalesOrderRepository
                    -- is even a question, and the carrier's name to show once locked.
                    COALESCE(sv.ship_mode, 'other') AS ship_mode,
                    fc.name AS freight_carrier_name,
+                   -- One field, not two: Terms and Payment type were merged on 3 Dec 2026
+                   -- and payment_terms is the list behind it (Admin > Payment Type).
+                   pt.name AS payment_term_name,
+                   COALESCE(pt.is_credit_card, 0) AS payment_is_card,
                    tr.name AS tax_rate_name, tr.rate AS tax_rate_pct,
                    cm.message AS customer_message,
                    u.first_name AS rep_first, u.last_name AS rep_last,
@@ -112,6 +116,7 @@ class SalesOrderRepository
             FROM sales_orders so
             JOIN customers c ON c.id = so.customer_id
             LEFT JOIN ship_via sv ON sv.id = so.ship_via_id
+            LEFT JOIN payment_terms pt ON pt.id = so.payment_term_id
             LEFT JOIN freight_carriers fc ON fc.id = so.freight_carrier_id
             LEFT JOIN tax_rates tr ON tr.id = so.tax_rate_id
             LEFT JOIN customer_messages cm ON cm.id = so.customer_message_id
@@ -192,7 +197,7 @@ class SalesOrderRepository
         // NULL means nobody recorded how this order is being paid for. Left alone on
         // purpose: 80 of the orders already in the system have no answer, and guessing
         // one would send a card gate after orders nobody ever called a card order.
-        ':payment_type'              => null,
+        ':payment_term_id'           => null,
         ':priority'                  => 'normal',
         ':requested_ship_date'       => null,
         ':po_number'                 => null,
@@ -262,7 +267,7 @@ class SalesOrderRepository
                  subtotal, discount_amount, tax_amount, total_amount,
                  memo, internal_notes,
                  shortage_decision, shortage_decided_by, shortage_decided_at, shortage_note,
-                 payment_type,
+                 payment_term_id,
                  channel, channel_reference, marketplace_tax_collected,
                  marketplace_fee, marketplace_fee_source)
             VALUES
@@ -273,7 +278,7 @@ class SalesOrderRepository
                  :subtotal, :discount_amount, :tax_amount, :total_amount,
                  :memo, :internal_notes,
                  :shortage_decision, :shortage_decided_by, :shortage_decided_at, :shortage_note,
-                 :payment_type,
+                 :payment_term_id,
                  :channel, :channel_reference, :marketplace_tax_collected,
                  :marketplace_fee, :marketplace_fee_source)
         ");
@@ -301,7 +306,7 @@ class SalesOrderRepository
                 shortage_decided_by = :shortage_decided_by,
                 shortage_decided_at = :shortage_decided_at,
                 shortage_note       = :shortage_note,
-                payment_type        = :payment_type,
+                payment_term_id     = :payment_term_id,
                 created_by          = :created_by,
                 order_date          = :order_date,
                 requested_ship_date = :requested_ship_date,
@@ -978,7 +983,9 @@ class SalesOrderRepository
                           AND COALESCE(p.qty_on_hand, 0) < li.qty_ordered
                          THEN 1 ELSE 0 END) AS lines_tight,
 
-                   so.payment_type,
+                   so.payment_term_id,
+                   pt.name           AS payment_term_name,
+                   COALESCE(pt.is_credit_card, 0) AS payment_is_card,
                    -- Taken from the payments table, not so.payment_amount: that column is
                    -- one payment's worth and this order may have been part paid twice.
                    (SELECT COALESCE(SUM(pay.amount), 0)
@@ -987,6 +994,7 @@ class SalesOrderRepository
             FROM sales_orders so
             JOIN customers c      ON c.id = so.customer_id
             LEFT JOIN ship_via sv ON sv.id = so.ship_via_id
+            LEFT JOIN payment_terms pt ON pt.id = so.payment_term_id
             LEFT JOIN sales_order_line_items li ON li.sales_order_id = so.id
             LEFT JOIN products p  ON p.id = li.product_id
             WHERE so.approved_at IS NULL

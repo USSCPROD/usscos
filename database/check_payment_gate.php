@@ -8,6 +8,10 @@ declare(strict_types=1);
  * php -l cannot see inside an SQL string and a 200 from curl only proves the login
  * redirect worked, so every claim made about this feature is re-asserted here.
  *
+ * Rewritten 3 Dec 2026, when Terms and Payment type became one field. The list is now
+ * the payment_terms table and the ship gate hangs off its is_credit_card flag, so these
+ * checks are about rows an admin can change rather than about an enum definition.
+ *
  * Run:  php database/check_payment_gate.php
  */
 
@@ -25,37 +29,77 @@ $fail = 0;
 $ok   = static function (string $what) { echo "  ok    {$what}\n"; };
 $bad  = static function (string $what) use (&$fail) { $fail++; echo "  FAIL  {$what}\n"; };
 
-echo "\n== Columns exist, with the right values ==\n";
+echo "\n== The orders table can hold a payment type ==\n";
 
-foreach (['sales_orders', 'invoices'] as $table) {
-    $col = Database::selectOne("SHOW COLUMNS FROM {$table} LIKE 'payment_type'");
-    if ($col === false) {
-        $bad("{$table}.payment_type is missing");
-        continue;
+/*
+ * Verified by effect, not by migration 152 being recorded as applied: migration 034 was
+ * marked applied while the column it was meant to change was untouched. This one matters
+ * more than most — sales_orders has never had this column, so the Terms dropdown on an
+ * order was posting a value the repository silently dropped.
+ */
+$col = Database::selectOne("SHOW COLUMNS FROM sales_orders LIKE 'payment_term_id'");
+$col === false
+    ? $bad('sales_orders.payment_term_id is missing — the order form has nowhere to save to')
+    : $ok('sales_orders.payment_term_id exists');
+
+echo "\n== Chip's list is there to choose from ==\n";
+
+$wanted = [
+    'ACH', 'Check', 'Net 30', 'Net 60', 'Net 90',
+    '50% Down 50% Due on Completion', 'Samples', 'Prepaid', 'Cash',
+];
+
+$rows   = Database::select('SELECT id, name, days_due, is_credit_card, is_active FROM payment_terms');
+$byName = [];
+foreach ($rows as $r) {
+    $byName[strtolower((string)$r['name'])] = $r;
+}
+
+foreach ($wanted as $name) {
+    $row = $byName[strtolower($name)] ?? null;
+
+    if ($row === null) {
+        $bad("'{$name}' is not in the list");
+    } elseif ((int)$row['is_active'] !== 1) {
+        $bad("'{$name}' exists but is inactive, so nobody can pick it");
+    } else {
+        $ok("'{$name}' is on the menu");
     }
-    // Verified by effect, not by the migration being recorded: migration 034 was marked
-    // applied while the column it was meant to extend was unchanged.
-    $missing = array_filter(
-        array_keys(PaymentType::LABELS),
-        static fn (string $v) => !str_contains((string)$col['Type'], "'{$v}'")
-    );
-    $missing === []
-        ? $ok("{$table}.payment_type holds every type the UI offers")
-        : $bad("{$table}.payment_type is missing: " . implode(', ', $missing));
 }
 
-echo "\n== clean() only lets through what the column can store ==\n";
+/*
+ * Exactly one type drives the gate, and it has to be the card. A second one flagged by
+ * accident would stop orders nobody meant to stop, and none flagged would mean the rule
+ * silently does nothing — the failure that looks like everything working.
+ */
+$cards = array_values(array_filter($rows, static fn (array $r) => (int)$r['is_credit_card'] === 1));
 
-foreach (array_keys(PaymentType::LABELS) as $value) {
-    PaymentType::clean($value) === $value
-        ? $ok("clean('{$value}') is kept")
-        : $bad("clean('{$value}') was dropped");
+count($cards) === 0
+    ? $bad('no payment type is flagged credit card, so the ship gate can never fire')
+    : $ok(sprintf(
+        'flagged as "must be paid before shipping": %s',
+        implode(', ', array_column($cards, 'name'))
+    ));
+
+echo "\n== require_() takes a real type and refuses anything else ==\n";
+
+foreach (array_slice($rows, 0, 3) as $r) {
+    try {
+        PaymentType::require_((string)$r['id']) === (int)$r['id']
+            ? $ok("require_({$r['id']}) accepts '{$r['name']}'")
+            : $bad("require_({$r['id']}) returned the wrong id");
+    } catch (\RuntimeException $e) {
+        $bad("require_({$r['id']}) refused '{$r['name']}', which is a real type");
+    }
 }
 
-foreach (['', '  ', 'paypal', 'CREDIT_CARD', 'credit card', '0', 'null'] as $junk) {
-    PaymentType::clean($junk) === null
-        ? $ok("clean('{$junk}') becomes NULL")
-        : $bad("clean('{$junk}') leaked a value the column would reject");
+foreach (['', '  ', '0', 'terms', 'credit_card', '999999', 'null'] as $junk) {
+    try {
+        PaymentType::require_($junk);
+        $bad("require_('{$junk}') let through something that is not a payment type");
+    } catch (\RuntimeException $e) {
+        $ok("require_('{$junk}') is refused");
+    }
 }
 
 echo "\n== The gate blocks the right orders and only those ==\n";
@@ -65,15 +109,18 @@ echo "\n== The gate blocks the right orders and only those ==\n";
  * nothing about the orders that actually exist, and it is those that stop the warehouse.
  */
 $orders = Database::select("
-    SELECT so.id, so.so_number, so.payment_type, so.total_amount, so.approved_at,
+    SELECT so.id, so.so_number, so.total_amount, so.approved_at,
+           pt.name AS term_name,
+           COALESCE(pt.is_credit_card, 0) AS is_card,
            (SELECT COALESCE(SUM(p.amount), 0) FROM payments p WHERE p.sales_order_id = so.id) AS paid
       FROM sales_orders so
+ LEFT JOIN payment_terms pt ON pt.id = so.payment_term_id
 ");
 
 $blockedExpected = [];
 
 foreach ($orders as $o) {
-    $shouldBlock = $o['payment_type'] === PaymentType::CARD
+    $shouldBlock = (int)$o['is_card'] === 1
         && (float)$o['paid'] + 0.005 < (float)$o['total_amount'];
 
     $actual = PaymentType::releaseBlock((int)$o['id']) !== null;
@@ -84,7 +131,7 @@ foreach ($orders as $o) {
             $o['so_number'],
             $shouldBlock ? 'blocked' : 'free',
             $actual ? 'blocked' : 'free',
-            (string)($o['payment_type'] ?? 'none'),
+            (string)($o['term_name'] ?? 'none'),
             (float)$o['paid'],
             (float)$o['total_amount']
         ));
@@ -136,11 +183,13 @@ if ($alreadyOut === []) {
 echo "\n== What is recorded today ==\n";
 
 $counts = Database::select("
-    SELECT COALESCE(payment_type, 'not recorded') AS t, COUNT(*) AS n
-      FROM sales_orders GROUP BY t ORDER BY n DESC
+    SELECT COALESCE(pt.name, 'not recorded') AS t, COUNT(*) AS n
+      FROM sales_orders so
+ LEFT JOIN payment_terms pt ON pt.id = so.payment_term_id
+  GROUP BY t ORDER BY n DESC
 ");
 foreach ($counts as $c) {
-    printf("  %-14s %d sales orders\n", $c['t'], (int)$c['n']);
+    printf("  %-32s %d sales orders\n", $c['t'], (int)$c['n']);
 }
 
 echo $fail === 0

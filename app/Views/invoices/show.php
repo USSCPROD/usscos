@@ -251,32 +251,21 @@ function invReadBox(): string {
                     <input type="date" name="invoice_date" id="invDate" value="<?= e($inv['invoice_date']) ?>" required style="<?= invInp() ?>;margin-bottom:.75rem">
                     <div style="<?= invLbl() ?>">Due Date</div>
                     <input type="date" name="due_date" id="dueDate" value="<?= e($inv['due_date']) ?>" required style="<?= invInp() ?>;margin-bottom:.75rem">
-                    <div style="<?= invLbl() ?>">Terms</div>
+                    <?php /* One field, not two: merged 3 Dec 2026. Admin > Payment Type
+                             is the list. */ ?>
+                    <div style="<?= invLbl() ?>">Payment Type</div>
                     <select name="payment_term_id" id="termSelect" style="<?= invInp() ?>">
                         <option value="">— None —</option>
                         <?php foreach ($payment_terms as $pt): ?>
                             <option value="<?= (int)$pt['id'] ?>" <?= (int)($inv['payment_term_id'] ?? 0) === (int)$pt['id'] ? 'selected' : '' ?>><?= e($pt['name']) ?></option>
                         <?php endforeach; ?>
                     </select>
-                    <?php /* Terms say WHEN, this says BY WHAT. Carried from the sales
-                             order where there was one. */ ?>
-                    <div style="<?= invLbl() ?>;margin-top:.75rem">Payment type</div>
-                    <select name="payment_type" style="<?= invInp() ?>">
-                        <option value="">— Not recorded —</option>
-                        <?php foreach (\App\Services\PaymentType::LABELS as $ptKey => $ptLabel): ?>
-                            <option value="<?= $ptKey ?>" <?= (string)($inv['payment_type'] ?? '') === $ptKey ? 'selected' : '' ?>><?= e($ptLabel) ?></option>
-                        <?php endforeach; ?>
-                    </select>
                 <?php else: ?>
                     <div style="<?= invReadBox() ?>;margin-bottom:.75rem"><?= date('M j, Y', strtotime($inv['invoice_date'])) ?></div>
                     <div style="<?= invLbl() ?>">Due Date</div>
                     <div style="<?= invReadBox() ?>;margin-bottom:.75rem;<?= $inv['status'] === 'overdue' ? 'color:#dc2626;font-weight:600' : '' ?>"><?= date('M j, Y', strtotime($inv['due_date'])) ?></div>
-                    <?php if ($inv['payment_term_name'] ?? ''): ?>
-                        <div style="<?= invLbl() ?>">Terms</div>
-                        <div style="<?= invReadBox() ?>"><?= e($inv['payment_term_name']) ?></div>
-                    <?php endif; ?>
-                    <div style="<?= invLbl() ?>;margin-top:.75rem">Payment type</div>
-                    <div style="<?= invReadBox() ?>"><?= e(\App\Services\PaymentType::label($inv['payment_type'] ?? null)) ?></div>
+                    <div style="<?= invLbl() ?>">Payment Type</div>
+                    <div style="<?= invReadBox() ?>"><?= e($inv['payment_term_name'] ?? 'Not recorded') ?></div>
                 <?php endif; ?>
             </td>
 

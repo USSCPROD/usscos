@@ -634,16 +634,16 @@ $shortageOpen     = ($shortLines !== [] || $benchShort);
                  */ ?>
                 <?php $soPayBlock = \App\Services\PaymentType::releaseBlock((int)$so['id']); ?>
                 <div style="margin-top:.6rem">
-                    <div style="<?= soLbl() ?>">Payment type <span style="color:#b91c1c">*</span></div>
+                    <div style="<?= soLbl() ?>">Payment Type <span style="color:#b91c1c">*</span></div>
                     <?php if (!$isLocked): ?>
-                        <select name="payment_type" required style="<?= soInp() ?>">
-                            <option value="">— Not recorded —</option>
-                            <?php foreach (\App\Services\PaymentType::LABELS as $ptKey => $ptLabel): ?>
-                                <option value="<?= $ptKey ?>" <?= (string)($so['payment_type'] ?? '') === $ptKey ? 'selected' : '' ?>><?= e($ptLabel) ?></option>
+                        <select name="payment_term_id" required style="<?= soInp() ?>">
+                            <option value="">— Select —</option>
+                            <?php foreach ($payment_terms as $pt): ?>
+                                <option value="<?= (int)$pt['id'] ?>" <?= (int)($so['payment_term_id'] ?? 0) === (int)$pt['id'] ? 'selected' : '' ?>><?= e($pt['name']) ?></option>
                             <?php endforeach; ?>
                         </select>
                     <?php else: ?>
-                        <div style="<?= soRO() ?>"><?= e(\App\Services\PaymentType::label($so['payment_type'] ?? null)) ?></div>
+                        <div style="<?= soRO() ?>"><?= e($so['payment_term_name'] ?? 'Not recorded') ?></div>
                     <?php endif; ?>
                     <?php if ($soPayBlock !== null): ?>
                         <div style="margin-top:.4rem;padding:.5rem .65rem;background:#fef2f2;border:1px solid #fca5a5;

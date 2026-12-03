@@ -171,7 +171,7 @@ $prio = [
                          * payment or a change of payment type on the order — so the row
                          * links to the order rather than offering a dead button.
                          */
-                        $payUnpaid = ($o['payment_type'] ?? '') === \App\Services\PaymentType::CARD
+                        $payUnpaid = (int)($o['payment_is_card'] ?? 0) === 1
                             && (float)($o['paid_amount'] ?? 0) + 0.005 < (float)$o['total_amount'];
                         ?>
                         <?php if ($payUnpaid): ?>

@@ -403,7 +403,7 @@ class AdminController extends Controller
     public function paymentTerms(Request $request, Response $response): Response
     {
         return $this->view('admin.payment_terms', [
-            'title' => 'Payment Terms — Admin',
+            'title' => 'Payment Type — Admin',
             'items' => $this->repo->allPaymentTerms(),
             'refCounts' => $this->repo->entityReferenceCounts('payment-terms'),
         ]);
@@ -411,13 +411,13 @@ class AdminController extends Controller
 
     public function paymentTermsCreate(Request $request, Response $response): Response
     {
-        return $this->view('admin.payment_terms_form', ['title' => 'Add Payment Term', 'item' => null]);
+        return $this->view('admin.payment_terms_form', ['title' => 'Add Payment Type', 'item' => null]);
     }
 
     public function paymentTermsStore(Request $request, Response $response): Response
     {
         $this->repo->insertPaymentTerm($_POST);
-        Session::flash('success', 'Payment term saved.');
+        Session::flash('success', 'Payment type saved.');
         return $response->redirect('/admin/payment-terms');
     }
 
@@ -425,13 +425,13 @@ class AdminController extends Controller
     {
         $item = $this->repo->findPaymentTerm((int)$id);
         if (!$item) return $this->view('errors.404', ['title' => 'Not Found'], 404);
-        return $this->view('admin.payment_terms_form', ['title' => 'Edit Payment Term', 'item' => $item]);
+        return $this->view('admin.payment_terms_form', ['title' => 'Edit Payment Type', 'item' => $item]);
     }
 
     public function paymentTermsUpdate(Request $request, Response $response, string $id = '0'): Response
     {
         $this->repo->updatePaymentTerm((int)$id, $_POST);
-        Session::flash('success', 'Payment term updated.');
+        Session::flash('success', 'Payment type updated.');
         return $response->redirect('/admin/payment-terms');
     }
 

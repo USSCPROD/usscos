@@ -217,7 +217,7 @@ foreach ($line_items as $li) {
         </tr>
     </table>
 
-    <!-- ── Meta row: PO · Terms · Rep · Processed By · Ship Via ──────────── -->
+    <!-- ── Meta row: PO · Payment Type · Rep · Processed By · Ship Via ───── -->
     <table style="width:100%;border-collapse:collapse;border-bottom:2px solid #d1d5db;background:#f8f9fb;table-layout:fixed">
         <tr>
             <td style="padding:.85rem 1.25rem;border-right:1px solid #d1d5db;vertical-align:top;width:20%">
@@ -225,31 +225,16 @@ foreach ($line_items as $li) {
                 <input type="text" name="po_number" value="<?= e($so['po_number'] ?? '') ?>" maxlength="100" style="<?= soInpStyle2('inp') ?>">
             </td>
             <td style="padding:.85rem 1.25rem;border-right:1px solid #d1d5db;vertical-align:top;width:20%">
-                <div style="<?= soInpStyle2('lbl') ?>">Terms</div>
-                <select name="payment_term_id" style="<?= soInpStyle2('inp') ?>">
+                <?php /* One field, not two: Terms and Payment type merged 3 Dec 2026.
+                         The list is payment_terms, editable at Admin > Payment Type, and
+                         a type flagged there as credit card cannot ship until it is paid. */ ?>
+                <div style="<?= soInpStyle2('lbl') ?>">Payment Type <span style="color:#b91c1c">*</span></div>
+                <select name="payment_term_id" required style="<?= soInpStyle2('inp') ?>">
                     <option value="">— Select —</option>
                     <?php foreach ($payment_terms as $pt): ?>
                         <option value="<?= (int)$pt['id'] ?>" <?= (int)($so['payment_term_id'] ?? 0) === (int)$pt['id'] ? 'selected' : '' ?>><?= e($pt['name']) ?></option>
                     <?php endforeach; ?>
                 </select>
-
-                <?php /*
-                 * How this order is being paid for. Chip, 2 Dec 2026: every order and invoice
-                 * needs it on the face of the document, and a credit card order cannot go to
-                 * shipping until the money is in.
-                 *
-                 * Not the same thing as Terms above: terms are when payment is due, this is by
-                 * what means. An order can be on Net 30 and settled by ACH.
-                 */ ?>
-                <div style="margin-top:.6rem">
-                    <div style="<?= soInpStyle2('lbl') ?>">Payment type <span style="color:#b91c1c">*</span></div>
-                    <select name="payment_type" required style="<?= soInpStyle2('inp') ?>">
-                        <option value="">— Not recorded —</option>
-                        <?php foreach (\App\Services\PaymentType::LABELS as $ptKey => $ptLabel): ?>
-                            <option value="<?= $ptKey ?>" <?= (string)($so['payment_type'] ?? '') === $ptKey ? 'selected' : '' ?>><?= e($ptLabel) ?></option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
             </td>
             <td style="padding:.85rem 1.25rem;border-right:1px solid #d1d5db;vertical-align:top;width:20%">
                 <div style="<?= soInpStyle2('lbl') ?>">Rep</div>

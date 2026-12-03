@@ -14,7 +14,7 @@
             <?php adminCard('Ship Via', 'Shipping methods used on Sales Orders and Invoices.', '/admin/ship-via'); ?>
         </td>
         <td style="padding:.5rem">
-            <?php adminCard('Payment Terms', 'Net 30, Net 60, Due on Receipt, Credit Card, etc.', '/admin/payment-terms'); ?>
+            <?php adminCard('Payment Type', 'Net 30, ACH, Check, Credit Card, Prepaid, Samples, etc.', '/admin/payment-terms'); ?>
         </td>
         <td style="padding:.5rem">
             <?php adminCard('Tax Rates', 'State and county tax rates applied to invoice line items.', '/admin/tax-rates'); ?>

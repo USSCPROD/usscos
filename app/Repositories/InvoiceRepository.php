@@ -153,7 +153,6 @@ class InvoiceRepository
                 invoice_date     = :invoice_date,
                 due_date         = :due_date,
                 payment_term_id  = :payment_term_id,
-                payment_type     = :payment_type,
                 rep_id           = :rep_id,
                 ship_date        = :ship_date,
                 tracking_number  = :tracking_number,
@@ -173,7 +172,6 @@ class InvoiceRepository
             ':invoice_date'   => $data['invoice_date'],
             ':due_date'       => $data['due_date'],
             ':payment_term_id'=> $data['payment_term_id'] ?: null,
-            ':payment_type'   => \App\Services\PaymentType::clean($data['payment_type'] ?? null),
             ':rep_id'         => $data['rep_id']          ?: null,
             ':ship_date'      => ($data['ship_date'] ?? '') ?: null,
             ':tracking_number'=> ($data['tracking_number'] ?? '') ?: null,
@@ -332,14 +330,14 @@ class InvoiceRepository
         $stmt = $this->pdo->prepare("
             INSERT INTO invoices
                 (customer_id, sales_order_id, invoice_number, po_number, invoice_type, credits_invoice_id, status,
-                 invoice_date, due_date, payment_term_id, payment_type,
+                 invoice_date, due_date, payment_term_id,
                  subtotal, discount_amount, tax_amount, total_amount, balance_due,
                  ship_date, ship_via, tracking_number, ship_address_1, ship_address_2,
                  ship_city, ship_state, ship_zip,
                  memo, internal_notes, created_by, rep_id)
             VALUES
                 (:customer_id, :sales_order_id, :invoice_number, :po_number, :invoice_type, :credits_invoice_id, :status,
-                 :invoice_date, :due_date, :payment_term_id, :payment_type,
+                 :invoice_date, :due_date, :payment_term_id,
                  :subtotal, :discount_amount, :tax_amount, :total_amount, :balance_due,
                  :ship_date, :ship_via, :tracking_number, :ship_address_1, :ship_address_2,
                  :ship_city, :ship_state, :ship_zip,
@@ -354,10 +352,6 @@ class InvoiceRepository
         // draft is none of them. It reported 'No open invoices' on an unpaid bill.
         $data += [
             ':invoice_type'        => 'invoice',
-            // Carried from the sales order by the callers that have one. NULL where
-            // nobody said, which is honest: an invoice typed from scratch for an
-            // account customer has no agreed method until somebody records one.
-            ':payment_type'        => null,
             ':credits_invoice_id'  => null,
             ':status'              => 'pending',
         ];

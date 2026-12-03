@@ -10,75 +10,85 @@ use App\Core\Database;
  * How an order is being paid for, and whether that lets it go to the warehouse.
  *
  * Chip, 2 Dec 2026: "Sales Orders that are credit card can not go to shipping until paid."
+ * Chip, 3 Dec 2026: "We want to delete terms and add under payment types ACH, Check,
+ * Net 30, Net 60, Net 90, 50% Down 50% Due on Completion, Samples, Prepaid, Cash."
  *
- * The rule is narrow on purpose. A trade customer on account ships and is billed — that
- * is the whole point of having an account. A card is different: the money is supposed to
- * be there before the goods leave, and an unpaid card order that reaches the floor is one
- * that ships and then has to be chased.
+ * So there is one question on the order, not two. This used to be an enum of payment
+ * methods sitting under a separate Terms dropdown, which is a distinction that reads well
+ * on paper and falls apart at the keyboard: the person taking the order has one answer,
+ * and asking twice gets it recorded two different ways rather than twice as precisely.
  *
- * Nothing here guesses. An order with no payment type recorded is NOT treated as a card,
- * because 80 of the orders in the system have no answer and blocking them all would stop
- * the business rather than protect it.
+ * The single list is the payment_terms table, because that is the one an admin can edit
+ * without a deployment. Admin > Payment Type is the same screen under its true name.
+ *
+ * The ship gate hangs off that table's is_credit_card flag, which predates all of this.
+ * Nothing here guesses: an order with no payment type recorded is NOT treated as a card.
+ * Most of the imported orders have no answer, and blocking them all would stop the
+ * business rather than protect it.
  */
 final class PaymentType
 {
-    /** What a person reads, in the order they would scan a list. */
-    public const LABELS = [
-        'terms'       => 'On account (terms)',
-        'credit_card' => 'Credit card',
-        'check'       => 'Check',
-        'ach'         => 'ACH / bank transfer',
-        'wire'        => 'Wire',
-        'cash'        => 'Cash',
-        'other'       => 'Other',
-    ];
-
-    /** The one type that has to be paid before the goods move. */
-    public const CARD = 'credit_card';
-
     /** Rounding slack, so a cent of float does not hold a shipment. */
     private const EPSILON = 0.005;
 
-    /** A valid stored value, or null. Anything unrecognised becomes null, not a default. */
-    public static function clean(?string $value): ?string
+    /** One payment type row, active or not. Null when the id is not a real one. */
+    public static function find(?int $id): ?array
     {
-        $value = trim((string)$value);
+        if ($id === null || $id <= 0) {
+            return null;
+        }
 
-        return isset(self::LABELS[$value]) ? $value : null;
+        $row = Database::selectOne('SELECT * FROM payment_terms WHERE id = ?', [$id]);
+
+        return $row === false ? null : $row;
     }
 
     /**
-     * The value to store, or a refusal when nobody chose one.
+     * The id to store, or a refusal when nobody chose one.
      *
      * Chip, 2 Dec 2026: the field is required. The forms mark it required, which stops
-     * every ordinary save, and this is the backstop for the ways round that — a stale
-     * tab open since before the change, a browser that ignores the attribute, anything
+     * every ordinary save; this is the backstop for the ways round that — a stale tab
+     * open since before the change, a browser that ignores the attribute, anything
      * posting directly.
      *
-     * Existing orders are not touched. 80 of them have no payment type and nothing here
-     * goes looking for them; they are asked the question the next time somebody saves
-     * one, which is the only moment there is a person present who knows the answer.
+     * An inactive type is accepted, deliberately. Editing an order placed on a type that
+     * has since been retired must not fail on a question nobody is being asked; the
+     * dropdown only offers the active ones, so this can only come up on an old order.
+     *
+     * Existing orders are not touched. Nothing goes looking for the ones with no payment
+     * type: they are asked the next time somebody saves one, which is the only moment
+     * there is a person present who knows the answer.
      *
      * @throws \RuntimeException when nothing usable was chosen.
      */
-    public static function require_(?string $value): string
+    public static function require_(mixed $value): int
     {
-        $clean = self::clean($value);
+        $id = (int)$value;
 
-        if ($clean === null) {
-            throw new \RuntimeException(
-                'Choose a payment type before saving — it is how this order gets paid for, '
-                . 'and shipping needs it to know whether the goods can leave.'
-            );
+        if ($id > 0 && self::find($id) !== null) {
+            return $id;
         }
 
-        return $clean;
+        throw new \RuntimeException(
+            'Choose a payment type before saving — it is how this order gets paid for, '
+            . 'and shipping needs it to know whether the goods can leave.'
+        );
     }
 
     /** What to show. Says so plainly when nobody has recorded one. */
-    public static function label(?string $value): string
+    public static function label(?int $id): string
     {
-        return self::LABELS[(string)$value] ?? 'Not recorded';
+        $row = self::find($id);
+
+        return $row === null ? 'Not recorded' : (string)$row['name'];
+    }
+
+    /** Whether this type is one that has to be paid before the goods move. */
+    public static function isCard(?int $id): bool
+    {
+        $row = self::find($id);
+
+        return $row !== null && (int)$row['is_credit_card'] === 1;
     }
 
     /**
@@ -107,11 +117,14 @@ final class PaymentType
     public static function releaseBlock(int $salesOrderId): ?string
     {
         $order = Database::selectOne(
-            'SELECT payment_type, total_amount FROM sales_orders WHERE id = ?',
+            'SELECT so.total_amount, pt.name, pt.is_credit_card
+               FROM sales_orders so
+          LEFT JOIN payment_terms pt ON pt.id = so.payment_term_id
+              WHERE so.id = ?',
             [$salesOrderId]
         );
 
-        if ($order === false || $order['payment_type'] !== self::CARD) {
+        if ($order === false || (int)($order['is_credit_card'] ?? 0) !== 1) {
             return null;
         }
 
@@ -163,6 +176,7 @@ final class PaymentType
         $rows = Database::select(
             "SELECT so.id
                FROM sales_orders so
+               JOIN payment_terms pt ON pt.id = so.payment_term_id AND pt.is_credit_card = 1
           LEFT JOIN (
                      SELECT sales_order_id, SUM(amount) AS paid
                        FROM payments
@@ -170,7 +184,6 @@ final class PaymentType
                    GROUP BY sales_order_id
                     ) p ON p.sales_order_id = so.id
               WHERE so.id IN ({$placeholders})
-                AND so.payment_type = '" . self::CARD . "'
                 AND COALESCE(p.paid, 0) + " . self::EPSILON . " < so.total_amount",
             $ids
         );

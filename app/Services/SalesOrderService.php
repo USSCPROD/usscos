@@ -197,7 +197,11 @@ class SalesOrderService
             ':internal_notes'     => ($post['internal_notes'] ?? '') ?: null,
             // What was agreed, not what has arrived. payment_method is the other one and
             // is written only when money is taken.
-            ':payment_type'       => \App\Services\PaymentType::require_($post['payment_type'] ?? null),
+            //
+            // One field since 3 Dec 2026: the Terms dropdown and the Payment type
+            // dropdown are the same question and are now the same list, the one an
+            // admin can edit at Admin > Payment Type.
+            ':payment_term_id'    => \App\Services\PaymentType::require_($post['payment_term_id'] ?? null),
             ...$this->shortageFields($post, $userId),
             ...$this->channelFields($post),
         ]);
@@ -290,7 +294,7 @@ class SalesOrderService
             ':total_amount'       => $totals['total'],
             ':memo'               => ($post['memo'] ?? '') ?: null,
             ':internal_notes'     => ($post['internal_notes'] ?? '') ?: null,
-            ':payment_type'       => \App\Services\PaymentType::require_($post['payment_type'] ?? null),
+            ':payment_term_id'    => \App\Services\PaymentType::require_($post['payment_term_id'] ?? null),
             // The existing answer is passed in so an unrelated edit does not re-date a
             // promise that has not changed.
             ...$this->shortageFields(

@@ -30,6 +30,33 @@ class InvoiceService extends Service
         $this->tax          = new TaxService();
     }
 
+    /**
+     * The payment type this invoice inherits, and how many days that allows.
+     *
+     * The order's own answer wins over the customer's default. Before 3 Dec 2026 the
+     * order had nowhere to keep one — the Terms dropdown on a sales order posted a value
+     * the repository never wrote — so every invoice fell back to whatever the customer
+     * record said, and an order deliberately taken on different terms was billed on the
+     * customer's. Now the field is asked for and required at order entry, so it is the
+     * one the person taking the order actually agreed.
+     *
+     * @param  array|null $fallback the customer's term, used when the order has none
+     * @return array{id:?int,days_due:int}
+     */
+    private function termForOrder(array $so, ?array $fallback): array
+    {
+        $onOrder = \App\Services\PaymentType::find(
+            isset($so['payment_term_id']) ? (int)$so['payment_term_id'] : null
+        );
+
+        $row = $onOrder ?? $fallback;
+
+        return [
+            'id'       => !empty($row['id']) ? (int)$row['id'] : null,
+            'days_due' => (int)($row['days_due'] ?? 0),
+        ];
+    }
+
     /** Called inside the fulfillment transaction. Billing never moves physical stock. */
     public function createFulfillmentInvoice(array $so, array $term, array $lines, int $userId): int
     {
@@ -37,18 +64,18 @@ class InvoiceService extends Service
             throw new \LogicException('Fulfillment billing requires a transaction.');
         }
         $date = date('Y-m-d');
+        $term = $this->termForOrder($so, $term);
         $invoiceId = $this->invoices->insert([
             ':customer_id'=>(int)$so['customer_id'], ':sales_order_id'=>(int)$so['id'],
             ':invoice_number'=>$this->invoices->nextInvoiceNumber(), ':po_number'=>$so['po_number'] ?: null,
             ':invoice_date'=>$date, ':due_date'=>date('Y-m-d',strtotime($date.' +'.(int)$term['days_due'].' days')),
-            ':payment_term_id'=>(int)$term['id'], ':ship_date'=>$so['fulfillment_ship_date'], ':tracking_number'=>null,
+            ':payment_term_id'=>$term['id'], ':ship_date'=>$so['fulfillment_ship_date'], ':tracking_number'=>null,
             ':ship_via'=>$so['fulfillment_methods'], ':ship_address_1'=>$so['ship_address_1'] ?: null,
             ':ship_address_2'=>$so['ship_address_2'] ?: null, ':ship_city'=>$so['ship_city'] ?: null,
             ':ship_state'=>$so['ship_state'] ?: null, ':ship_zip'=>$so['ship_zip'] ?: null,
             ':subtotal'=>0, ':discount_amount'=>0, ':tax_amount'=>0, ':total_amount'=>0, ':balance_due'=>0,
             ':memo'=>$so['memo'] ?: null, ':internal_notes'=>$so['internal_notes'] ?: null,
             ':created_by'=>$userId, ':rep_id'=>$so['rep_id'] ?: null,
-            ':payment_type'=>\App\Services\PaymentType::clean($so['payment_type'] ?? null),
         ]);
         $this->invoices->replaceLineItems($invoiceId,$lines);
         $this->applyTax($invoiceId,$lines,[
@@ -147,7 +174,6 @@ class InvoiceService extends Service
             ':internal_notes'   => ($post['internal_notes'] ?? '') ?: null,
             ':created_by'       => $userId,
             ':rep_id'           => ($post['rep_id'] ?? '') !== '' ? (int)$post['rep_id'] : null,
-            ':payment_type'     => \App\Services\PaymentType::clean($post['payment_type'] ?? null),
         ]);
 
         $this->invoices->replaceLineItems($invoiceId, $lines);
@@ -246,7 +272,8 @@ class InvoiceService extends Service
              WHERE c.id = ?',
             [(int)$so['customer_id']]
         );
-        $daysDue = (int)($term['days_due'] ?? 0);
+        $term    = $this->termForOrder($so, $term ?: null);
+        $daysDue = $term['days_due'];
         $dueDate = date('Y-m-d', strtotime($invoiceDate . ' +' . $daysDue . ' days'));
 
         $invoiceId = $this->invoices->insert([
@@ -256,7 +283,7 @@ class InvoiceService extends Service
             ':po_number'        => $so['po_number'] ?: null,
             ':invoice_date'     => $invoiceDate,
             ':due_date'         => $dueDate,
-            ':payment_term_id'  => !empty($term['id']) ? (int)$term['id'] : null,
+            ':payment_term_id'  => $term['id'],
             ':ship_date'        => $shipDate,
             ':tracking_number'  => ($post['tracking_number'] ?? '') ?: null,
             ':ship_via'         => ($post['ship_via'] ?? '') ?: ($so['ship_via_name'] ?? null),
@@ -274,10 +301,6 @@ class InvoiceService extends Service
             ':internal_notes'   => $so['internal_notes'] ?: null,
             ':created_by'       => $userId,
             ':rep_id'           => !empty($so['rep_id']) ? (int)$so['rep_id'] : null,
-            // What the order said. The invoice is the document that gets chased for
-            // payment, so it has to carry the agreed method rather than send somebody
-            // back to the order to find it.
-            ':payment_type'     => \App\Services\PaymentType::clean($so['payment_type'] ?? null),
         ]);
 
         // Copy SO line items onto the invoice.
@@ -534,12 +557,6 @@ class InvoiceService extends Service
                 'invoice_date'    => $post['invoice_date']         ?? $invoice['invoice_date'],
                 'due_date'        => $post['due_date']             ?? $invoice['due_date'],
                 'payment_term_id' => ($post['payment_term_id'] ?? '') !== '' ? (int)$post['payment_term_id'] : null,
-                // Absent key keeps what is there. The form always posts the select, so
-                // an empty value really does mean "clear it"; a caller that does not
-                // know about the field must not wipe it.
-                'payment_type'    => array_key_exists('payment_type', $post)
-                    ? $post['payment_type']
-                    : ($invoice['payment_type'] ?? null),
                 'rep_id'          => ($post['rep_id'] ?? '') !== '' ? (int)$post['rep_id'] : null,
                 'ship_date'       => ($post['ship_date'] ?? '') ?: ($invoice['ship_date'] ?? null),
                 'tracking_number' => trim($post['tracking_number'] ?? '') ?: ($invoice['tracking_number'] ?? null),

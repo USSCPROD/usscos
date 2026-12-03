@@ -178,7 +178,7 @@ $currentUser = \App\Core\Auth::user();
         </tr>
     </table>
 
-    <!-- ── Meta row: PO · Terms · Rep · Processed By · Ship Via ──────────── -->
+    <!-- ── Meta row: PO · Payment Type · Rep · Processed By · Ship Via ───── -->
     <table style="width:100%;border-collapse:collapse;border-bottom:2px solid #d1d5db;background:#f8f9fb;table-layout:fixed">
         <tr>
             <td style="padding:.85rem 1.25rem;border-right:1px solid #d1d5db;vertical-align:top;width:20%">
@@ -186,31 +186,22 @@ $currentUser = \App\Core\Auth::user();
                 <input type="text" name="po_number" id="poNumber" maxlength="100" style="<?= soInpStyle() ?>">
             </td>
             <td style="padding:.85rem 1.25rem;border-right:1px solid #d1d5db;vertical-align:top;width:20%">
-                <div style="<?= soLblStyle() ?>">Terms</div>
-                <select name="payment_term_id" id="soTermSelect" style="<?= soInpStyle() ?>">
+                <?php /*
+                 * One field, not two. Chip, 3 Dec 2026: "we have terms and payment type. We
+                 * want to delete terms and add under payment types ACH, Check, Net 30 ...".
+                 *
+                 * Terms-versus-method was a real distinction that nobody keying an order
+                 * needed: they have one answer. The list is the payment_terms table, so it
+                 * can be changed at Admin > Payment Type without a deployment, and a type
+                 * flagged there as credit card is one that cannot ship until it is paid.
+                 */ ?>
+                <div style="<?= soLblStyle() ?>">Payment Type <span style="color:#b91c1c">*</span></div>
+                <select name="payment_term_id" id="soTermSelect" required style="<?= soInpStyle() ?>">
                     <option value="">— Select —</option>
                     <?php foreach ($payment_terms as $pt): ?>
                         <option value="<?= (int)$pt['id'] ?>" <?= (int)$pt['id'] === $defaultTermId ? 'selected' : '' ?>><?= e($pt['name']) ?></option>
                     <?php endforeach; ?>
                 </select>
-
-                <?php /*
-                 * How this order is being paid for. Chip, 2 Dec 2026: every order and invoice
-                 * needs it on the face of the document, and a credit card order cannot go to
-                 * shipping until the money is in.
-                 *
-                 * Not the same thing as Terms above: terms are when payment is due, this is by
-                 * what means. An order can be on Net 30 and settled by ACH.
-                 */ ?>
-                <div style="margin-top:.6rem">
-                    <div style="<?= soLblStyle() ?>">Payment type <span style="color:#b91c1c">*</span></div>
-                    <select name="payment_type" required style="<?= soInpStyle() ?>">
-                        <option value="">— Not recorded —</option>
-                        <?php foreach (\App\Services\PaymentType::LABELS as $ptKey => $ptLabel): ?>
-                            <option value="<?= $ptKey ?>" <?= (string)old('payment_type', '') === $ptKey ? 'selected' : '' ?>><?= e($ptLabel) ?></option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
             </td>
             <td style="padding:.85rem 1.25rem;border-right:1px solid #d1d5db;vertical-align:top;width:20%">
                 <div style="<?= soLblStyle() ?>">Rep</div>

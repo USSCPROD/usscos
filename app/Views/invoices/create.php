@@ -160,7 +160,7 @@ $currentUser = \App\Core\Auth::user();
         </tr>
     </table>
 
-    <!-- ── Meta row: PO · Terms · Rep · Created By · Ship Via ────────────── -->
+    <!-- ── Meta row: PO · Payment Type · Rep · Created By · Ship Via ────── -->
     <table style="width:100%;border-collapse:collapse;border-bottom:2px solid #d1d5db;background:#f8f9fb;table-layout:fixed">
         <tr>
             <td style="padding:.85rem 1.25rem;border-right:1px solid #d1d5db;vertical-align:top;width:20%">
@@ -168,8 +168,10 @@ $currentUser = \App\Core\Auth::user();
                 <input type="text" name="po_number" maxlength="100" value="<?= $isPrefill ? e($prefill_so['po_number'] ?? '') : '' ?>" style="<?= invInpStyle() ?>">
             </td>
             <td style="padding:.85rem 1.25rem;border-right:1px solid #d1d5db;vertical-align:top;width:20%">
-                <div style="<?= invLblStyle() ?>">Terms</div>
-                <select name="payment_term_id" id="termSelect" style="<?= invInpStyle() ?>">
+                <?php /* One field, not two: Terms and Payment type merged 3 Dec 2026.
+                         The list is payment_terms, editable at Admin > Payment Type. */ ?>
+                <div style="<?= invLblStyle() ?>">Payment Type <span style="color:#b91c1c">*</span></div>
+                <select name="payment_term_id" id="termSelect" required style="<?= invInpStyle() ?>">
                     <option value="">— Select —</option>
                     <?php foreach ($payment_terms as $pt):
                         $termSelected = $isPrefill
@@ -177,15 +179,6 @@ $currentUser = \App\Core\Auth::user();
                             : (int)$pt['id'] === $defaultTermId;
                     ?>
                         <option value="<?= (int)$pt['id'] ?>" <?= $termSelected ? 'selected' : '' ?>><?= e($pt['name']) ?></option>
-                    <?php endforeach; ?>
-                </select>
-                <?php /* Prefilled from the sales order when this invoice came from one. */ ?>
-                <div style="<?= invLblStyle() ?>;margin-top:.6rem">Payment type <span style="color:#b91c1c">*</span></div>
-                <select name="payment_type" required style="<?= invInpStyle() ?>">
-                    <option value="">— Not recorded —</option>
-                    <?php $invPayType = $isPrefill ? (string)($prefill_so['payment_type'] ?? '') : ''; ?>
-                    <?php foreach (\App\Services\PaymentType::LABELS as $ptKey => $ptLabel): ?>
-                        <option value="<?= $ptKey ?>" <?= $invPayType === $ptKey ? 'selected' : '' ?>><?= e($ptLabel) ?></option>
                     <?php endforeach; ?>
                 </select>
             </td>
