@@ -54,10 +54,31 @@ class ProofDeskController extends Controller
             array_map(static fn (array $r): string => (string)($r['email_id'] ?? ''), $rows)
         );
 
-        $bounced = [];
-        $silent  = [];
-        $unseen  = [];
-        $done    = [];
+        $buckets = self::sort($rows, $failures);
+
+        return $this->view('proofs.index', [
+            'title'   => 'Proofs out for approval',
+            'bounced' => $buckets['bounced'],
+            'unseen'  => $buckets['unseen'],
+            'silent'  => $buckets['silent'],
+            'done'    => $buckets['done'],
+            'mine'    => $mine !== null,
+        ]);
+    }
+
+    /**
+     * Which bucket each link belongs in, and in what order.
+     *
+     * Static and pure so it can be tested on its own: this is the judgement on the
+     * screen, and getting it wrong means somebody chases the wrong customer or does not
+     * chase the right one.
+     *
+     * @param  array<string, array> $failures keyed by the provider's email_id
+     * @return array{bounced: list<array>, unseen: list<array>, silent: list<array>, done: list<array>}
+     */
+    public static function sort(array $rows, array $failures = []): array
+    {
+        $out = ['bounced' => [], 'unseen' => [], 'silent' => [], 'done' => []];
 
         foreach ($rows as $row) {
             $row['failure'] = $failures[(string)($row['email_id'] ?? '')] ?? null;
@@ -65,31 +86,24 @@ class ProofDeskController extends Controller
             if ($row['failure'] !== null && (int)$row['response_count'] === 0) {
                 // A bounce that was answered anyway is history, not a problem: they got
                 // it some other way. Only an unanswered one needs somebody to act.
-                $bounced[] = $row;
+                $out['bounced'][] = $row;
             } elseif ((int)$row['response_count'] > 0) {
-                $done[] = $row;
+                $out['done'][] = $row;
             } elseif ($row['opened_at'] === null) {
-                $unseen[] = $row;
+                $out['unseen'][] = $row;
             } else {
-                $silent[] = $row;
+                $out['silent'][] = $row;
             }
         }
 
-        // Waiting longest first in both waiting buckets: that is the chase order. The
-        // answered list stays newest first, because there it is a record, not a queue.
+        // Waiting longest first in the three waiting buckets: that is the chase order.
+        // The answered list stays newest first, because there it is a record, not a queue.
         $oldestFirst = static fn (array $a, array $b): int => strcmp((string)$a['sent_at'], (string)$b['sent_at']);
-        usort($unseen, $oldestFirst);
-        usort($silent, $oldestFirst);
-        usort($bounced, $oldestFirst);
+        usort($out['bounced'], $oldestFirst);
+        usort($out['unseen'], $oldestFirst);
+        usort($out['silent'], $oldestFirst);
 
-        return $this->view('proofs.index', [
-            'title'   => 'Proofs out for approval',
-            'bounced' => $bounced,
-            'unseen' => $unseen,
-            'silent' => $silent,
-            'done'   => $done,
-            'mine'   => $mine !== null,
-        ]);
+        return $out;
     }
 
     /**

@@ -183,4 +183,47 @@ $check(!$gate('Bearer ', $secret), 'an empty token is not a token');
 $check(!$gate('Bearer ' . $secret, ''),
     'with nothing configured on our side, nothing is accepted at all');
 
+// ---------------------------------------------------------------- which bucket, and why
+//
+// This is the judgement on the screen. Getting it wrong means somebody chases the wrong
+// customer, or does not chase the right one.
+
+$link = static fn (array $over): array => array_merge([
+    'email_id' => '', 'sent_at' => '2026-12-01 09:00:00', 'opened_at' => null, 'response_count' => 0,
+], $over);
+
+$bounce = ['event' => 'bounce', 'bounce_type' => 'hard'];
+
+$sorted = App\Controllers\ProofDeskController::sort([
+    $link(['id' => 1, 'email_id' => 'bad']),                                   // bounced
+    $link(['id' => 2]),                                                        // never opened
+    $link(['id' => 3, 'opened_at' => '2026-12-02 10:00:00']),                  // opened, silent
+    $link(['id' => 4, 'response_count' => 1, 'opened_at' => '2026-12-02 10:00:00']),
+    $link(['id' => 5, 'email_id' => 'bad', 'response_count' => 1]),            // bounced BUT answered
+], ['bad' => $bounce]);
+
+$ids = static fn (array $rows): array => array_map(static fn (array $r): int => (int)$r['id'], $rows);
+
+$check($ids($sorted['bounced']) === [1], 'a link whose email bounced is one to act on');
+$check($ids($sorted['unseen'])  === [2], 'an unopened one is waiting');
+$check($ids($sorted['silent'])  === [3], 'an opened one with no answer is a nudge');
+$check($ids($sorted['done'])    === [4, 5], 'and an answered one is a record');
+
+// They got it some other way. Chasing a bounce that was already answered is worse than
+// not showing it: it sends somebody after a customer who has already replied.
+$check(!in_array(5, $ids($sorted['bounced']), true),
+    'a bounce that was answered anyway is history, not something to chase');
+
+$check($sorted['bounced'][0]['failure'] === $bounce,
+    "each row carries the provider's own words, so the screen never has to invent them");
+$check($sorted['unseen'][0]['failure'] === null,
+    'and a link with nothing against it says nothing');
+
+// Oldest first is the order you ring people in.
+$order = App\Controllers\ProofDeskController::sort([
+    $link(['id' => 1, 'sent_at' => '2026-12-02 09:00:00']),
+    $link(['id' => 2, 'sent_at' => '2026-11-20 09:00:00']),
+]);
+$check($ids($order['unseen']) === [2, 1], 'the one waiting longest is at the top of the chase list');
+
 echo "\nAll email event assertions passed.\n";
