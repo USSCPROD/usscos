@@ -27,14 +27,24 @@ class ArtworkService
     ) {
     }
 
+    public function forOwner(BinderOwner $owner): array
+    {
+        return $this->repo->forOwner($owner);
+    }
+
     public function forSalesOrder(int $salesOrderId): array
     {
-        return $this->repo->forSalesOrder($salesOrderId);
+        return $this->repo->forOwner(BinderOwner::order($salesOrderId));
+    }
+
+    public function countsFor(BinderOwner $owner): array
+    {
+        return $this->repo->countForOwner($owner);
     }
 
     public function counts(int $salesOrderId): array
     {
-        return $this->repo->countForSalesOrder($salesOrderId);
+        return $this->repo->countForOwner(BinderOwner::order($salesOrderId));
     }
 
     /**
@@ -42,7 +52,7 @@ class ArtworkService
      *
      * @throws \RuntimeException with a message intended for the user
      */
-    public function create(int $salesOrderId, array $input, ?array $file): int
+    public function create(BinderOwner $owner, array $input, ?array $file): int
     {
         $title = trim((string)($input['title'] ?? ''));
 
@@ -50,10 +60,10 @@ class ArtworkService
             throw new \RuntimeException('Give the artwork a name, e.g. "48in Walking Man".');
         }
 
-        $stored = $this->storeUpload($file, $salesOrderId);
+        $stored = $this->storeUpload($file, $owner);
 
         $artworkId = $this->repo->createArtwork(
-            $salesOrderId,
+            $owner,
             $title,
             trim((string)($input['notes'] ?? '')) ?: null,
             Auth::id()
@@ -84,7 +94,11 @@ class ArtworkService
             throw new \RuntimeException('That artwork no longer exists.');
         }
 
-        $stored = $this->storeUpload($file, (int)$artwork['sales_order_id']);
+        // A revision is filed where its artwork already lives, which may still be a
+        // quote: a proof can go through three versions before anybody accepts anything.
+        $stored = $this->storeUpload($file, $artwork['sales_order_id'] !== null
+            ? BinderOwner::order((int)$artwork['sales_order_id'])
+            : BinderOwner::quote((int)$artwork['quote_id']));
         $next   = $this->repo->nextRevisionNo($artworkId);
 
         return $this->repo->addRevision(
@@ -137,8 +151,14 @@ class ArtworkService
     }
 
     /** Storing the file itself is shared with job documents — see JobFileStore. */
-    private function storeUpload(?array $file, int $salesOrderId): array
+    private function storeUpload(?array $file, BinderOwner $owner): array
     {
-        return $this->files->store($file, $salesOrderId, self::ALLOWED_EXT, self::MAX_BYTES, 'artwork');
+        return $this->files->store($file, $owner, self::ALLOWED_EXT, self::MAX_BYTES, 'artwork');
+    }
+
+    /** Everything filed on a quote now belongs to the order it became. */
+    public function moveQuoteToOrder(int $quoteId, int $salesOrderId): int
+    {
+        return $this->repo->moveQuoteToOrder($quoteId, $salesOrderId);
     }
 }

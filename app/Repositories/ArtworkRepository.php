@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Repositories;
 
 use App\Core\Database;
+use App\Services\BinderOwner;
 
 /**
  * Artwork and its revisions for the Digital Job Binder.
@@ -21,16 +22,19 @@ class ArtworkRepository
      * Two queries rather than one joined result, so a design with no revisions yet still
      * appears — otherwise a just-created item would vanish from the page.
      */
-    public function forSalesOrder(int $salesOrderId): array
+    public function forOwner(BinderOwner $owner): array
     {
+        // The column name comes from BinderOwner, never from a request: it is one of
+        // two literals chosen in PHP, so this stays a prepared statement with one bound
+        // value and no way to reach it with input.
         $items = Database::select("
             SELECT a.*,
                    TRIM(CONCAT(COALESCE(u.first_name,''), ' ', COALESCE(u.last_name,''))) AS created_by_name
             FROM job_artwork a
             LEFT JOIN users u ON u.id = a.created_by
-            WHERE a.sales_order_id = ? AND a.is_active = 1
+            WHERE a.{$owner->column()} = ? AND a.is_active = 1
             ORDER BY a.created_at, a.id
-        ", [$salesOrderId]);
+        ", [$owner->id]);
 
         if ($items === []) {
             return [];
@@ -88,15 +92,32 @@ class ArtworkRepository
         return $row === false ? null : $row;
     }
 
-    public function createArtwork(int $salesOrderId, string $title, ?string $notes, ?int $userId): int
+    public function createArtwork(BinderOwner $owner, string $title, ?string $notes, ?int $userId): int
     {
         $pdo = Database::connection();
         $pdo->prepare("
-            INSERT INTO job_artwork (sales_order_id, title, notes, created_by)
+            INSERT INTO job_artwork ({$owner->column()}, title, notes, created_by)
             VALUES (?, ?, ?, ?)
-        ")->execute([$salesOrderId, $title, $notes, $userId]);
+        ")->execute([$owner->id, $title, $notes, $userId]);
 
         return (int)$pdo->lastInsertId();
+    }
+
+    /**
+     * Hand a quote's artwork to the sales order it became.
+     *
+     * Moved rather than copied, and quote_id is cleared, because the CHECK allows one
+     * owner and because "where is the approved proof" must have one answer. The files
+     * themselves stay where they are — the stored path keeps working.
+     */
+    public function moveQuoteToOrder(int $quoteId, int $salesOrderId): int
+    {
+        $stmt = Database::connection()->prepare(
+            "UPDATE job_artwork SET sales_order_id = ?, quote_id = NULL WHERE quote_id = ?"
+        );
+        $stmt->execute([$salesOrderId, $quoteId]);
+
+        return $stmt->rowCount();
     }
 
     /** The next revision number for an item. Starts at 1. */
@@ -166,7 +187,7 @@ class ArtworkRepository
     }
 
     /** Counts for the binder tab label, so the page can show "Artwork (3)". */
-    public function countForSalesOrder(int $salesOrderId): array
+    public function countForOwner(BinderOwner $owner): array
     {
         $row = Database::selectOne("
             SELECT COUNT(DISTINCT a.id) AS items,
@@ -175,8 +196,8 @@ class ArtworkRepository
                    SUM(r.status = 'pending')  AS pending
             FROM job_artwork a
             LEFT JOIN job_artwork_revisions r ON r.artwork_id = a.id
-            WHERE a.sales_order_id = ? AND a.is_active = 1
-        ", [$salesOrderId]);
+            WHERE a.{$owner->column()} = ? AND a.is_active = 1
+        ", [$owner->id]);
 
         return [
             'items'     => (int)($row['items'] ?? 0),

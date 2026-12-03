@@ -12,17 +12,18 @@ namespace App\Services;
  * enforced here, and nothing else decides where the bytes land. Two copies of that logic
  * would drift, and the copy that drifts is the one with the hole in it.
  *
- * Files go under public/uploads/jobs/<sales order>/, where public/uploads/.htaccess
- * refuses to execute anything. The database stores the web path, never the filesystem
- * path.
+ * Files go under public/uploads/jobs/<sales order>/ or public/uploads/quotes/<quote>/,
+ * where public/uploads/.htaccess refuses to execute anything. The database stores the
+ * web path, never the filesystem path — so a file uploaded on a quote keeps working
+ * after that quote converts, without the bytes being moved.
  */
 class JobFileStore
 {
     /**
      * Validate and store one uploaded file.
      *
-     * @param  ?array   $file       one entry from $_FILES
-     * @param  int      $salesOrderId
+     * @param  ?array      $file  one entry from $_FILES
+     * @param  BinderOwner $owner the quote or sales order it is filed against
      * @param  string[] $allowedExt lowercase, without dots
      * @param  int      $maxBytes
      * @param  string   $fallbackName used when the original name has nothing usable in it
@@ -31,7 +32,7 @@ class JobFileStore
      */
     public function store(
         ?array $file,
-        int $salesOrderId,
+        BinderOwner $owner,
         array $allowedExt,
         int $maxBytes,
         string $fallbackName = 'file'
@@ -65,7 +66,7 @@ class JobFileStore
             );
         }
 
-        $dir = BASE_PATH . '/public/uploads/jobs/' . $salesOrderId;
+        $dir = BASE_PATH . '/public/uploads/' . $owner->folder();
 
         if (!is_dir($dir) && !mkdir($dir, 0755, true) && !is_dir($dir)) {
             throw new \RuntimeException('Could not create the upload folder.');
@@ -84,7 +85,7 @@ class JobFileStore
         @chmod($dir . '/' . $filename, 0644);
 
         return [
-            'path' => '/uploads/jobs/' . $salesOrderId . '/' . $filename,
+            'path' => '/uploads/' . $owner->folder() . '/' . $filename,
             'name' => $original,
             'size' => (int)$file['size'],
             'mime' => $file['type'] ?? null,

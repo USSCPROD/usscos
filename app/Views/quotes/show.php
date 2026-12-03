@@ -435,6 +435,35 @@ if (!empty($revs)):
 </div>
 <?php endif; ?>
 
+<?php
+/*
+ * The quote's binder.
+ *
+ * Chip, 3 Dec 2026: "Can we let quotes hold files too? Like customer proofs."
+ *
+ * The same artwork and document sections as the sales order, from the same partials,
+ * posting to the quote instead. When this quote is converted, everything here moves
+ * onto the new order — so a proof approved at quoting time is on the job the shop
+ * actually works from, and nobody uploads it twice.
+ */
+$binderBase = '/quotes/' . (int)$q['id'];
+$binderPo   = $q['po_number'] ?? '';
+?>
+
+<?php if (!empty($convertedTo)): ?>
+    <?php /* After conversion the binder lives on the order. Saying so beats showing an
+             empty section that used to have the proof in it. */ ?>
+    <div class="card" style="margin-top:1.5rem;padding:1rem 1.25rem;background:#f8fafc">
+        <strong>Files moved to the order.</strong>
+        Anything filed on this quote now sits on
+        <a href="/sales-orders/<?= (int)$convertedTo['id'] ?>#artwork" class="link">SO #<?= e($convertedTo['so_number']) ?></a>,
+        which is where the job is made from.
+    </div>
+<?php else: ?>
+    <?php include BASE_PATH . '/app/Views/partials/binder_documents.php'; ?>
+    <?php include BASE_PATH . '/app/Views/partials/binder_artwork.php'; ?>
+<?php endif; ?>
+
 <!-- Email Modal -->
 <div id="emailModal" style="display:none;position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.5);align-items:center;justify-content:center">
     <div style="background:#fff;border-radius:10px;box-shadow:0 20px 60px rgba(0,0,0,.3);width:100%;max-width:540px;overflow:hidden">
@@ -476,6 +505,8 @@ document.getElementById('emailModal').addEventListener('click', function(e) {
     if (e.target === this) this.style.display = 'none';
 });
 </script>
+
+<?php include BASE_PATH . '/app/Views/partials/binder_dropzone.php'; ?>
 
 <?php
 $content = ob_get_clean();

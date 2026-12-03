@@ -106,6 +106,16 @@ Router::group(['middleware' => ['auth', 'company', 'internal', 'warehouse', 'csr
     Router::post('/quotes/{id}/convert',      [QuoteController::class, 'convertToSO'])->name('quotes.convert');
     Router::post('/quotes/{id}/email',        [QuoteController::class, 'email'])->name('quotes.email');
 
+    // The quote's binder. Same controller as the job binder, same tables, same upload
+    // path — a proof usually arrives before anybody has accepted anything, and when the
+    // quote converts these files move onto the order.
+    Router::post('/quotes/{id}/documents',                        [JobBinderController::class, 'storeQuoteDocument'])->name('quote.binder.document.store');
+    Router::post('/quotes/{id}/documents/{documentId}/remove',    [JobBinderController::class, 'removeQuoteDocument'])->name('quote.binder.document.remove');
+    Router::post('/quotes/{id}/artwork',                          [JobBinderController::class, 'storeQuoteArtwork'])->name('quote.binder.artwork.store');
+    Router::post('/quotes/{id}/artwork/{artworkId}/revision',     [JobBinderController::class, 'storeQuoteRevision'])->name('quote.binder.artwork.revision');
+    Router::post('/quotes/{id}/artwork/{artworkId}/remove',       [JobBinderController::class, 'removeQuoteArtwork'])->name('quote.binder.artwork.remove');
+    Router::post('/quotes/{id}/revision/{revisionId}/decision',   [JobBinderController::class, 'decideOnQuote'])->name('quote.binder.artwork.decision');
+
     Router::get('/pipeline',               [OpportunityController::class, 'index'])->name('pipeline');
     Router::get('/opportunities',          [OpportunityController::class, 'index'])->name('opportunities.index');
     Router::get('/opportunities/create',   [OpportunityController::class, 'create'])->name('opportunities.create');

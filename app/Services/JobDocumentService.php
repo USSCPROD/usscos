@@ -38,9 +38,14 @@ class JobDocumentService
     ) {
     }
 
+    public function forOwner(BinderOwner $owner): array
+    {
+        return $this->repo->forOwner($owner);
+    }
+
     public function forSalesOrder(int $salesOrderId): array
     {
-        return $this->repo->forSalesOrder($salesOrderId);
+        return $this->repo->forOwner(BinderOwner::order($salesOrderId));
     }
 
     /**
@@ -48,7 +53,7 @@ class JobDocumentService
      *
      * @throws \RuntimeException with a message intended for the user
      */
-    public function add(int $salesOrderId, array $input, ?array $file): int
+    public function add(BinderOwner $owner, array $input, ?array $file): int
     {
         $type = (string)($input['doc_type'] ?? 'other');
 
@@ -62,9 +67,9 @@ class JobDocumentService
             throw new \RuntimeException('Enter the customer\'s PO number — it is what people search by later.');
         }
 
-        $stored = $this->files->store($file, $salesOrderId, self::ALLOWED_EXT, self::MAX_BYTES, 'document');
+        $stored = $this->files->store($file, $owner, self::ALLOWED_EXT, self::MAX_BYTES, 'document');
 
-        $id = $this->repo->create($salesOrderId, [
+        $id = $this->repo->create($owner, [
             'doc_type'      => $type,
             'title'         => trim((string)($input['title'] ?? '')) ?: null,
             'reference_num' => $reference ?: null,
@@ -80,11 +85,13 @@ class JobDocumentService
         // blank, so the number on the order and the document on the binder agree without
         // anyone typing it twice. An existing number is never overwritten — somebody put
         // it there deliberately.
-        if ($type === 'customer_po' && $reference !== '') {
-            $so = $this->orders->findWithDetails($salesOrderId);
+        // A quote has its own po_number and its own form; only an order is filled in
+        // from the binder, which is where the first PO actually arrives.
+        if ($type === 'customer_po' && $reference !== '' && !$owner->isQuote()) {
+            $so = $this->orders->findWithDetails($owner->id);
 
             if ($so && trim((string)($so['po_number'] ?? '')) === '') {
-                $this->orders->setPoNumber($salesOrderId, $reference);
+                $this->orders->setPoNumber($owner->id, $reference);
             }
         }
 
@@ -140,14 +147,14 @@ class JobDocumentService
      *
      * @return array{filed:int, problems:list<string>}
      */
-    public function addMany(int $salesOrderId, array $input, ?array $file): array
+    public function addMany(BinderOwner $owner, array $input, ?array $file): array
     {
         $filed = 0;
         $problems = [];
 
         foreach (self::spread($file) as $one) {
             try {
-                $this->add($salesOrderId, $input, $one);
+                $this->add($owner, $input, $one);
                 $filed++;
             } catch (\PDOException $e) {
                 // PDOException extends RuntimeException: without this a real
@@ -164,5 +171,11 @@ class JobDocumentService
     public function remove(int $id): void
     {
         $this->repo->deactivate($id);
+    }
+
+    /** Everything filed on a quote now belongs to the order it became. */
+    public function moveQuoteToOrder(int $quoteId, int $salesOrderId): int
+    {
+        return $this->repo->moveQuoteToOrder($quoteId, $salesOrderId);
     }
 }

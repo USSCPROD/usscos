@@ -97,9 +97,29 @@ class QuoteController extends Controller
             return $this->view('errors.404', ['title' => 'Not Found'], 404);
         }
 
+        /*
+         * The quote's binder. A proof usually arrives with the enquiry, long before
+         * anybody has accepted anything, so a quote holds files of its own — which move
+         * onto the sales order when it converts.
+         */
+        $owner = \App\Services\BinderOwner::quote((int)$id);
+
+        // Once converted, the files are on the order and the page says so rather than
+        // showing an empty binder where the proof used to be.
+        $convertedTo = !empty($data['quote']['sales_order_id'])
+            ? \App\Core\Database::selectOne(
+                'SELECT id, so_number FROM sales_orders WHERE id = ?',
+                [(int)$data['quote']['sales_order_id']]
+            ) ?: null
+            : null;
+
         return $this->view('quotes.show', [
-            'title'     => 'Quote ' . $data['quote']['quote_number'],
-            'revisions' => $this->service->revisions((int)$id),
+            'title'         => 'Quote ' . $data['quote']['quote_number'],
+            'revisions'     => $this->service->revisions((int)$id),
+            'artwork'       => (new \App\Services\ArtworkService())->forOwner($owner),
+            'artworkCounts' => (new \App\Services\ArtworkService())->countsFor($owner),
+            'jobDocuments'  => (new \App\Services\JobDocumentService())->forOwner($owner),
+            'convertedTo'   => $convertedTo,
             ...$data,
         ]);
     }

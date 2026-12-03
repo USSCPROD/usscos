@@ -18,6 +18,8 @@ class QuoteService
     private SalesOrderRepository  $soRepo;
     private OpportunityRepository $opps;
     private QuoteRevisionRepository $revisions;
+    private ArtworkService          $artwork;
+    private JobDocumentService      $documents;
 
     public function __construct()
     {
@@ -26,6 +28,8 @@ class QuoteService
         $this->soRepo    = new SalesOrderRepository();
         $this->opps      = new OpportunityRepository();
         $this->revisions = new QuoteRevisionRepository();
+        $this->artwork   = new ArtworkService();
+        $this->documents = new JobDocumentService();
     }
 
     public function create(): array
@@ -316,6 +320,18 @@ class QuoteService
 
         $this->soRepo->replaceLineItems($soId, $soLines);
         $this->quotes->setSalesOrder($quoteId, $soId);
+
+        /*
+         * The binder comes with it.
+         *
+         * A proof approved on the quote is the proof the job is made to, so leaving it
+         * behind would mean the shop opening the order and finding nothing — and
+         * somebody uploading it a second time, after which there are two and no way to
+         * tell which was signed off. The rows move; the files stay where they are and
+         * their stored paths keep working.
+         */
+        $this->artwork->moveQuoteToOrder($quoteId, $soId);
+        $this->documents->moveQuoteToOrder($quoteId, $soId);
 
         return $soId;
     }

@@ -154,7 +154,7 @@ class SalesOrderController extends Controller
     private function fileAttachedDocument(int $salesOrderId): ?string
     {
         $result = (new \App\Services\JobDocumentService())->addMany(
-            $salesOrderId,
+            \App\Services\BinderOwner::order($salesOrderId),
             [
                 'doc_type'      => 'customer_po',
                 // The PO number typed on the order is the reference people search by,
