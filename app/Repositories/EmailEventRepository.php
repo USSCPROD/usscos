@@ -92,9 +92,14 @@ class EmailEventRepository
                    SUM(event = 'bounce' AND bounce_type = 'hard') AS hard_bounces,
                    SUM(event = 'spam')   AS complaints,
                    SUM(event = 'reject') AS rejects,
-                   SUBSTRING_INDEX(GROUP_CONCAT(reason ORDER BY id DESC SEPARATOR '||'), '||', 1) AS last_reason,
-                   SUBSTRING_INDEX(GROUP_CONCAT(event  ORDER BY id DESC SEPARATOR '||'), '||', 1) AS last_event,
-                   SUBSTRING_INDEX(GROUP_CONCAT(COALESCE(bounce_type,'') ORDER BY id DESC SEPARATOR '||'), '||', 1) AS last_bounce_type
+                   -- Ordered by created_at and THEN id, to match MAX(created_at) above.
+                   -- Ordering by id alone is right only while events arrive in the order
+                   -- they happened, and a provider retrying a webhook for 48 hours is a
+                   -- standing reason they will not. The row would then show one event's
+                   -- time beside another event's reason, and nothing on screen would say so.
+                   SUBSTRING_INDEX(GROUP_CONCAT(reason ORDER BY created_at DESC, id DESC SEPARATOR '||'), '||', 1) AS last_reason,
+                   SUBSTRING_INDEX(GROUP_CONCAT(event  ORDER BY created_at DESC, id DESC SEPARATOR '||'), '||', 1) AS last_event,
+                   SUBSTRING_INDEX(GROUP_CONCAT(COALESCE(bounce_type,'') ORDER BY created_at DESC, id DESC SEPARATOR '||'), '||', 1) AS last_bounce_type
               FROM email_events
              WHERE event IN ($kinds) AND recipient IS NOT NULL AND recipient <> ''
              GROUP BY recipient
