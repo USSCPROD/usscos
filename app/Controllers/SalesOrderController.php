@@ -555,6 +555,22 @@ class SalesOrderController extends Controller
         }
 
         Session::flash('success', 'Payment collected. Order marked as paid.');
+
+        /*
+         * Back where she was standing.
+         *
+         * The counter screen posts here so there is one place that takes money, but
+         * Hannah has a customer in front of her and being thrown onto the sales order
+         * page mid-handover is how a collection gets finished from memory later. Only
+         * our own paths are honoured — an absolute URL in a form field is an open
+         * redirect waiting to be mailed to somebody.
+         */
+        $back = (string)($_POST['return_to'] ?? '');
+
+        if ($back !== '' && str_starts_with($back, '/') && !str_starts_with($back, '//')) {
+            return $response->redirect($back);
+        }
+
         return $response->redirect('/sales-orders/' . (int)$id);
     }
 

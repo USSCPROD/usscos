@@ -60,7 +60,8 @@ CREATE TABLE products(id INTEGER,sku TEXT,name TEXT,gtin12 TEXT,gtin14 TEXT,unit
 CREATE TABLE ship_via(id INTEGER,name TEXT,ship_mode TEXT);
 CREATE TABLE sales_orders(id INTEGER,customer_id INTEGER,so_number TEXT,ship_via_id INTEGER,
     pick_status TEXT,picked_by INTEGER,picked_at TEXT,
-    pack_status TEXT,packed_by INTEGER,packed_at TEXT,pack_note TEXT);
+    pack_status TEXT,packed_by INTEGER,packed_at TEXT,pack_note TEXT,
+    collected_by_name TEXT,collected_at TEXT,collected_served_by INTEGER);
 CREATE TABLE sales_order_line_items(id INTEGER,sales_order_id INTEGER,product_id INTEGER,
     quickbooks_item TEXT,description TEXT,sort_order INTEGER,
     qty_ordered NUMERIC,qty_picked NUMERIC,qty_shipped NUMERIC,pick_note TEXT,
@@ -68,19 +69,21 @@ CREATE TABLE sales_order_line_items(id INTEGER,sales_order_id INTEGER,product_id
 
 INSERT INTO customers VALUES(1,'Test');
 INSERT INTO products VALUES(1,'DRUM','Drum of white',NULL,NULL,1,'DRUM',100,'inventory_part');
-INSERT INTO ship_via VALUES(1,'Old Dominion','freight'),(2,'FedEx Ground','parcel');
+INSERT INTO ship_via VALUES(1,'Old Dominion','freight'),(2,'FedEx Ground','parcel'),(3,'Customer Pick Up','pickup');
 
 -- One pallet order, one parcel order, one line each.
 INSERT INTO sales_orders VALUES
-    (1,1,'FRT1',1,'not_started',NULL,NULL,'not_started',NULL,NULL,NULL),
-    (2,1,'PCL1',2,'not_started',NULL,NULL,'not_started',NULL,NULL,NULL);
+    (1,1,'FRT1',1,'not_started',NULL,NULL,'not_started',NULL,NULL,NULL,NULL,NULL,NULL),
+    (2,1,'PCL1',2,'not_started',NULL,NULL,'not_started',NULL,NULL,NULL,NULL,NULL,NULL),
+    (3,1,'CPU1',3,'not_started',NULL,NULL,'not_started',NULL,NULL,NULL,NULL,NULL,NULL);
 
 INSERT INTO sales_order_line_items VALUES
     (1,1,1,'DRUM','Drum of white',1,10,0,0,NULL,0,NULL),
     (2,2,1,'DRUM','Drum of white',1,10,0,0,NULL,0,NULL),
     -- A freight CHARGE on the pallet order. Nobody loads a freight charge onto a
     -- pallet, and confirming the order must not claim somebody did.
-    (3,1,NULL,'FREIGHT','Freight charge',2,1,0,0,NULL,0,NULL);
+    (3,1,NULL,'FREIGHT','Freight charge',2,1,0,0,NULL,0,NULL),
+    (4,3,1,'DRUM','Drum of white',1,6,0,0,NULL,0,NULL);
 ");
 
 $repo  = new App\Repositories\SalesOrderRepository();
@@ -99,6 +102,17 @@ use App\Services\ShipMode;
 // ---------------------------------------------------------------------------
 
 $check(ShipMode::isPallet('freight'), 'freight is a pallet');
+$check(ShipMode::isPickup('pickup'), 'pickup is a collection');
+$check(!ShipMode::isPallet('pickup'), 'a collection is never called a pallet — the words are the point');
+
+/*
+ * The behaviour both benches share. Freight and CPU are one job done by one person, so
+ * what is scanned is what was picked; parcel is two jobs and keeps its second check.
+ */
+$check(ShipMode::scanIsPick('freight'), 'on freight the scan is the pick');
+$check(ShipMode::scanIsPick('pickup'), 'on CPU the scan is the pick too');
+$check(!ShipMode::scanIsPick('parcel'), 'a parcel box is still checked against the pick');
+$check(!ShipMode::scanIsPick(null), 'an order with no carrier keeps the two-step bench');
 $check(!ShipMode::isPallet('parcel'), 'parcel is not a pallet');
 $check(!ShipMode::isPallet(null), 'an order with no carrier is not treated as a pallet');
 
@@ -213,5 +227,38 @@ $check(
     (float)$pdo->query('SELECT SUM(COALESCE(qty_shipped,0)) FROM sales_order_line_items')->fetchColumn() === 0.0,
     'loading a pallet does not ship anything on its own'
 );
+
+// ---------------------------------------------------------------------------
+// CPU: pulled to the collection area, then handed over at the counter
+// ---------------------------------------------------------------------------
+
+$repo->setPacked(4, 4, null);
+$repo->setPicked(4, 4, null);
+$repo->refreshPackStatus(3, 7);
+
+$cpu = $pdo->query('SELECT pack_status FROM sales_orders WHERE id = 3')->fetch();
+$check(
+    $cpu['pack_status'] === 'in_progress',
+    'four of six in the collection area is not a finished pull'
+);
+
+/*
+ * The bug this guards against is the one that bit freight first: packed and picked are
+ * written together here, so comparing them to each other says "verified" on a half
+ * pulled order. It has to be compared to the ORDER.
+ */
+$repo->setPacked(4, 6, null);
+$repo->setPicked(4, 6, null);
+$repo->refreshPackStatus(3, 7);
+
+$cpu = $pdo->query('SELECT pack_status FROM sales_orders WHERE id = 3')->fetch();
+$check($cpu['pack_status'] === 'verified', 'the whole order in the collection area is verified');
+
+$repo->recordCollection(3, 'Dale (driver)', 7);
+
+$coll = $pdo->query('SELECT collected_by_name, collected_at, collected_served_by FROM sales_orders WHERE id = 3')->fetch();
+$check($coll['collected_by_name'] === 'Dale (driver)', 'whoever the customer sent is recorded by name');
+$check(!empty($coll['collected_at']), 'and when they took it');
+$check((int)$coll['collected_served_by'] === 7, 'and which of ours handed it over');
 
 echo "\nPalletLoadTest: all good.\n";

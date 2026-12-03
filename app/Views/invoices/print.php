@@ -190,6 +190,30 @@ table.lines tr:nth-child(even) td { background: #f9fafb; }
     <div class="notes"><div class="nlbl">Notes</div><?= nl2br(e($invoice['notes'])) ?></div>
     <?php endif; ?>
 
+    <?php if (!empty($collection)): ?>
+    <?php /* Collected in person, so there is somebody to sign. The name is already
+             recorded in the system; this is the paper half of the same moment. */ ?>
+    <table style="width:100%;margin-top:28px;border-top:1px solid #e5e7eb;padding-top:14px;border-collapse:collapse">
+        <tr>
+            <td style="width:55%;padding-top:26px;vertical-align:bottom">
+                <div style="border-top:1px solid #333;padding-top:4px;font-size:8pt;color:#666">
+                    Signature — received in good order
+                </div>
+            </td>
+            <td style="width:45%;padding-left:24px;padding-top:26px;vertical-align:bottom">
+                <div style="border-top:1px solid #333;padding-top:4px;font-size:8pt;color:#666">
+                    Collected by<?php if (!empty($collection['collected_by_name'])): ?>:
+                        <span style="color:#111;font-size:9pt"><?= e($collection['collected_by_name']) ?></span>
+                    <?php endif; ?>
+                    <?php if (!empty($collection['collected_at'])): ?>
+                        &bull; <?= date('M j, Y g:ia', strtotime((string)$collection['collected_at'])) ?>
+                    <?php endif; ?>
+                </div>
+            </td>
+        </tr>
+    </table>
+    <?php endif; ?>
+
     <div class="footer">
         <?= e($company['name'] ?? 'US Specialty Coatings') ?>
         <?php if ($company['website'] ?? ''): ?> &bull; <?= e($company['website']) ?><?php endif; ?>

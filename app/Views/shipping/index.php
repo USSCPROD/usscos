@@ -294,7 +294,7 @@ if ($activeTab === 'all') {
                                      so two badges for it would be the screen agreeing
                                      with itself. The pack badge is the one that says
                                      whether it was scanned. */ ?>
-                            <?php if ($pickBadge && !\App\Services\ShipMode::isPallet($o['ship_mode'] ?? null)): ?>
+                            <?php if ($pickBadge && !\App\Services\ShipMode::scanIsPick($o['ship_mode'] ?? null)): ?>
                                 <span class="queue-tag" title="<?= e($pickBadge[4]) ?>"
                                       style="font-size:.75rem;padding:.25rem .55rem;border-radius:4px;margin-right:.4rem;cursor:help;
                                              background:<?= $pickBadge[0] ?>;border:1px solid <?= $pickBadge[1] ?>;color:<?= $pickBadge[2] ?>">
@@ -360,6 +360,18 @@ if ($activeTab === 'all') {
                              * same scan screen, which counts towards the ORDER.
                              */
                             $palletRow = \App\Services\ShipMode::isPallet($o['ship_mode'] ?? null);
+
+                            /*
+                             * CPU works the same way, for the same reason. Chip, 3 Dec
+                             * 2026: "They go out and pull the order and place it in a
+                             * designated area. So there isn't really a pack as we don't
+                             * package anything up."
+                             *
+                             * The second step on a collection is not a re-count, it is
+                             * Hannah at the counter — signature, payment, receipt — and
+                             * that is a different screen, not this button.
+                             */
+                            $oneJobRow = \App\Services\ShipMode::scanIsPick($o['ship_mode'] ?? null);
                             $needsLoad = !$packedOk;
 
                             $lead  = 'font-size:.8rem;padding:.3rem .7rem;border-radius:5px;text-decoration:none;'
@@ -378,7 +390,7 @@ if ($activeTab === 'all') {
                              * takes; the carrier is booked outside it.
                              */
                             $parcelRow  = (($o['ship_mode'] ?? '') === 'parcel') || ($o['ship_mode'] ?? '') === '';
-                            $readyToGo  = $palletRow ? !$needsLoad : (!$needsPick && !$needsPack);
+                            $readyToGo  = $oneJobRow ? !$needsLoad : (!$needsPick && !$needsPack);
                             $leadInvoice = $readyToGo && !$parcelRow;
                             ?>
                             <?php $rowBlock = $blocked[(int)$o['id']] ?? null; ?>
@@ -396,7 +408,7 @@ if ($activeTab === 'all') {
                                     Ask the customer first
                                 </a>
                                 <span class="queue-tag-why"><?= e($rowBlock) ?></span>
-                                <?php if (!$palletRow): ?>
+                                <?php if (!$oneJobRow): ?>
                                     <?php /* A parcel order can still be packed while the
                                              shortage is unanswered — it is already picked
                                              and on a bench. A pallet has not been touched
@@ -405,12 +417,14 @@ if ($activeTab === 'all') {
                                     <a href="/shipping/<?= (int)$o['id'] ?>/pack"
                                        style="<?= $needsPack ? $lead : $quiet ?>">Pack</a>
                                 <?php endif; ?>
-                            <?php elseif ($palletRow): ?>
+                            <?php elseif ($oneJobRow): ?>
                                 <?php /* One button, and it says what he is about to do
                                          rather than which database column it writes. */ ?>
                                 <a href="/shipping/<?= (int)$o['id'] ?>/pack"
-                                   title="Scan each item onto the pallet — no separate pick on freight"
-                                   style="<?= $needsLoad ? $lead : $quiet ?>">Load pallet</a>
+                                   title="<?= $palletRow
+                                       ? 'Scan each item onto the pallet — no separate pick on freight'
+                                       : 'Scan each item as you put it in the collection area — no separate pick on CPU' ?>"
+                                   style="<?= $needsLoad ? $lead : $quiet ?>"><?= $palletRow ? 'Load pallet' : 'Pull for collection' ?></a>
                             <?php else: ?>
                             <a href="/shipping/<?= (int)$o['id'] ?>/pick"
                                style="<?= $needsPick ? $lead : $quiet ?>">Pick</a>
@@ -432,7 +446,25 @@ if ($activeTab === 'all') {
                             $btn      = 'font-size:.8rem;padding:.3rem .7rem;border-radius:5px;'
                                       . 'text-decoration:none;margin-right:.4rem;display:inline-block';
                             ?>
-                            <?php if ($toShip <= 0 && $invId > 0): ?>
+                            <?php
+                            /*
+                             * CPU has one more step after the goods are in the
+                             * collection area, and it is not invoicing: the customer
+                             * turns up, signs, pays if they owe, and takes it. Releasing
+                             * straight from here would bill the order with nobody's name
+                             * against it, which is the one record a collection has.
+                             */
+                            $pickupRow = $oneJobRow && !$palletRow;
+                            ?>
+                            <?php if ($pickupRow && empty($o['collected_at']) && $toShip > 0): ?>
+                                <a href="/shipping/<?= (int)$o['id'] ?>/collect"
+                                   title="Hannah's counter — signature, payment, receipt"
+                                   style="<?= $btn ?>;<?= $readyToGo
+                                       ? 'border:1px solid #16a34a;color:#fff;background:#16a34a'
+                                       : 'border:1px solid #cbd5e1;color:#475569' ?>">
+                                    Counter
+                                </a>
+                            <?php elseif ($toShip <= 0 && $invId > 0): ?>
                                 <a href="/invoices/<?= $invId ?>"
                                    title="Already invoiced — nothing left to bill on this order"
                                    style="<?= $btn ?>;border:1px solid #cbd5e1;color:#475569">

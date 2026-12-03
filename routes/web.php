@@ -271,6 +271,10 @@ Router::group(['middleware' => ['auth', 'company', 'internal', 'warehouse', 'csr
     Router::get('/shipping/{id}/labels.pdf',  [ShippingController::class, 'labelSheet'])->name('shipping.label.sheet');
     Router::post('/shipping/{id}/freight',    [ShippingController::class, 'recordFreight'])->name('shipping.freight');
 
+    // The CPU counter: what is waiting, what is owed, who is taking it, one button.
+    Router::get('/shipping/{id}/collect',  [ShippingController::class, 'collect'])->name('shipping.collect');
+    Router::post('/shipping/{id}/collect', [ShippingController::class, 'collectOrder'])->name('shipping.collect.go');
+
     // Receiving — where stock first enters USSCOS
     Router::get('/receiving',         [ReceivingController::class, 'index'])->name('receiving');
     Router::post('/receiving/lookup', [ReceivingController::class, 'lookup'])->name('receiving.lookup');

@@ -347,6 +347,30 @@ class InvoiceController extends Controller
         $line_items = $data['line_items'];
         $hasDiscount = !empty(array_filter($line_items, fn($li) => (float)($li['discount_pct'] ?? 0) > 0));
 
+        /*
+         * A collection receipt is the thing the customer signs.
+         *
+         * Chip, 3 Dec 2026: "she makes them sign ... She prints out the receipt". The
+         * signature stays on paper and goes in her file, so the paper has to have a line
+         * on it — otherwise she is signing them across the total. Only on pickup orders:
+         * nobody signs for a pallet that left on a truck.
+         */
+        $collection = null;
+
+        if (!empty($invoice['sales_order_id'])) {
+            $row = Database::selectOne(
+                "SELECT so.collected_by_name, so.collected_at, COALESCE(sv.ship_mode, '') AS ship_mode
+                 FROM sales_orders so
+                 LEFT JOIN ship_via sv ON sv.id = so.ship_via_id
+                 WHERE so.id = ?",
+                [(int)$invoice['sales_order_id']]
+            );
+
+            if ($row !== false && \App\Services\ShipMode::isPickup($row['ship_mode'])) {
+                $collection = $row;
+            }
+        }
+
         ob_start();
         require BASE_PATH . '/app/Views/invoices/print.php';
         $html = ob_get_clean();

@@ -683,6 +683,9 @@ class SalesOrderRepository
                    so.po_number, so.total_amount, so.ship_via_id,
                    so.ship_address_1, so.ship_city, so.ship_state, so.ship_zip,
                    so.priority,
+                   -- CPU only: once it has been handed over the row's last step is
+                   -- done, and the counter button must stop offering to do it again.
+                   so.collected_at,
                    -- Where the order came from. A marketplace order has a deadline
                    -- that is not ours to negotiate, and the bench has to be able to
                    -- see which ones those are without opening them.
@@ -1394,7 +1397,7 @@ class SalesOrderRepository
          *
          * Derived here rather than passed in, so no caller can forget it.
          */
-        $pallet = \App\Services\ShipMode::isPallet($this->shipModeOf($salesOrderId));
+        $pallet = \App\Services\ShipMode::scanIsPick($this->shipModeOf($salesOrderId));
 
         $anyPacked = false;
         $allMatch  = true;
@@ -1523,6 +1526,25 @@ class SalesOrderRepository
 
             throw $e;
         }
+    }
+
+    /**
+     * Who walked out with it, and when.
+     *
+     * A shipment has a carrier and a tracking number behind it. A collection has
+     * nothing at all unless somebody writes it down, which makes "I never picked that
+     * up" an argument with no record on either side. The name is free text because the
+     * person at the counter is whoever the customer sent.
+     */
+    public function recordCollection(int $salesOrderId, string $name, ?int $userId = null): void
+    {
+        $this->pdo->prepare(
+            "UPDATE sales_orders
+             SET collected_by_name   = ?,
+                 collected_at        = NOW(),
+                 collected_served_by = ?
+             WHERE id = ?"
+        )->execute([$name, $userId ?: null, $salesOrderId]);
     }
 
     public function recordPackMismatch(int $salesOrderId, string $note, ?int $userId = null): void

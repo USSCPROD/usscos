@@ -273,21 +273,22 @@ class ShippingController extends Controller
             return $this->view('errors.404', ['title' => 'Not Found'], 404);
         }
 
+        $oneJob = \App\Services\ShipMode::scanIsPick($order['ship_mode'] ?? null);
         $pallet = \App\Services\ShipMode::isPallet($order['ship_mode'] ?? null);
 
         /*
-         * On a pallet order this screen is the first time anybody touches the goods, so
+         * On these benches this screen is the first time anybody touches the goods, so
          * it inherits the gate that used to sit on the pick screen: an order that cannot
          * be filled, whose customer has not been asked what to do about it, is not work
          * somebody should be starting at the rack.
          *
          * Parcel is untouched — those orders passed this gate on the way to the bench.
          */
-        if ($pallet) {
+        if ($oneJob) {
             $block = \App\Services\StockAvailability::pickBlock((int)$id);
 
             if ($block !== null) {
-                Session::flash('error', 'This order is not ready to load. ' . $block);
+                Session::flash('error', 'This order is not ready to ' . ($pallet ? 'load' : 'pull') . '. ' . $block);
 
                 return $response->redirect('/sales-orders/' . (int)$id);
             }
@@ -296,11 +297,12 @@ class ShippingController extends Controller
         $lines = $this->repo->getPickLines((int)$id);
 
         return $this->view('shipping.pack', [
-            'title'    => ($pallet ? 'Load SO #' : 'Pack SO #') . $order['so_number'],
+            'title'    => ($oneJob ? ($pallet ? 'Load SO #' : 'Pull SO #') : 'Pack SO #') . $order['so_number'],
             'order'    => $order,
             'lines'    => $lines,
+            'oneJob'   => $oneJob,
             'pallet'   => $pallet,
-            'boxPlan'  => $pallet ? [] : $this->boxPlanByLine($lines),
+            'boxPlan'  => $oneJob ? [] : $this->boxPlanByLine($lines),
         ]);
     }
 
@@ -770,6 +772,164 @@ class ShippingController extends Controller
     }
 
     /**
+     * The CPU counter, where the customer is standing.
+     *
+     * Chip, 3 Dec 2026: "Customer comes in, goes to Hannah, she makes them sign and
+     * takes payment if needed. She prints out the receipt, grabs his stuff and that
+     * order is complete."
+     *
+     * One screen with those steps on it in that order, rather than a workflow: she has
+     * somebody in front of her, and a sequence of pages is a sequence of chances to be
+     * interrupted with the order half finished.
+     */
+    public function collect(Request $request, Response $response, string $id = '0'): Response
+    {
+        $soId  = (int)$id;
+        $order = $this->repo->findWithDetails($soId);
+
+        if (!$order) {
+            return $this->view('errors.404', ['title' => 'Not Found'], 404);
+        }
+
+        if (\App\Services\AccessScope::isRestricted()) {
+            Session::flash('error', 'That isn\'t available for your account.');
+
+            return $response->redirect('/sales-orders/' . $soId);
+        }
+
+        $served = Database::selectOne(
+            'SELECT first_name AS served_first, last_name AS served_last FROM users WHERE id = ?',
+            [(int)($order['collected_served_by'] ?? 0)]
+        );
+
+        $lines   = $this->repo->getPickLines($soId);
+        $invoice = Database::selectOne(
+            'SELECT id, invoice_number, balance_due FROM invoices WHERE sales_order_id = ? ORDER BY id DESC LIMIT 1',
+            [$soId]
+        );
+
+        return $this->view('shipping.collect', [
+            'title'       => 'Collection — SO #' . $order['so_number'],
+            'order'       => $order + ($served === false ? [] : $served),
+            'lines'       => $lines,
+            'invoice'     => $invoice === false ? null : $invoice,
+            'collected'   => !empty($order['collected_at']),
+            'balance'     => $this->collectBalance($soId, $order, $invoice === false ? null : $invoice),
+            'blockReason' => $this->collectBlock($soId, $lines),
+            'blockLabel'  => 'Not ready to hand over',
+        ]);
+    }
+
+    /**
+     * What is still owed on this order right now.
+     *
+     * Before the invoice exists there is nothing to read a balance from, so it is the
+     * order total less what has been taken. Afterwards the invoice is the document that
+     * gets chased and its balance is the answer.
+     */
+    private function collectBalance(int $soId, array $order, ?array $invoice): float
+    {
+        if ($invoice !== null) {
+            return (float)$invoice['balance_due'];
+        }
+
+        return max(0.0, (float)$order['total_amount'] - \App\Services\PaymentType::paidOn($soId));
+    }
+
+    /**
+     * Why this cannot be handed over yet, or null.
+     *
+     * Three things stop it, and all three are better said on the screen than discovered
+     * by a button that bounces while a customer watches.
+     */
+    private function collectBlock(int $soId, array $lines): ?string
+    {
+        $pulled = 0.0;
+
+        foreach ($lines as $l) {
+            $pulled += max(0.0, (float)$l['qty_packed'] - (float)($l['qty_shipped'] ?? 0));
+        }
+
+        if ($pulled <= 0.0001) {
+            return 'Nothing has been pulled for this order yet — it needs to come out to the '
+                 . 'collection area and be scanned first.';
+        }
+
+        // The card rule, at the one moment it is easiest to act on: they are here.
+        $payBlock = \App\Services\PaymentType::releaseBlock($soId);
+
+        if ($payBlock !== null) {
+            return $payBlock;
+        }
+
+        return \App\Services\StockAvailability::pickBlock($soId);
+    }
+
+    /**
+     * Hand it over: invoice what was pulled, record who took it, open the receipt.
+     *
+     * All of it or none of it. A collection that invoiced and then failed to record who
+     * took it is the exact gap this was built to close, so the stamp goes on inside the
+     * same transaction that bills it.
+     */
+    public function collectOrder(Request $request, Response $response, string $id = '0'): Response
+    {
+        $soId  = (int)$id;
+        $order = $this->repo->findWithDetails($soId);
+
+        if (!$order) {
+            return $this->view('errors.404', ['title' => 'Not Found'], 404);
+        }
+
+        if (\App\Services\AccessScope::isRestricted()) {
+            Session::flash('error', 'That isn\'t available for your account.');
+
+            return $response->redirect('/sales-orders/' . $soId);
+        }
+
+        $name = trim((string)$request->post('collected_by_name', ''));
+
+        if ($name === '') {
+            Session::flash('error', 'Put the name of the person taking it on the order first.');
+
+            return $response->redirect('/shipping/' . $soId . '/collect');
+        }
+
+        if (!empty($order['collected_at'])) {
+            Session::flash('error', 'This order has already been collected.');
+
+            return $response->redirect('/shipping/' . $soId . '/collect');
+        }
+
+        $block = $this->collectBlock($soId, $this->repo->getPickLines($soId));
+
+        if ($block !== null) {
+            Session::flash('error', $block);
+
+            return $response->redirect('/shipping/' . $soId . '/collect');
+        }
+
+        $userId = (int)(\App\Core\Auth::id() ?? 0);
+
+        try {
+            $invoiceId = (new \App\Services\InvoiceService())->shipAndInvoice($soId, $userId, $_POST);
+
+            $this->repo->recordCollection($soId, $name, $userId);
+        } catch (\PDOException $e) {
+            throw $e;
+        } catch (\RuntimeException $e) {
+            Session::flash('error', $e->getMessage());
+
+            return $response->redirect('/shipping/' . $soId . '/collect');
+        }
+
+        Session::flash('success', 'Collected by ' . $name . '. Receipt is ready to print.');
+
+        // Straight to the thing she prints and they sign.
+        return $response->redirect('/invoices/' . $invoiceId . '/print');
+    }
+
+    /**
      * Record a freight shipment: the carrier that took it and the PRO number.
      *
      * Nothing to buy and nothing to print — the booking happens at Keubix. This is the
@@ -975,6 +1135,7 @@ class ShippingController extends Controller
             ? (float)$product['units_per_case']
             : 1.0;
 
+        $oneJob = \App\Services\ShipMode::scanIsPick($order['ship_mode'] ?? null);
         $pallet = \App\Services\ShipMode::isPallet($order['ship_mode'] ?? null);
 
         $packed = (float)$line['qty_packed'] + $step;
@@ -992,21 +1153,21 @@ class ShippingController extends Controller
          * and three went on the pallet, three is what left the building — keeping the ten
          * would invoice the customer for seven drums still on the rack.
          */
-        $picked = $pallet
+        $picked = $oneJob
             ? $packed
             : (float)$line['qty_picked'];
 
-        $over = $packed > ($pallet ? (float)$line['qty_ordered'] : $picked);
+        $over = $packed > ($oneJob ? (float)$line['qty_ordered'] : $picked);
 
         $this->repo->setPacked((int)$line['id'], $packed, $line['pack_note']);
 
         $stockWarning = null;
 
-        if ($pallet) {
+        if ($oneJob) {
             $this->repo->setPicked((int)$line['id'], $picked, $line['pick_note'] ?? null);
             $this->repo->refreshPickStatus((int)$id, \App\Core\Auth::id());
 
-            // What goes on the pallet has left the rack.
+            // What is on the pallet, or in the collection area, has left the rack.
             $stockWarning = $this->syncPalletStock((int)$id, $order);
         }
 
@@ -1024,8 +1185,9 @@ class ShippingController extends Controller
             'pack_status' => $status,
             'stock_warning' => $stockWarning,
             'message'     => $over
-                ? ($pallet
-                    ? 'More on the pallet than was ordered — ' . $n($packed) . ' loaded, '
+                ? ($oneJob
+                    ? 'More ' . ($pallet ? 'on the pallet' : 'pulled') . ' than was ordered — '
+                        . $n($packed) . ($pallet ? ' loaded, ' : ' pulled, ')
                         . $n((float)$line['qty_ordered']) . ' ordered'
                     : 'More in the box than was picked — ' . $n($packed) . ' packed, ' . $n($picked) . ' picked')
                 : $product['name'],
@@ -1049,7 +1211,7 @@ class ShippingController extends Controller
          */
         $order = $this->repo->findWithDetails((int)$id);
 
-        if ($order && \App\Services\ShipMode::isPallet($order['ship_mode'] ?? null)) {
+        if ($order && \App\Services\ShipMode::scanIsPick($order['ship_mode'] ?? null)) {
             $this->repo->setPicked($lineId, $qty, null);
             $this->repo->refreshPickStatus((int)$id, \App\Core\Auth::id());
 
@@ -1095,7 +1257,7 @@ class ShippingController extends Controller
          * with "nothing has been picked" — true, and useless, because on a pallet order
          * nothing ever is until the scan happens.
          */
-        if (\App\Services\ShipMode::isPallet($order['ship_mode'] ?? null)) {
+        if (\App\Services\ShipMode::scanIsPick($order['ship_mode'] ?? null)) {
             $this->repo->confirmPalletAsOrdered($orderId, \App\Core\Auth::id());
 
             // Confirming it is saying the goods went on the pallet, so the stock moves
