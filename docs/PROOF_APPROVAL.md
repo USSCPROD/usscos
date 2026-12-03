@@ -153,11 +153,15 @@ a nudge back to the rep.
 
 ## The token, concretely
 
-- One row per sent link: the revision it is for, a long random token, who it was sent to,
-  when it was sent, when it was opened, when it was answered.
-- **A new revision kills the old links.** Rev 2 going out must make Rev 1's link dead, or
-  somebody approves a drawing that has already been superseded — the one failure here
-  that produces a wrong stencil with a clean-looking approval on it.
+- One row per sent link: **the quote it is for**, a long random token, who it was sent
+  to, when it was sent, when it was opened, when it was answered. The link is per quote
+  because a quote may carry two stencils and the customer gets one link — see **How many
+  proofs a job has**. Each proof on the page is approved or queried on its own.
+- **A new revision supersedes the old one on the page.** The link stays live; what it
+  shows changes. What must never happen is approving a drawing that has been superseded —
+  the one failure here that produces a wrong stencil with a clean-looking approval on it —
+  so an Approve submitted against a revision that is no longer current is refused, and the
+  page says why rather than recording it.
 - **Going back to an earlier version is a written request, not a button.** Chip, 3 Dec
   2026: *"Sometimes they will want to go back to a previous one and approve it, but that
   will have to be something they let us know in writing (in the change box)."*
@@ -185,12 +189,17 @@ for that rather than for the four-revision argument. One link, one proof, two bu
 numbers above do not cover is a quote carrying **several different stencils** — two
 designs on one job, each needing its own approval. The binder already allows it, so:
 
-> **Assumed:** one link per quote, showing every proof on it that is still waiting, each
-> with its own Approve and Request-a-change. One drawing is then the ordinary case rather
-> than a special one, and two drawings do not mean two emails the customer has to
-> reconcile.
+> **Decided, Chip, 3 Dec 2026:** *"if there are multiple proofs, one link."*
+>
+> One link per quote, showing every proof on it that is still waiting, each with its own
+> Approve and Request-a-change. One drawing is then the ordinary case rather than a
+> special one, and two drawings do not mean two emails the customer has to reconcile —
+> or two links to keep straight when only one of the two needs changing.
 
-Worth confirming when this is built, not before.
+That makes the link's subject **the quote**, not a revision: it stays live while anything
+on the quote is still waiting, and the page shows whatever the current proofs are at the
+moment it is opened. Supersession still applies per proof — a new Rev 3 simply changes
+what that proof shows, without breaking the link for the other stencil beside it.
 
 ---
 
@@ -257,7 +266,4 @@ Phase 1 is roughly a day. Do not build phase 3 before phase 1 has been used on r
 
 ## What is left to decide
 
-Only one, and it can wait until the build:
-
-- A quote carrying **two different stencils** — one link listing both, as assumed above,
-  or one link each?
+Nothing. Every question is answered; the next step is phase 1 in **Build order**.
