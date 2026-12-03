@@ -51,7 +51,7 @@ Checked against `developers.smtp2go.com` on 3 December 2026. The old support art
 | Body format | JSON **or** form-encoded — a per-webhook setting on their side, and **form is the default** |
 | One event or many | **Not documented either way.** The flat parameter list implies one |
 | Signature | **None. There is no HMAC and no signing scheme** |
-| Timestamp format | **Not documented**, and they publish no sample payload |
+| Timestamp format | Undocumented, but observed as ISO 8601 UTC — `2019-07-03T22:46:33Z` |
 | Retries | Up to 48 hours, max 35 attempts; 10-second timeout |
 
 Fields used here: `event`, `rcpt`, `email_id`, `time`, `message`, `context`, `host`,
@@ -62,6 +62,19 @@ Fields used here: `event`, `rcpt`, `email_id`, `time`, `message`, `context`, `ho
 `unsubscribe`, `resubscribe`, `reject`. There is no `hardbounce`/`softbounce`: hard versus
 soft is the separate `bounce` field, and the docs give its values only in prose, so it is
 compared case-insensitively.
+
+**Confirmed against real payloads, 3 December 2026.** SMTP2GO's own *Test this webhook*
+sent one of each of the four subscribed events to the live endpoint. All four returned
+`HTTP 200 {"ok":true,"recorded":1}` and parsed correctly. What their test payloads showed
+beyond the documentation:
+
+- `time` is ISO 8601 UTC. It is stored here **converted to the server's timezone**, like
+  every other timestamp in the system, so a bounce at `22:46Z` reads as `18:46`.
+- The payload carries both `subject` and `Subject`, and both `message-id` and `Message-Id`.
+  Only the lower-case ones are read.
+- A `reject` also carries `srchost`; a `spam` event has an **empty** `message` and only
+  `context: "feedback"` — which is why the wording on screen comes from the event type and
+  not from the reason text.
 
 **Because so much of this is undocumented, the intake is deliberately forgiving:** both
 body formats are parsed without trusting the `Content-Type` header, a list of events works
@@ -112,15 +125,24 @@ problem"*. They need opposite responses.
 
 ## Setting it up on SMTP2GO
 
-One-off, in the SMTP2GO dashboard (Chip's login), **Settings → Webhooks → Manage Webhooks
-→ Add Webhook**:
+**Done 3 December 2026.** Recorded here because the next person to wonder why bounces
+stopped arriving will look for it.
+
+The SMTP2GO login is **info@stencilsplus.com**, and that one account holds all three
+sending keys: `api-2C41E131E9F6` (usscproducts WordPress), `api-AAC41FDBAC86` (StencilsPlus
+website) and `api-0137A9B74660` (**usscos** — this system). The webhook is scoped to the
+usscos key alone, so `email_events` holds mail USSCOS sent and not two websites' traffic
+that nothing here will ever look up.
+
+Settings → Webhooks → Add Webhook:
 
 | Field | Value |
 |---|---|
 | URL | `https://os.usscos.com/webhook/smtp2go` |
 | Authorization | **Bearer**, value = `SMTP2GO_WEBHOOK_TOKEN` from the server's `.env` |
 | Output type | **JSON** — the default is form-encoded; both are handled, but JSON is cleaner in the stored payload |
-| Email events | `bounce`, `spam`, `reject` at minimum. `delivered` is useful and harmless |
+| Email events | Bounced, Rejected, Marked as spam, Delivered to recipient |
+| Users | **api-0137A9B74660 (usscos) only** |
 
 There is a **Test this webhook** button; failures are listed under **Settings → Webhooks →
 Failed Notifications**, where they can be retried.
@@ -137,3 +159,28 @@ Free plans allow one webhook, paid plans up to ten.
   there is no event at all and the link simply stays unopened — which is the honest
   answer, and the reason the *Never opened* bucket keeps its warning.
 - `delivered` means the receiving server accepted it. It does not mean a person saw it.
+- **A suppressed address never reaches the webhook as a bounce.** Once SMTP2GO has
+  suppressed a recipient, later sends are `reject`ed at submission instead — which is why
+  `reject` is subscribed and treated as a failure here. See the note below.
+
+---
+
+## Found while setting this up: hpi@usscproducts.com is blocked
+
+Herman's address — `hpi@usscproducts.com`, user 5, role `owner` — **hard-bounced on 26
+November 2026 and is on SMTP2GO's suppression list.** Microsoft's reason:
+
+> `550 5.4.1 Recipient address rejected: Access denied` … `previously hard-bounced and is
+> currently blocked`
+
+Every message USSCOS has sent him since has been **rejected at submission** — two lead
+notifications on 30 November that nobody saw and nobody was told about. That is the entire
+case for this piece of work, having already happened to an owner before it was built.
+
+It will not fix itself. Two things are needed, in order:
+
+1. **Find out whether the mailbox exists.** "Access denied" from Exchange Online usually
+   means it does not, or that it is blocked at Microsoft's end. That is Shane's to check —
+   see [MICROSOFT_365.md](MICROSOFT_365.md).
+2. **Then remove the suppression** at *Reports → Suppressions* in SMTP2GO. Clearing it
+   before the mailbox works just earns another hard bounce and another block.
