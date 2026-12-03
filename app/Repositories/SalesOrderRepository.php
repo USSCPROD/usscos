@@ -680,6 +680,9 @@ class SalesOrderRepository
         return $this->pdo->query("
             SELECT so.id, so.so_number, so.order_date, so.requested_ship_date, so.status,
                    so.pick_status, so.pick_note, so.pack_status,
+                   -- When it was pulled. On CPU this is the clock the queue counts: the
+                   -- goods have been standing outside Hannah's office since then.
+                   so.packed_at,
                    so.po_number, so.total_amount, so.ship_via_id,
                    so.ship_address_1, so.ship_city, so.ship_state, so.ship_zip,
                    so.priority,

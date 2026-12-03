@@ -17,6 +17,54 @@ $statusBadge = [
     'paid'              => 'badge--success',
 ];
 
+/**
+ * How long a pulled collection has been standing there, said as a tag.
+ *
+ * Chip, 3 Dec 2026: "some people forget to come in and get it." Nothing in the system
+ * chases a collection — there is no carrier with it and no tracking number to watch —
+ * so an order can sit outside Hannah's office indefinitely while the queue shows it as
+ * finished work. The goods are out of the rack, counted as gone, and nobody is looking.
+ *
+ * The tag is quiet on the day it was pulled and gets louder, because a collection left
+ * three days is a phone call and one left a week is a problem. Returns null when there
+ * is nothing worth saying.
+ *
+ * @return array{text:string, style:string}|null
+ */
+if (!function_exists('cpuWaitTag')) {
+    function cpuWaitTag(?string $pulledAt): ?array
+    {
+        if (!$pulledAt) {
+            return null;
+        }
+
+        $since = strtotime($pulledAt);
+
+        if ($since === false) {
+            return null;
+        }
+
+        // Whole days, by the calendar rather than by 24-hour blocks: something pulled
+        // late yesterday has been waiting since yesterday, and saying "0 days" about it
+        // is the kind of true-but-useless answer people learn to ignore.
+        $days = (int)floor((strtotime(date('Y-m-d')) - strtotime(date('Y-m-d', $since))) / 86400);
+
+        if ($days <= 0) {
+            return ['text' => 'Pulled today', 'style' => 'border:1px solid #e5e7eb;color:#6b7280;background:#f9fafb'];
+        }
+
+        if ($days === 1) {
+            return ['text' => 'Waiting since yesterday', 'style' => 'border:1px solid #e5e7eb;color:#6b7280;background:#f9fafb'];
+        }
+
+        if ($days < 5) {
+            return ['text' => 'Waiting ' . $days . ' days', 'style' => 'border:1px solid #fcd34d;color:#92400e;background:#fffbeb'];
+        }
+
+        return ['text' => 'Waiting ' . $days . ' days — chase it', 'style' => 'border:1px solid #fca5a5;color:#b91c1c;background:#fef2f2'];
+    }
+}
+
 $today    = date('Y-m-d');
 $tomorrow = date('Y-m-d', strtotime('+1 day'));
 
@@ -85,6 +133,46 @@ $activeTab = $_GET['tab'] ?? 'all';
     </a>
     <?php endforeach; ?>
 </div>
+
+<?php
+/*
+ * Collections nobody has come for.
+ *
+ * Said above the tabs, because the person who would chase it is not the person on the
+ * CPU tab — they are whoever opens this page. A collection has no carrier and no
+ * tracking number, so if it is not said here it is not said anywhere, and the goods
+ * stand outside Hannah's office being counted as gone.
+ */
+$cpuStale = [];
+
+foreach ($grouped['pickup'] ?? [] as $cpuOrder) {
+    if (!empty($cpuOrder['collected_at']) || empty($cpuOrder['packed_at'])) {
+        continue;
+    }
+
+    // Still something to bill, and all of it pulled — a part-pulled order is live work,
+    // not a forgotten one.
+    if ((float)($cpuOrder['qty_to_ship'] ?? 0) <= 0 || (float)($cpuOrder['qty_unpacked'] ?? 0) > 0.0001) {
+        continue;
+    }
+
+    if ((int)floor((strtotime(date('Y-m-d')) - strtotime(date('Y-m-d', (int)strtotime((string)$cpuOrder['packed_at'])))) / 86400) >= 2) {
+        $cpuStale[] = $cpuOrder;
+    }
+}
+?>
+
+<?php if ($cpuStale !== []): ?>
+    <div style="background:#fffbeb;border:1px solid #fcd34d;color:#92400e;border-radius:8px;padding:.9rem 1.1rem;margin-bottom:1.25rem;font-size:.9rem">
+        <strong><?= count($cpuStale) ?> collection<?= count($cpuStale) === 1 ? '' : 's' ?> nobody has come for.</strong>
+        <?php
+        $cpuNames = array_slice(array_map(static fn ($o) => $o['company_name'], $cpuStale), 0, 3);
+        ?>
+        <?= e(implode(', ', $cpuNames)) ?><?= count($cpuStale) > 3 ? ' and ' . (count($cpuStale) - 3) . ' more' : '' ?>.
+        Worth a phone call — the goods are already out of the rack.
+        <a href="?tab=pickup" style="color:#92400e;font-weight:700;margin-left:.35rem">Show them</a>
+    </div>
+<?php endif; ?>
 
 <?php
 /*
@@ -457,6 +545,16 @@ if ($activeTab === 'all') {
                             $pickupRow = $oneJobRow && !$palletRow;
                             ?>
                             <?php if ($pickupRow && empty($o['collected_at']) && $toShip > 0): ?>
+                                <?php $waited = $readyToGo ? cpuWaitTag($o['packed_at'] ?? null) : null; ?>
+                                <?php if ($waited !== null): ?>
+                                    <?php /* Before the button, not after it: the thing
+                                             worth knowing about this row is that nobody
+                                             has come for it. */ ?>
+                                    <span style="<?= $btn ?>;<?= $waited['style'] ?>;cursor:default"
+                                          title="Pulled <?= e(date('M j, Y \a\t g:ia', strtotime((string)$o['packed_at']))) ?> and still in the collection area">
+                                        <?= e($waited['text']) ?>
+                                    </span>
+                                <?php endif; ?>
                                 <a href="/shipping/<?= (int)$o['id'] ?>/collect"
                                    title="Hannah's counter — signature, payment, receipt"
                                    style="<?= $btn ?>;<?= $readyToGo
