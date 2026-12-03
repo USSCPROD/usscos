@@ -20,13 +20,21 @@ $active = array_filter($checks, fn($c) => (int)$c['is_active'] === 1);
 </div>
 
 <?php if (empty($active)): ?>
-    <div class="alert" style="background:#fffbeb;border:1px solid #fcd34d;color:#92400e;padding:1rem 1.15rem;margin-bottom:1.25rem">
-        <strong>No checks yet, and none have been invented for you.</strong>
+    <?php /* Not "not set up yet". It was asked and answered, and a screen that implies
+             unfinished work sends the next person looking for the rest of it. */ ?>
+    <div class="alert" style="background:#f8fafc;border:1px solid #e5e7eb;color:#374151;padding:1rem 1.15rem;margin-bottom:1.25rem">
+        <strong>Switched off, on purpose.</strong>
         <p style="margin:.4rem 0 0;font-size:.88rem">
-            A plausible checklist would get followed, and what USSC actually checks before a
-            job ships is not something to guess at. Add the checks people really do — even
-            if that is only two or three to begin with. A short list that is honest beats a
-            long one that gets ticked without looking.
+            Asked and answered on 3 Dec 2026: USSC does not inspect orders. Stencils are
+            approved as artwork, which has its own sign-off on the job, and paint is paint.
+            So there are no checks, and the quality section does not appear on a sales
+            order at all.
+        </p>
+        <p style="margin:.5rem 0 0;font-size:.88rem">
+            Nothing is broken and nothing was removed. Add one check here and the section
+            comes back on every order — which is what to do if a customer ever demands a
+            signed check sheet, or a job is made to a spec worth recording. A short list
+            that is honest beats a long one that gets ticked without looking.
         </p>
     </div>
 <?php endif; ?>

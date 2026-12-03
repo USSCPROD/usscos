@@ -1214,8 +1214,10 @@ $jbInp = 'width:100%;padding:.5rem .65rem;font-size:.9rem;font-family:inherit;bo
     <span style="margin:0 .5rem;color:#d1d5db">·</span>
     <a href="#notes" style="color:#0A3D91;font-weight:600;text-decoration:none">Notes</a>
     <span style="color:#9ca3af">(<?= count($jobNotes ?? []) ?>)</span>
-    <span style="margin:0 .5rem;color:#d1d5db">·</span>
-    <a href="#qa" style="color:#0A3D91;font-weight:600;text-decoration:none">Quality</a>
+    <?php if (!empty($qaChecklist)): ?>
+        <span style="margin:0 .5rem;color:#d1d5db">·</span>
+        <a href="#qa" style="color:#0A3D91;font-weight:600;text-decoration:none">Quality</a>
+    <?php endif; ?>
     <span style="margin:0 .5rem;color:#d1d5db">·</span>
     <a href="#artwork" style="color:#0A3D91;font-weight:600;text-decoration:none">Artwork</a>
     <span style="color:#9ca3af">(<?= count($artwork ?? []) ?>)</span>
@@ -1402,6 +1404,25 @@ $jbInp = 'width:100%;padding:.5rem .65rem;font-size:.9rem;font-family:inherit;bo
     <?php endif; ?>
 </div>
 
+<?php /*
+ * Quality checks: shown only when somebody has defined some.
+ *
+ * Chip, 3 Dec 2026, asked what this was for and then answered it: "We really don't do
+ * anything. Stencils get approved but there is no color involved so we don't need that.
+ * Paint is paint... I can't think of anything we do that needs quality control for an
+ * order."
+ *
+ * So the panel goes. It used to explain itself on every single job — a paragraph about
+ * why it was empty, on a page where it will always be empty, which is a worse answer
+ * than no panel at all. The stencil approval he mentions is a different thing and
+ * already has its own place: Artwork, below, with its proofs and sign-off.
+ *
+ * Deliberately conditional rather than deleted. The checks, the admin screen and the
+ * results table all stay exactly as they are, so if a reason ever appears — a customer
+ * who demands a signed check sheet, a spec job — adding one check under Admin > Quality
+ * Checks brings the section back on every order, with no code change.
+ */ ?>
+<?php if (!empty($qaChecklist)): ?>
 <!-- Quality checks -->
 <div id="qa" style="margin-top:1.5rem">
     <div style="display:block;border-bottom:2px solid #d1d5db;padding-bottom:.5rem;margin-bottom:1rem">
@@ -1416,16 +1437,7 @@ $jbInp = 'width:100%;padding:.5rem .65rem;font-size:.9rem;font-family:inherit;bo
         <?php endif; ?>
     </div>
 
-    <?php if (empty($qaChecklist)): ?>
-        <div class="alert" style="background:#fffbeb;border:1px solid #fcd34d;color:#92400e;padding:.9rem 1.1rem;font-size:.88rem">
-            <strong>No quality checks have been set up yet.</strong>
-            Nothing has been invented here on purpose — a plausible checklist would get
-            followed, and what USSC actually checks before a job ships is not something to
-            guess at. Whoever owns quality adds the real checks under
-            <a href="/admin/qa-checks" style="color:#92400e;font-weight:600">Admin &rsaquo; Quality Checks</a>.
-        </div>
-    <?php else: ?>
-        <div style="background:#fff;border:1px solid #e5e7eb;border-radius:8px;overflow:hidden">
+    <div style="background:#fff;border:1px solid #e5e7eb;border-radius:8px;overflow:hidden">
             <?php foreach ($qaChecklist as $qc): ?>
                 <?php
                 $answered = $qc['result'] !== null;
@@ -1476,14 +1488,14 @@ $jbInp = 'width:100%;padding:.5rem .65rem;font-size:.9rem;font-family:inherit;bo
                 </div>
             <?php endforeach; ?>
         </div>
-        <?php if (($qaSummary['outstanding'] ?? 0) > 0): ?>
-            <p style="font-size:.8rem;color:#b45309;margin:.7rem 0 0">
-                <?= (int)$qaSummary['outstanding'] ?> required check<?= (int)$qaSummary['outstanding'] === 1 ? '' : 's' ?>
-                still unanswered.
-            </p>
-        <?php endif; ?>
+    <?php if (($qaSummary['outstanding'] ?? 0) > 0): ?>
+        <p style="font-size:.8rem;color:#b45309;margin:.7rem 0 0">
+            <?= (int)$qaSummary['outstanding'] ?> required check<?= (int)$qaSummary['outstanding'] === 1 ? '' : 's' ?>
+            still unanswered.
+        </p>
     <?php endif; ?>
 </div>
+<?php endif; ?>
 
 <!-- Artwork -->
 <div id="artwork" style="margin-top:1.5rem">
