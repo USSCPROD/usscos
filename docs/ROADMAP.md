@@ -306,8 +306,10 @@ records exist but only 4,156 have ever ordered.
    > approval trail, documents, and the binder on quotes as well as orders — a proof
    > usually arrives before anybody has accepted anything, and it moves onto the order on
    > conversion. Production notes and the QA checklist came out: USSC keeps neither.
-   > Next, if it is wanted: **online proof approval**, so the customer approves by link
-   > instead of by phone — designed in [PROOF_APPROVAL.md](PROOF_APPROVAL.md), not built.
+   > **Online proof approval — phase 1 is built and deployed**, 3 Dec 2026: the customer
+   > approves or requests a change by link instead of by phone. Phases 2 and 3 (a printable
+   > approval sheet, and "Approve and place the order") wait until phase 1 has been used on
+   > real jobs. See [PROOF_APPROVAL.md](PROOF_APPROVAL.md).
 7. **Security hardening** — 2FA and login lockout. ~~Audit log~~ done 2026-11-24.
    > CSRF is now enforced (2026-08). The middleware existed but was applied to no route;
    > 36 POST forms were missing tokens and have been fixed. `/api/*` and `/webhook/*`
