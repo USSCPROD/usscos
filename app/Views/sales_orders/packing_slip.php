@@ -164,6 +164,43 @@ table.lines tr:nth-child(even) td { background: #f9fafb; }
             $slipPart    = $slipNow > 0.0001  && $slipPrior > 0;
 
             /*
+             * Worked out once, per line, and then only read.
+             *
+             * The note under the table and the rows above it were each deciding for
+             * themselves what was in this delivery, and they disagreed: a slip printed
+             * before picking listed every line as being in the box AND told the customer
+             * the rest was to follow. The same mistake as the three places on the label
+             * screen that each decided the ship mode for themselves.
+             */
+            $slipRows = [];
+
+            foreach ($line_items as $slipLi) {
+                $ordered = (float)($slipLi['qty_ordered'] ?? $slipLi['qty'] ?? 0);
+                $sent    = $slipShipped($slipLi);
+                $here    = $slipReprint ? $sent : $slipGoing($slipLi);
+
+                // Printed ahead of picking: the slip is a checklist of the whole order,
+                // so what is "in the box" is what was ordered.
+                if (!$slipReprint && $slipPrior <= 0 && $here <= 0) {
+                    $here = $ordered;
+                }
+
+                $slipRows[] = [
+                    'line'    => $slipLi,
+                    'ordered' => $ordered,
+                    'here'    => $here,
+                    // An over-ship is not a back order, hence the floor at zero.
+                    'follow'  => max(0.0, $ordered - ($slipReprint ? $sent : $sent + $here)),
+                    // Gone already, and nothing of it in front of him. Without this the
+                    // line reads ordered 7, in this delivery 0, to follow 0 — which to
+                    // the man on the dock says he is never getting it.
+                    'earlier' => !$slipReprint && $here <= 0 && $sent > 0,
+                ];
+            }
+
+            $slipToFollow = array_sum(array_column($slipRows, 'follow'));
+
+            /*
              * Every line, every time. Chip, 3 Dec 2026: "Why would it not show all?
              * Let's say it's a 3 pallet order, one of the pallets needs the packing
              * slip."
@@ -178,10 +215,10 @@ table.lines tr:nth-child(even) td { background: #f9fafb; }
              * ordered, what is in front of him now, and what is still to come. Nothing
              * is left to be worked out from a sentence at the bottom.
              */
-            $slipLines = $line_items;
             ?>
-            <?php foreach ($slipLines as $li): ?>
+            <?php foreach ($slipRows as $slipRow): ?>
             <?php
+                $li       = $slipRow['line'];
                 $mainDesc = trim($li['product_name'] ?? $li['description'] ?? '');
                 $subDesc  = trim($li['description'] ?? '');
                 $showSub  = $subDesc !== '' && strtolower($subDesc) !== strtolower($mainDesc);
@@ -198,21 +235,13 @@ table.lines tr:nth-child(even) td { background: #f9fafb; }
                 // Going in this box: what has been picked and not yet sent. Before
                 // anything is picked that is nothing, and the slip is a checklist — so
                 // it falls back to the ordered quantity rather than printing zeros.
-                $slipQty = $slipReprint ? $slipShipped($li) : $slipGoing($li);
-
-                if (!$slipReprint && $slipPrior <= 0 && $slipQty <= 0) {
-                    $slipQty = (float)($li['qty_ordered'] ?? $li['qty'] ?? 0);
-                }
-
-                $slipOrdered = (float)($li['qty_ordered'] ?? $li['qty'] ?? 0);
-
-                // What is still to come: ordered, less what has gone, less what is in
-                // front of him. Never negative — an over-ship is not a back order.
-                $slipFollow = max(0.0, $slipOrdered - $slipShipped($li) - ($slipReprint ? 0.0 : $slipQty));
+                $slipQty = $slipRow['here'];
                 ?>
-                <td class="r"><?= number_format($slipOrdered, 2) ?> <?= e($li['uom_code'] ?? '') ?></td>
+                <td class="r"><?= number_format($slipRow['ordered'], 2) ?> <?= e($li['uom_code'] ?? '') ?></td>
                 <td class="r"<?= $slipQty <= 0 ? ' style="color:#999"' : '' ?>><?= number_format($slipQty, 2) ?> <?= e($li['uom_code'] ?? '') ?></td>
-                <td class="r"<?= $slipFollow > 0 ? ' style="font-weight:700"' : ' style="color:#999"' ?>><?= number_format($slipFollow, 2) ?></td>
+                <td class="r"<?= $slipRow['follow'] > 0 ? ' style="font-weight:700"' : ' style="color:#999"' ?>>
+                    <?= $slipRow['earlier'] ? 'sent earlier' : number_format($slipRow['follow'], 2) ?>
+                </td>
                 <?php /* Nothing to tick on a line that is not in this delivery. */ ?>
                 <td class="r"><?= $slipQty > 0 ? '<span class="qty-check"></span>' : '' ?></td>
             </tr>
@@ -227,16 +256,8 @@ table.lines tr:nth-child(even) td { background: #f9fafb; }
      * The old note tried to carry the whole story — what went before, how many lines
      * were done — because the table was hiding half of it. The table says all of that
      * now, so this is down to the one thing a column cannot say: whether what is
-     * missing is coming.
+     * missing is coming. $slipToFollow comes off the same rows that were printed.
      */
-    $slipToFollow = 0.0;
-    foreach ($line_items as $slipLi) {
-        $slipToFollow += max(0.0,
-            (float)($slipLi['qty_ordered'] ?? $slipLi['qty'] ?? 0)
-            - $slipShipped($slipLi)
-            - ($slipReprint ? 0.0 : $slipGoing($slipLi))
-        );
-    }
     ?>
     <?php if ($slipToFollow > 0.0001): ?>
         <div style="font-size:10pt;color:#555;margin-bottom:16px">
