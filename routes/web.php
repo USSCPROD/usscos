@@ -231,7 +231,6 @@ Router::group(['middleware' => ['auth', 'company', 'internal', 'warehouse', 'csr
     // Shipping
     // Digital Job Binder — artwork, hung off the sales order
     Router::post('/sales-orders/{id}/documents',                      [JobBinderController::class, 'storeDocument'])->name('binder.document.store');
-    Router::post('/sales-orders/{id}/notes',                          [JobBinderController::class, 'storeNote'])->name('binder.note.store');
     Router::post('/sales-orders/{id}/qa',                             [JobBinderController::class, 'storeQa'])->name('binder.qa.store');
     Router::post('/sales-orders/{id}/documents/{documentId}/remove',  [JobBinderController::class, 'removeDocument'])->name('binder.document.remove');
     Router::post('/sales-orders/{id}/artwork',                        [JobBinderController::class, 'storeArtwork'])->name('binder.artwork.store');

@@ -8,49 +8,24 @@ use App\Core\Auth;
 use App\Repositories\JobBinderRepository;
 
 /**
- * The rest of the Digital Job Binder: what happened on a job, and what was checked.
+ * The quality half of the Digital Job Binder: what was checked on a job.
  *
- * Notes are append-only. A job history that can be quietly edited is not a history — the
- * whole value of writing down that the color was mixed twice is that it is still there
- * when somebody asks about it eight months later.
+ * A QA result is the current state, not a log, so answering a check again replaces the
+ * answer. "Did it pass?" has one true answer at any moment.
  *
- * QA results are the opposite: they are the current state, so answering a check again
- * replaces the answer. "Did it pass?" has one true answer at any moment.
+ * Job notes used to live here too — a running history of what happened on the job.
+ * Chip, 3 Dec 2026: "We don't keep any of that... We don't mix colors. We just sell
+ * premade colors that we produce." There is no second run, no batch to record and no
+ * shade to chase, so the whole section went. The `job_notes` table is left in place and
+ * empty; nothing writes to it.
  */
 class JobBinderService
 {
-    public const NOTE_TYPES = [
-        'production' => 'Production',
-        'quality'    => 'Quality',
-        'customer'   => 'Customer contact',
-        'general'    => 'General',
-    ];
-
     public const RESULTS = ['pass', 'fail', 'not_applicable'];
 
     public function __construct(
         private JobBinderRepository $repo = new JobBinderRepository(),
     ) {
-    }
-
-    public function notes(int $salesOrderId): array
-    {
-        return $this->repo->notes($salesOrderId);
-    }
-
-    public function addNote(int $salesOrderId, array $input): void
-    {
-        $body = trim((string)($input['body'] ?? ''));
-        $type = (string)($input['note_type'] ?? 'general');
-
-        if ($body === '') {
-            throw new \RuntimeException('Write something before saving the note.');
-        }
-        if (!isset(self::NOTE_TYPES[$type])) {
-            throw new \RuntimeException('Unknown kind of note.');
-        }
-
-        $this->repo->addNote($salesOrderId, $type, $body, Auth::id());
     }
 
     public function checklist(int $salesOrderId): array

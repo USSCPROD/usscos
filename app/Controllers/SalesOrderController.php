@@ -75,10 +75,8 @@ class SalesOrderController extends Controller
             'artwork'       => $artwork->forSalesOrder((int)$id),
             'artworkCounts' => $artwork->counts((int)$id),
             'jobDocuments'  => $documents->forSalesOrder((int)$id),
-            'jobNotes'      => $binder->notes((int)$id),
             'qaChecklist'   => $binder->checklist((int)$id),
             'qaSummary'     => $binder->qaSummary((int)$id),
-            'noteTypes'     => \App\Services\JobBinderService::NOTE_TYPES,
             // The website checkout it came from, if any: shipping was quoted to its ZIP.
             'webCheckout'   => (new \App\Repositories\WebCheckoutRepository())->forSalesOrder((int)$id),
             ...$data,

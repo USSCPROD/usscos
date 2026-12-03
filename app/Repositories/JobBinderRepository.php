@@ -6,33 +6,9 @@ namespace App\Repositories;
 
 use App\Core\Database;
 
-/** Notes and QA results on a job. */
+/** QA results on a job. */
 class JobBinderRepository
 {
-    // ------------------------------------------------------------------ notes
-
-    public function notes(int $salesOrderId): array
-    {
-        return Database::select("
-            SELECT n.*,
-                   TRIM(CONCAT(COALESCE(u.first_name,''), ' ', COALESCE(u.last_name,''))) AS author
-            FROM job_notes n
-            LEFT JOIN users u ON u.id = n.created_by
-            WHERE n.sales_order_id = ?
-            ORDER BY n.created_at DESC, n.id DESC
-        ", [$salesOrderId]);
-    }
-
-    public function addNote(int $salesOrderId, string $type, string $body, ?int $userId): int
-    {
-        Database::statement(
-            "INSERT INTO job_notes (sales_order_id, note_type, body, created_by) VALUES (?, ?, ?, ?)",
-            [$salesOrderId, $type, $body, $userId]
-        );
-
-        return (int)Database::connection()->lastInsertId();
-    }
-
     // --------------------------------------------------------------------- QA
 
     /** The checks in use, with this job's answer where there is one. */

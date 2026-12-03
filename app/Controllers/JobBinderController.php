@@ -35,23 +35,6 @@ class JobBinderController extends Controller
         $this->binder    = new JobBinderService();
     }
 
-    /** A note on the job — what happened, for whoever asks in eight months. */
-    public function storeNote(Request $request, Response $response, string $id = '0'): Response
-    {
-        try {
-            $this->binder->addNote((int)$id, $_POST);
-            Session::flash('success', 'Note added to the job.');
-        } catch (\PDOException $e) {
-            // PDOException extends RuntimeException: without this a real
-            // database error is swallowed by the catch below.
-            throw $e;
-        } catch (\RuntimeException $e) {
-            Session::flash('error', $e->getMessage());
-        }
-
-        return $response->redirect('/sales-orders/' . (int)$id . '#notes');
-    }
-
     /** One QA answer. */
     public function storeQa(Request $request, Response $response, string $id = '0'): Response
     {

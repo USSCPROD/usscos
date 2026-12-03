@@ -1211,9 +1211,6 @@ $jbInp = 'width:100%;padding:.5rem .65rem;font-size:.9rem;font-family:inherit;bo
     <span style="margin:0 .5rem;color:#d1d5db">|</span>
     <a href="#documents" style="color:#0A3D91;font-weight:600;text-decoration:none">Documents</a>
     <span style="color:#9ca3af">(<?= count($jobDocuments ?? []) ?>)</span>
-    <span style="margin:0 .5rem;color:#d1d5db">·</span>
-    <a href="#notes" style="color:#0A3D91;font-weight:600;text-decoration:none">Notes</a>
-    <span style="color:#9ca3af">(<?= count($jobNotes ?? []) ?>)</span>
     <?php if (!empty($qaChecklist)): ?>
         <span style="margin:0 .5rem;color:#d1d5db">·</span>
         <a href="#qa" style="color:#0A3D91;font-weight:600;text-decoration:none">Quality</a>
@@ -1331,78 +1328,6 @@ $jbInp = 'width:100%;padding:.5rem .65rem;font-size:.9rem;font-family:inherit;bo
             A customer PO needs its number, because that is what people search by later.
         </div>
     </div>
-</div>
-
-<!-- What happened on the job -->
-<div id="notes" style="margin-top:1.5rem">
-    <div style="display:block;border-bottom:2px solid #d1d5db;padding-bottom:.5rem;margin-bottom:1rem">
-        <span style="font-size:.8rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#6b7280">
-            Job notes
-        </span>
-        <?php if (!empty($jobNotes)): ?>
-            <span style="font-size:.78rem;color:#9ca3af">&nbsp;— <?= count($jobNotes) ?></span>
-        <?php endif; ?>
-    </div>
-
-    <div class="card" style="padding:1.1rem 1.25rem;margin-bottom:1rem;background:#f8fafc">
-        <form method="POST" action="/sales-orders/<?= (int)$so['id'] ?>/notes">
-            <?= csrf_field() ?>
-            <table style="width:100%;border-collapse:separate;border-spacing:.5rem 0;margin:0 -.5rem">
-                <tr>
-                    <td style="width:11rem;vertical-align:top">
-                        <select name="note_type" style="<?= $jbInp ?>">
-                            <?php foreach ($noteTypes as $ntKey => $ntLabel): ?>
-                                <option value="<?= e($ntKey) ?>"><?= e($ntLabel) ?></option>
-                            <?php endforeach; ?>
-                        </select>
-                    </td>
-                    <td>
-                        <textarea name="body" rows="2" required
-                                  placeholder="What happened? e.g. color mixed twice, second batch used for the last 3 cases"
-                                  style="<?= $jbInp ?>;resize:vertical"></textarea>
-                    </td>
-                    <td style="width:8rem;vertical-align:top">
-                        <button type="submit" class="btn btn--primary" style="width:100%">Add Note</button>
-                    </td>
-                </tr>
-            </table>
-        </form>
-        <div style="font-size:.75rem;color:#9ca3af;margin-top:.6rem">
-            Notes cannot be edited or deleted once saved. A job history that can be quietly
-            changed is not a history.
-        </div>
-    </div>
-
-    <?php if (empty($jobNotes)): ?>
-        <p style="color:#9ca3af;font-size:.9rem;margin:0 0 1rem">
-            Nothing recorded yet.
-        </p>
-    <?php else: ?>
-        <?php foreach ($jobNotes as $jn): ?>
-            <?php
-            $ntColour = [
-                'production' => ['#eff6ff', '#bfdbfe', '#1d4ed8'],
-                'quality'    => ['#fffbeb', '#fcd34d', '#92400e'],
-                'customer'   => ['#f0fdf4', '#bbf7d0', '#166534'],
-                'general'    => ['#f8f9fb', '#e5e7eb', '#6b7280'],
-            ][$jn['note_type']] ?? ['#f8f9fb', '#e5e7eb', '#6b7280'];
-            ?>
-            <div style="border-left:3px solid <?= $ntColour[1] ?>;background:#fff;border:1px solid #e5e7eb;
-                        border-left-width:3px;border-radius:0 6px 6px 0;padding:.75rem 1rem;margin-bottom:.6rem">
-                <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:.3rem">
-                    <span style="font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;
-                                 padding:.1rem .45rem;border-radius:3px;
-                                 background:<?= $ntColour[0] ?>;color:<?= $ntColour[2] ?>">
-                        <?= e($noteTypes[$jn['note_type']] ?? $jn['note_type']) ?>
-                    </span>
-                    <span style="font-size:.76rem;color:#9ca3af">
-                        <?= e($jn['author'] ?: 'Unknown') ?> · <?= date('j M Y, g:ia', strtotime($jn['created_at'])) ?>
-                    </span>
-                </div>
-                <div style="font-size:.92rem;white-space:pre-wrap"><?= e($jn['body']) ?></div>
-            </div>
-        <?php endforeach; ?>
-    <?php endif; ?>
 </div>
 
 <?php /*
