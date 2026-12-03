@@ -502,13 +502,17 @@ function invReadBox(): string {
                                 </label>
                                 <input type="hidden" name="tax_rate_pct" id="taxRatePct" value="<?= $currentTaxRatePct ?>">
                                 <?php if ($invNoTax && $invTaxReason !== ''): ?>
-                                    <?php /* The answer, where the question is. It was in the
-                                             database all along — tax_source and tax_reason are
-                                             written by TaxService on every invoice — and no
-                                             screen has ever printed it. */ ?>
-                                    <div style="font-weight:400;font-size:.8rem;color:#6b7280;margin-top:.35rem">
-                                        No tax on this invoice — <?= e($invTaxReason) ?>.
-                                        The ticks above mark taxable items, not tax charged.
+                                    <?php /* Four words. Chip, 3 Dec 2026: "We only need No tax
+                                             on this invoice."
+
+                                             The reason stays as the hover, because it is the
+                                             answer to the only follow-up question anybody ever
+                                             asks about it, and tax_source/tax_reason are
+                                             otherwise written on every invoice and read by
+                                             nobody. It is not in the way. */ ?>
+                                    <div style="font-weight:400;font-size:.8rem;color:#6b7280;margin-top:.35rem"
+                                         title="<?= e($invTaxReason) ?>">
+                                        No tax on this invoice
                                     </div>
                                 <?php endif; ?>
                             </td>
@@ -531,8 +535,9 @@ function invReadBox(): string {
                                      reads as nobody having considered it. Somebody will be
                                      asked this question by an auditor one day. */ ?>
                             <tr>
-                                <td colspan="6" style="padding:.5rem .75rem;text-align:right;color:#6b7280;font-size:.9rem">
-                                    No tax — <?= e($invTaxReason) ?>
+                                <td colspan="6" style="padding:.5rem .75rem;text-align:right;color:#6b7280;font-size:.9rem"
+                                    title="<?= e($invTaxReason) ?>">
+                                    No tax on this invoice
                                 </td>
                                 <td style="padding:.5rem .75rem;text-align:right;font-family:monospace;color:#6b7280">$0.00</td>
                             </tr>
