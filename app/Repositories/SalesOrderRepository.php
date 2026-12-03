@@ -1483,18 +1483,26 @@ class SalesOrderRepository
 
         try {
             /*
-             * Goods only, and only what is still outstanding. NOT_GOODS keeps freight and
-             * handling lines out of it — a charge is never loaded onto anything — and the
-             * qty_shipped guard stops a part-shipped order being re-declared whole.
+             * Goods only, and only what is still outstanding.
+             *
+             * The line ids come from getPickLines() rather than from a NOT_GOODS clause
+             * bolted onto this UPDATE: that predicate is written against the alias `li`,
+             * which an UPDATE here does not have, and getPickLines() is already the one
+             * definition of "what the bench can see". Reusing it means a charge the bench
+             * is not shown cannot be a charge this quietly marks as loaded.
              */
-            $this->pdo->prepare(
-                "UPDATE sales_order_line_items
-                 SET qty_picked = qty_ordered,
-                     qty_packed = qty_ordered
-                 WHERE sales_order_id = ?
-                   AND NOT " . self::NOT_GOODS . "
-                   AND qty_ordered > COALESCE(qty_shipped, 0)"
-            )->execute([$salesOrderId]);
+            foreach ($this->getPickLines($salesOrderId) as $line) {
+                if ((float)$line['qty_ordered'] <= (float)($line['qty_shipped'] ?? 0)) {
+                    continue;   // already gone out; not re-declared whole
+                }
+
+                $this->pdo->prepare(
+                    "UPDATE sales_order_line_items
+                     SET qty_picked = qty_ordered,
+                         qty_packed = qty_ordered
+                     WHERE id = ?"
+                )->execute([(int)$line['id']]);
+            }
 
             $this->pdo->prepare(
                 "UPDATE sales_orders
