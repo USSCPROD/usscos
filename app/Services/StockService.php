@@ -36,7 +36,57 @@ class StockService
      */
     public function syncInvoice(int $invoiceId, array $lines, array $meta = []): void
     {
-        $meta += ['reference_type' => 'invoice', 'reference_id' => $invoiceId];
+        $this->syncAgainst('invoice', $invoiceId, $lines, $meta);
+    }
+
+    /**
+     * Make the stock match what is sitting on the pallet.
+     *
+     * Chip, 3 Dec 2026: "In freight, when he scans what is on the pallet, that should
+     * update the inventory." He is right, and it is a change of when rather than of what:
+     * the paint leaves the rack when it goes on the pallet, which can be hours or days
+     * before anybody raises the invoice. Waiting for the invoice meant the shelf count
+     * said the drums were still there while they were wrapped and waiting for a truck.
+     *
+     * Safe to call after every single scan, because it moves the difference rather than
+     * the quantity — the same reasoning as syncInvoice, and the reason a scan corrected
+     * downwards puts stock back instead of deducting it twice.
+     *
+     * @param list<array{product_id:int|string|null, qty:float}> $lines what is on the pallet now
+     */
+    public function syncOrderLoaded(int $salesOrderId, array $lines, array $meta = []): void
+    {
+        $this->syncAgainst('sales_order', $salesOrderId, $lines, $meta + ['type' => 'sale']);
+    }
+
+    /**
+     * Take the stock out for an invoice, net of anything that already went out for the
+     * order it came from.
+     *
+     * A freight order has already had its stock moved, at the pallet. The movements are
+     * handed over to the invoice rather than repeated, so the invoice ends up owning them
+     * exactly as if it had made them — and anything billed that was never loaded, or
+     * loaded and then not billed, moves as the difference.
+     */
+    public function shipForInvoice(int $invoiceId, ?int $salesOrderId, array $lines, array $meta = []): void
+    {
+        if ($salesOrderId !== null && $salesOrderId > 0) {
+            $this->stock->reassignMovements(
+                'sales_order',
+                $salesOrderId,
+                'invoice',
+                $invoiceId,
+                $meta['reference_num'] ?? null
+            );
+        }
+
+        $this->syncInvoice($invoiceId, $lines, $meta);
+    }
+
+    /** The shared body of the two above. One rule, two things it can be referenced to. */
+    private function syncAgainst(string $referenceType, int $referenceId, array $lines, array $meta = []): void
+    {
+        $meta += ['reference_type' => $referenceType, 'reference_id' => $referenceId];
 
         $wanted = [];
         foreach ($lines as $l) {
@@ -48,7 +98,7 @@ class StockService
             }
         }
 
-        $alreadyNet = $this->stock->netMovedForInvoice($invoiceId);
+        $alreadyNet = $this->stock->netMovedFor($referenceType, $referenceId);
         $stocked    = $this->stock->stockedFlags(
             array_merge(array_keys($wanted), array_keys($alreadyNet))
         );

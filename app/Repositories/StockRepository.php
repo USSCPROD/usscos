@@ -278,12 +278,27 @@ class StockRepository
      */
     public function netMovedForInvoice(int $invoiceId): array
     {
+        return $this->netMovedFor('invoice', $invoiceId);
+    }
+
+    /**
+     * The same question about anything a movement can be referenced to.
+     *
+     * A pallet is loaded against the sales order, hours or days before there is an
+     * invoice to reference — Chip, 3 Dec 2026: "when he scans what is on the pallet, that
+     * should update the inventory". The paint physically leaves the rack at the scan, so
+     * that is when the count has to move, and the document that bills it comes later.
+     *
+     * @return array<int,float> net signed quantity, keyed by product id
+     */
+    public function netMovedFor(string $referenceType, int $referenceId): array
+    {
         $rows = Database::select("
             SELECT product_id, SUM(qty) AS net
             FROM inventory_transactions
-            WHERE reference_type = 'invoice' AND reference_id = ?
+            WHERE reference_type = ? AND reference_id = ?
             GROUP BY product_id
-        ", [$invoiceId]);
+        ", [$referenceType, $referenceId]);
 
         $net = [];
         foreach ($rows as $r) {
@@ -291,6 +306,36 @@ class StockRepository
         }
 
         return $net;
+    }
+
+    /**
+     * Hand the movements made against one reference over to another.
+     *
+     * Used when an order that was loaded onto a pallet is finally invoiced: the stock
+     * already went out at the scan, and the invoice inherits those movements rather than
+     * making its own. Without this the pallet would deduct the paint and the invoice
+     * would deduct it again, and the shelf count would be half of what is really there.
+     *
+     * Everything downstream — correcting an invoice down, putting stock back where it
+     * came from — then behaves exactly as if the invoice had moved it in the first
+     * place, because as far as the ledger is concerned it did.
+     */
+    public function reassignMovements(string $fromType, int $fromId, string $toType, int $toId, ?string $referenceNum = null): int
+    {
+        return Database::update(
+            "UPDATE inventory_transactions
+                SET reference_type = :to_type,
+                    reference_id   = :to_id,
+                    reference_num  = COALESCE(:ref_num, reference_num)
+              WHERE reference_type = :from_type AND reference_id = :from_id",
+            [
+                'to_type'   => $toType,
+                'to_id'     => $toId,
+                'ref_num'   => $referenceNum,
+                'from_type' => $fromType,
+                'from_id'   => $fromId,
+            ]
+        );
     }
 
     /**
@@ -308,14 +353,21 @@ class StockRepository
             return [];
         }
 
+        /*
+         * Whatever this stock was taken out against, not always an invoice. A pallet
+         * corrected downwards puts drums back on the shelf they came off exactly as a
+         * reduced invoice does, and it is referenced to the sales order.
+         */
+        $refType = (string)($m['reference_type'] ?? 'invoice');
+
         $sources = Database::select("
             SELECT from_location_id, SUM(-qty) AS taken
             FROM inventory_transactions
-            WHERE reference_type = 'invoice' AND reference_id = ?
+            WHERE reference_type = ? AND reference_id = ?
               AND product_id = ? AND from_location_id IS NOT NULL AND qty < 0
             GROUP BY from_location_id
             ORDER BY MAX(id) DESC
-        ", [$m['reference_id'] ?? 0, $productId]);
+        ", [$refType, $m['reference_id'] ?? 0, $productId]);
 
         $remaining = $qty;
         $puts      = [];
@@ -350,10 +402,12 @@ class StockRepository
                 // was corrected, so this is an adjustment that happens to reference it.
                 'type'           => 'adjustment',
                 'to_location_id' => $p['location_id'],
-                'reference_type' => 'invoice',
+                'reference_type' => $refType,
                 'reference_id'   => $m['reference_id']  ?? null,
                 'reference_num'  => $m['reference_num'] ?? null,
-                'notes'          => $m['notes'] ?? 'Invoice reduced — stock put back',
+                'notes'          => $m['notes'] ?? ($refType === 'sales_order'
+                    ? 'Taken back off the pallet — stock put back'
+                    : 'Invoice reduced — stock put back'),
                 'user_id'        => $m['user_id'] ?? null,
             ]);
         }

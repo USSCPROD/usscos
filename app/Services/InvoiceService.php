@@ -189,7 +189,12 @@ class InvoiceService extends Service
 
         // An invoice written directly — a counter sale, a correction — is still goods
         // leaving the building, so it moves stock exactly as a shipment does.
-        $this->stock->syncInvoice($invoiceId, $lines, [
+        //
+        // Through shipForInvoice rather than syncInvoice because this form can be raised
+        // against a sales order, and that order may be a pallet whose stock already went
+        // out at the scan. Where there is no order, or nothing moved against it, the two
+        // do exactly the same thing.
+        $this->stock->shipForInvoice($invoiceId, $soId, $lines, [
             'type'          => 'sale',
             'reference_num' => $post['invoice_number'] ?? null,
             'user_id'       => $userId,
@@ -395,10 +400,16 @@ class InvoiceService extends Service
         // product recorded at no location, or at less than went out, is still deducted and
         // goes negative — the paint left the building either way, and a visible negative
         // is the signal that something needs counting.
-        $this->stock->shipLines($shipped, [
+        /*
+         * Net of the pallet. A freight order has already had its stock moved, drum by
+         * drum, as it was scanned on — so the invoice takes those movements over rather
+         * than making its own. Deducting again would halve the shelf count.
+         *
+         * Parcel orders have moved nothing yet and are unaffected: there is nothing to
+         * inherit, so this deducts the lot exactly as it always did.
+         */
+        $this->stock->shipForInvoice($invoiceId, $soId, $shipped, [
             'type'           => 'sale',
-            'reference_type' => 'invoice',
-            'reference_id'   => $invoiceId,
             'reference_num'  => $so['so_number'] ?? null,
             'user_id'        => $userId,
             'date'           => $shipDate,

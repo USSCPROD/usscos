@@ -100,6 +100,51 @@ class ShippingController extends Controller
         return $out;
     }
 
+    /**
+     * Make the stock match what is on the pallet right now.
+     *
+     * Chip, 3 Dec 2026: "In freight, when he scans what is on the pallet, that should
+     * update the inventory." The drums leave the rack when they go on the pallet, which
+     * can be a day before anybody raises the invoice — until now the shelf count said
+     * they were still there while they were wrapped and waiting for a truck.
+     *
+     * Called after every scan, every hand correction and the confirm button, because it
+     * moves the DIFFERENCE rather than the quantity: nothing is deducted twice, and a
+     * line corrected downwards puts the drums back on the shelf they came off.
+     *
+     * Counted as packed-minus-shipped, which is what is physically on the pallet. Once
+     * the order is invoiced the movements are handed over to the invoice and that figure
+     * is zero, so this has nothing left to do and does nothing.
+     *
+     * A stock failure must never stop the man loading the pallet. The scan is already
+     * recorded by the time this runs; the warning goes back with the scan result so it is
+     * seen at the bench rather than discovered in a count three weeks later.
+     */
+    private function syncPalletStock(int $soId, array $order): ?string
+    {
+        $loaded = array_map(
+            static fn (array $l) => [
+                'product_id' => $l['product_id'],
+                'qty'        => max(0.0, (float)$l['qty_packed'] - (float)($l['qty_shipped'] ?? 0)),
+            ],
+            $this->repo->getPickLines($soId)
+        );
+
+        try {
+            (new \App\Services\StockService())->syncOrderLoaded($soId, $loaded, [
+                'reference_num' => $order['so_number'] ?? null,
+                'user_id'       => \App\Core\Auth::id(),
+                'notes'         => 'Loaded onto the pallet',
+            ]);
+
+            return null;
+        } catch (\Throwable $e) {
+            \App\Core\Logger::error('Pallet stock sync failed for SO ' . $soId . ': ' . $e->getMessage());
+
+            return 'Recorded, but the stock count did not move — tell the office.';
+        }
+    }
+
     /** The picking screen for one order — built for a shared tablet at the bench. */
     public function pick(Request $request, Response $response, string $id = '0'): Response
     {
@@ -955,9 +1000,14 @@ class ShippingController extends Controller
 
         $this->repo->setPacked((int)$line['id'], $packed, $line['pack_note']);
 
+        $stockWarning = null;
+
         if ($pallet) {
             $this->repo->setPicked((int)$line['id'], $picked, $line['pick_note'] ?? null);
             $this->repo->refreshPickStatus((int)$id, \App\Core\Auth::id());
+
+            // What goes on the pallet has left the rack.
+            $stockWarning = $this->syncPalletStock((int)$id, $order);
         }
 
         $status = $this->repo->refreshPackStatus((int)$id, \App\Core\Auth::id());
@@ -972,6 +1022,7 @@ class ShippingController extends Controller
             'qty_packed'  => $packed,
             'qty_picked'  => $picked,
             'pack_status' => $status,
+            'stock_warning' => $stockWarning,
             'message'     => $over
                 ? ($pallet
                     ? 'More on the pallet than was ordered — ' . $n($packed) . ' loaded, '
@@ -1001,6 +1052,12 @@ class ShippingController extends Controller
         if ($order && \App\Services\ShipMode::isPallet($order['ship_mode'] ?? null)) {
             $this->repo->setPicked($lineId, $qty, null);
             $this->repo->refreshPickStatus((int)$id, \App\Core\Auth::id());
+
+            $warning = $this->syncPalletStock((int)$id, $order);
+
+            if ($warning !== null) {
+                Session::flash('error', $warning);
+            }
         }
 
         $this->repo->refreshPackStatus((int)$id, \App\Core\Auth::id());
@@ -1041,7 +1098,14 @@ class ShippingController extends Controller
         if (\App\Services\ShipMode::isPallet($order['ship_mode'] ?? null)) {
             $this->repo->confirmPalletAsOrdered($orderId, \App\Core\Auth::id());
 
-            Session::flash('success', 'Confirmed as loaded — recorded without a scan.');
+            // Confirming it is saying the goods went on the pallet, so the stock moves
+            // for exactly the same reason a scan moves it.
+            $warning = $this->syncPalletStock($orderId, $order);
+
+            Session::flash(
+                $warning === null ? 'success' : 'error',
+                $warning ?? 'Confirmed as loaded — recorded without a scan, and the stock is out.'
+            );
 
             return $response->redirect('/shipping');
         }

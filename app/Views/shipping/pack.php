@@ -363,8 +363,14 @@ $packerName = trim(($order['packed_first'] ?? '') . ' ' . ($order['packed_last']
                 show('bad', '✕ ' + d.message);
                 return;
             }
-            if (!d.ok) { show(d.status === 'over' ? 'warn' : 'bad', '⚠ ' + d.message); }
-            else       { show('ok', '✓ ' + d.message); }
+            /*
+             * The stock did not move. Said at the bench, at the moment it happens,
+             * because the alternative is finding out in a count three weeks later —
+             * and the scan itself IS recorded, so this is a warning, not a failure.
+             */
+            if (d.stock_warning) { show('warn', '⚠ ' + d.message + ' — ' + d.stock_warning); }
+            else if (!d.ok)      { show(d.status === 'over' ? 'warn' : 'bad', '⚠ ' + d.message); }
+            else                 { show('ok', '✓ ' + d.message); }
 
             var cell = document.getElementById('packed-' + d.line_id);
             if (cell) { cell.textContent = String(d.qty_packed).replace(/\.00$/, ''); }
