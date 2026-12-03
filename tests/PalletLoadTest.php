@@ -1,0 +1,213 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Freight: the scan is the pick.
+ *
+ * Chip, 3 Dec 2026 — "For Freight, we don't need a pick area because he just loads the
+ * pallet, wraps it and puts the BOL info on it." The rule that follows from that is small
+ * and easy to get backwards, so it is asserted here rather than trusted: a pallet order is
+ * counted against the ORDER, a parcel box is counted against the PICK, and confirming a
+ * pallet without a scan has to leave the order invoiceable rather than picked-but-empty.
+ *
+ * The failure this is really guarding against is silent. Get the baseline wrong and every
+ * scan onto a pallet reads "more in the box than was picked", which people would learn to
+ * ignore; get confirmPalletAsOrdered() wrong and the order ships and bills nothing.
+ */
+
+$root = dirname(__DIR__);
+
+spl_autoload_register(static function (string $class) use ($root): void {
+    if (!str_starts_with($class, 'App\\')) {
+        return;
+    }
+
+    $file = $root . '/app/' . str_replace('\\', '/', substr($class, 4)) . '.php';
+
+    if (is_file($file)) {
+        require $file;
+    }
+});
+
+$pdo = new PDO('sqlite::memory:', null, null, [
+    PDO::ATTR_ERRMODE         => PDO::ERRMODE_EXCEPTION,
+    PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+]);
+(new ReflectionProperty(App\Core\Database::class, 'connection'))->setValue(null, $pdo);
+
+// SQLite has neither, and the goods-or-charge rule uses both.
+$pdo->sqliteCreateFunction('regexp', static fn ($pattern, $subject): int
+    => (int)(bool)preg_match('/' . $pattern . '/i', (string)$subject), 2);
+
+$pdo->sqliteCreateFunction('concat', static function (...$parts): ?string {
+    foreach ($parts as $part) {
+        if ($part === null) {
+            return null;
+        }
+    }
+
+    return implode('', array_map(static fn ($p) => (string)$p, $parts));
+});
+
+$pdo->exec("
+CREATE TABLE customers(id INTEGER, company_name TEXT);
+CREATE TABLE products(id INTEGER,sku TEXT,name TEXT,gtin12 TEXT,gtin14 TEXT,units_per_case INTEGER,uom_code TEXT,qty_on_hand NUMERIC,item_type TEXT);
+CREATE TABLE ship_via(id INTEGER,name TEXT,ship_mode TEXT);
+CREATE TABLE sales_orders(id INTEGER,customer_id INTEGER,so_number TEXT,ship_via_id INTEGER,
+    pick_status TEXT,picked_by INTEGER,picked_at TEXT,
+    pack_status TEXT,packed_by INTEGER,packed_at TEXT,pack_note TEXT);
+CREATE TABLE sales_order_line_items(id INTEGER,sales_order_id INTEGER,product_id INTEGER,
+    quickbooks_item TEXT,description TEXT,sort_order INTEGER,
+    qty_ordered NUMERIC,qty_picked NUMERIC,qty_shipped NUMERIC,pick_note TEXT,
+    qty_packed NUMERIC,pack_note TEXT);
+
+INSERT INTO customers VALUES(1,'Test');
+INSERT INTO products VALUES(1,'DRUM','Drum of white',NULL,NULL,1,'DRUM',100,'inventory_part');
+INSERT INTO ship_via VALUES(1,'Old Dominion','freight'),(2,'FedEx Ground','parcel');
+
+-- One pallet order, one parcel order, one line each.
+INSERT INTO sales_orders VALUES
+    (1,1,'FRT1',1,'not_started',NULL,NULL,'not_started',NULL,NULL,NULL),
+    (2,1,'PCL1',2,'not_started',NULL,NULL,'not_started',NULL,NULL,NULL);
+
+INSERT INTO sales_order_line_items VALUES
+    (1,1,1,'DRUM','Drum of white',1,10,0,0,NULL,0,NULL),
+    (2,2,1,'DRUM','Drum of white',1,10,0,0,NULL,0,NULL),
+    -- A freight CHARGE on the pallet order. Nobody loads a freight charge onto a
+    -- pallet, and confirming the order must not claim somebody did.
+    (3,1,NULL,'FREIGHT','Freight charge',2,1,0,0,NULL,0,NULL);
+");
+
+$repo  = new App\Repositories\SalesOrderRepository();
+$check = static function (bool $ok, string $message): void {
+    if (!$ok) {
+        echo "FAIL: $message\n";
+        throw new RuntimeException($message);
+    }
+    echo "PASS: $message\n";
+};
+
+use App\Services\ShipMode;
+
+// ---------------------------------------------------------------------------
+// Which bench
+// ---------------------------------------------------------------------------
+
+$check(ShipMode::isPallet('freight'), 'freight is a pallet');
+$check(!ShipMode::isPallet('parcel'), 'parcel is not a pallet');
+$check(!ShipMode::isPallet(null), 'an order with no carrier is not treated as a pallet');
+
+// ---------------------------------------------------------------------------
+// What the scan counts towards
+// ---------------------------------------------------------------------------
+
+$line = ['qty_ordered' => 10, 'qty_picked' => 4, 'qty_shipped' => 0];
+
+$check(ShipMode::baseline($line, true) === 10.0, 'a pallet counts towards the order');
+$check(ShipMode::baseline($line, false) === 4.0, 'a parcel box counts towards the pick');
+
+/*
+ * The part-shipped case, which is where this went wrong on the packing screen before:
+ * an earlier shipment is not in front of anybody, and counting it made a half-sent
+ * order read as complete.
+ */
+$partly = ['qty_ordered' => 10, 'qty_picked' => 10, 'qty_shipped' => 6];
+
+$check(ShipMode::baseline($partly, true) === 4.0, 'a pallet ignores what already went out');
+$check(ShipMode::baseline($partly, false) === 4.0, 'a parcel box ignores what already went out');
+
+$done = ['qty_ordered' => 10, 'qty_picked' => 10, 'qty_shipped' => 10];
+$check(ShipMode::baseline($done, true) === 0.0, 'a finished line has nothing left to load');
+
+// ---------------------------------------------------------------------------
+// Loading a pallet by scan, the way packScan() does it
+// ---------------------------------------------------------------------------
+
+$loadScan = static function (int $lineId, int $orderId, float $step) use ($repo, $pdo): void {
+    $l      = $pdo->query("SELECT * FROM sales_order_line_items WHERE id = {$lineId}")->fetch();
+    $packed = (float)$l['qty_packed'] + $step;
+
+    $repo->setPacked($lineId, $packed, $l['pack_note']);
+    $repo->setPicked($lineId, $packed, null);       // the scan IS the pick
+    $repo->refreshPickStatus($orderId, 7);
+    $repo->refreshPackStatus($orderId, 7);
+};
+
+$loadScan(1, 1, 4);
+
+$row = $pdo->query('SELECT qty_picked, qty_packed FROM sales_order_line_items WHERE id = 1')->fetch();
+$check(
+    (float)$row['qty_picked'] === 4.0 && (float)$row['qty_packed'] === 4.0,
+    'scanning onto the pallet records the goods as picked and packed together'
+);
+
+$so = $pdo->query('SELECT pick_status, pack_status FROM sales_orders WHERE id = 1')->fetch();
+$check($so['pick_status'] === 'in_progress', 'a part-loaded pallet is not finished picking');
+$check($so['pack_status'] === 'in_progress', 'a part-loaded pallet is not verified');
+
+$loadScan(1, 1, 6);
+
+$so = $pdo->query('SELECT pick_status, pack_status, packed_by FROM sales_orders WHERE id = 1')->fetch();
+$check($so['pick_status'] === 'ready', 'loading the full order finishes the pick');
+$check($so['pack_status'] === 'verified', 'a fully scanned pallet is verified, not merely confirmed');
+$check((int)$so['packed_by'] === 7, 'the man who scanned it is recorded');
+
+/*
+ * Correcting downwards. The pull list may have pre-picked ten; if three went on the
+ * pallet then three is what left the building, and keeping the ten would invoice the
+ * customer for seven drums still on the rack.
+ */
+$pdo->exec('UPDATE sales_order_line_items SET qty_picked = 10, qty_packed = 3 WHERE id = 1');
+$repo->setPicked(1, 3, null);
+
+$row = $pdo->query('SELECT qty_picked FROM sales_order_line_items WHERE id = 1')->fetch();
+$check((float)$row['qty_picked'] === 3.0, 'what is on the pallet overrides what was pre-picked, downwards');
+
+// ---------------------------------------------------------------------------
+// Confirming a pallet without a scan
+// ---------------------------------------------------------------------------
+
+$pdo->exec("UPDATE sales_order_line_items SET qty_picked = 0, qty_packed = 0 WHERE sales_order_id = 1");
+$pdo->exec("UPDATE sales_orders SET pick_status='not_started', pack_status='not_started', packed_by=NULL WHERE id = 1");
+
+$repo->confirmPalletAsOrdered(1, 9);
+
+$goods = $pdo->query('SELECT qty_picked, qty_packed FROM sales_order_line_items WHERE id = 1')->fetch();
+$check(
+    (float)$goods['qty_picked'] === 10.0 && (float)$goods['qty_packed'] === 10.0,
+    'confirming a pallet records the whole order as loaded'
+);
+
+$charge = $pdo->query('SELECT qty_picked, qty_packed FROM sales_order_line_items WHERE id = 3')->fetch();
+$check(
+    (float)$charge['qty_picked'] === 0.0 && (float)$charge['qty_packed'] === 0.0,
+    'a freight charge is not loaded onto the pallet'
+);
+
+$so = $pdo->query('SELECT pick_status, pack_status, picked_by, packed_by FROM sales_orders WHERE id = 1')->fetch();
+$check($so['pick_status'] === 'ready', 'a confirmed pallet is picked, so there is something to invoice');
+$check(
+    $so['pack_status'] === 'confirmed',
+    'a confirmed pallet is confirmed, never verified — a man saying so is not a scanner reading it'
+);
+$check((int)$so['picked_by'] === 9 && (int)$so['packed_by'] === 9, 'who confirmed it is recorded on both');
+
+/*
+ * And it leaves the parcel order alone. These two benches share one screen and one
+ * endpoint, and the thing that would hurt is a change meant for freight quietly
+ * rewriting somebody else's order.
+ */
+$other = $pdo->query('SELECT qty_picked, qty_packed FROM sales_order_line_items WHERE id = 2')->fetch();
+$check(
+    (float)$other['qty_picked'] === 0.0 && (float)$other['qty_packed'] === 0.0,
+    'the parcel order is untouched by any of it'
+);
+
+// Nothing here ships stock: loading a pallet is not a shipment until it is invoiced.
+$check(
+    (float)$pdo->query('SELECT SUM(COALESCE(qty_shipped,0)) FROM sales_order_line_items')->fetchColumn() === 0.0,
+    'loading a pallet does not ship anything on its own'
+);
+
+echo "\nPalletLoadTest: all good.\n";
