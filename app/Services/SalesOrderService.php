@@ -13,7 +13,16 @@ class SalesOrderService
     private SalesOrderRepository $repo;
     private CustomerRepository   $customers;
 
-    public function __construct()
+    /**
+     * The ledger is passed in so the order rules can be tested without a warehouse.
+     *
+     * Deleting and cancelling both have to put stock back, and what is worth asserting
+     * about them is the ORDER rule — that a pulled order gives its goods up, and a
+     * shipped one refuses to be deleted at all. The movement arithmetic has its own
+     * tests against its own repository; standing a full stock schema up here to reach
+     * these two rules would mean a test that breaks whenever a location column moves.
+     */
+    public function __construct(private StockService $stock = new StockService())
     {
         $this->repo      = new SalesOrderRepository();
         $this->customers = new CustomerRepository();
@@ -288,7 +297,7 @@ class SalesOrderService
             $returned = $this->repo->clearPull($id);
 
             // The ledger, not the line quantities, is what the shelf count reads.
-            (new \App\Services\StockService())->releaseOrderLoaded($id, [
+            $this->stock->releaseOrderLoaded($id, [
                 'reference_num' => 'SO' . ($so['so_number'] ?? $id),
                 'notes'         => 'Order cancelled — returned to stock',
                 'user_id'       => \App\Core\Auth::id(),
@@ -347,7 +356,11 @@ class SalesOrderService
         return $returned;
     }
 
-    public function delete(int $id): void
+    /**
+     * @return list<array{product_id:int|null, name:string, qty:float}> goods the delete
+     *         put back on the shelf, for the screen to say out loud
+     */
+    public function delete(int $id): array
     {
         $pdo = Database::connection();
         $pdo->beginTransaction();
@@ -355,22 +368,68 @@ class SalesOrderService
             if (\App\Repositories\FulfillmentRepository::installed()) {
                 (new \App\Repositories\FulfillmentRepository())->order($id,true);
             }
-            $this->deleteWithin($id);
+            $returned = $this->deleteWithin($id);
             $pdo->commit();
+
+            return $returned;
         } catch (\Throwable $e) {
             if ($pdo->inTransaction()) { $pdo->rollBack(); }
             throw $e;
         }
     }
 
-    private function deleteWithin(int $id): void
+    /**
+     * @return list<array{product_id:int|null, name:string, qty:float}> goods the delete
+     *         handed back to stock
+     */
+    private function deleteWithin(int $id): array
     {
         if (\App\Repositories\FulfillmentRepository::orderIsManaged($id)) {
             throw new \RuntimeException('This order has fulfillment allocations. Do not replace or delete its lines; reconcile its fulfillments first.');
         }
         $so = $this->repo->findWithDetails($id);
         if (!$so) throw new \RuntimeException("Sales order not found");
+
+        /*
+         * An order that has sent goods is not deletable.
+         *
+         * The customer has them and an invoice bills them. Deleting the order sets the
+         * invoice's sales_order_id to NULL and takes the line items with it, leaving
+         * revenue booked, stock deducted and nothing at all recording why. That is a
+         * credit memo, which USSCOS has. The same rule replaceLineItems already applies
+         * to a single shipped line, said here for the whole order.
+         */
+        $shipped = (float)(\App\Core\Database::selectOne(
+            "SELECT COALESCE(SUM(qty_shipped), 0) AS n FROM sales_order_line_items WHERE sales_order_id = ?",
+            [$id]
+        )['n'] ?? 0);
+
+        if ($shipped > 0.0001) {
+            throw new \RuntimeException(
+                'This order has already sent goods, so it cannot be deleted — the customer '
+                . 'has them and an invoice bills them. Cancel it, or raise a credit memo.'
+            );
+        }
+
+        /*
+         * Pulled but not sent: put it back before the order disappears.
+         *
+         * On freight and CPU the goods leave the rack at the scan, so an order can be
+         * holding real stock with no invoice anywhere. Deleting it would strand those
+         * movements against an order id that no longer exists — unreadable, uncorrectable
+         * and short on the shelf for ever.
+         */
+        $returned = $this->repo->clearPull($id);
+
+        $this->stock->releaseOrderLoaded($id, [
+            'reference_num' => 'SO' . ($so['so_number'] ?? $id),
+            'notes'         => 'Order deleted — returned to stock',
+            'user_id'       => \App\Core\Auth::id(),
+        ]);
+
         $this->repo->delete($id);
+
+        return $returned;
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────

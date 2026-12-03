@@ -266,13 +266,34 @@ class SalesOrderController extends Controller
     public function destroy(Request $request, Response $response, string $id = '0'): Response
     {
         try {
-            $this->service->delete((int)$id);
+            $returned = $this->service->delete((int)$id);
         } catch (\PDOException $e) {
             // PDOException extends RuntimeException: without this a real
             // database error is swallowed by the catch below.
             throw $e;
-        } catch (\RuntimeException) {
-            return $this->view('errors.404', ['title' => 'Not Found'], 404);
+        } catch (\RuntimeException $e) {
+            /*
+             * Say why.
+             *
+             * This used to render "Not Found" for every refusal, so an order that
+             * cannot be deleted because it has already shipped looked like an order
+             * that does not exist — and the person tried again from somewhere else.
+             */
+            Session::flash('error', $e->getMessage());
+
+            return $response->redirect('/sales-orders/' . (int)$id);
+        }
+
+        if ($returned !== []) {
+            $what = implode(', ', array_map(
+                static fn (array $r): string
+                    => rtrim(rtrim(number_format($r['qty'], 2), '0'), '.') . ' x ' . $r['name'],
+                array_slice($returned, 0, 4)
+            ));
+
+            Session::flash('success', 'Order deleted, and what had been pulled for it is '
+                . 'back in stock: ' . $what . (count($returned) > 4 ? ' and more' : '')
+                . '. Put it back on the rack — the count already says it is there.');
         }
 
         return $response->redirect('/sales-orders');

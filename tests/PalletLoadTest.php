@@ -55,10 +55,13 @@ $pdo->sqliteCreateFunction('concat', static function (...$parts): ?string {
 $pdo->sqliteCreateFunction('now', static fn (): string => date('Y-m-d H:i:s'), 0);
 
 $pdo->exec("
-CREATE TABLE customers(id INTEGER, company_name TEXT);
+CREATE TABLE customers(id INTEGER, company_name TEXT, email TEXT, phone TEXT,
+    bill_address_1 TEXT, bill_city TEXT, bill_state TEXT, bill_zip TEXT);
 CREATE TABLE products(id INTEGER,sku TEXT,name TEXT,gtin12 TEXT,gtin14 TEXT,units_per_case INTEGER,uom_code TEXT,qty_on_hand NUMERIC,item_type TEXT);
 CREATE TABLE ship_via(id INTEGER,name TEXT,ship_mode TEXT);
 CREATE TABLE sales_orders(id INTEGER,customer_id INTEGER,so_number TEXT,ship_via_id INTEGER,
+    payment_term_id INTEGER,freight_carrier_id INTEGER,tax_rate_id INTEGER,
+    customer_message_id INTEGER,rep_id INTEGER,created_by INTEGER,total_amount NUMERIC,
     pick_status TEXT,picked_by INTEGER,picked_at TEXT,
     pack_status TEXT,packed_by INTEGER,packed_at TEXT,pack_note TEXT,
     collected_by_name TEXT,collected_at TEXT,collected_served_by INTEGER);
@@ -67,17 +70,33 @@ CREATE TABLE sales_order_line_items(id INTEGER,sales_order_id INTEGER,product_id
     qty_ordered NUMERIC,qty_picked NUMERIC,qty_shipped NUMERIC,pick_note TEXT,
     qty_packed NUMERIC,pack_note TEXT);
 
-INSERT INTO customers VALUES(1,'Test');
+-- Enough of the rest of the schema for the order service to run: findWithDetails
+-- joins all of these, and deleting an order is a service-level rule worth asserting
+-- where it actually lives rather than one layer below it.
+CREATE TABLE payment_terms(id INTEGER,name TEXT,days_due INTEGER,is_credit_card INTEGER,is_active INTEGER);
+CREATE TABLE freight_carriers(id INTEGER,name TEXT);
+CREATE TABLE tax_rates(id INTEGER,name TEXT,rate NUMERIC);
+CREATE TABLE customer_messages(id INTEGER,message TEXT);
+CREATE TABLE users(id INTEGER,first_name TEXT,last_name TEXT);
+CREATE TABLE inventory_transactions(id INTEGER PRIMARY KEY AUTOINCREMENT,product_id INTEGER,
+    transaction_type TEXT,qty NUMERIC,reference_type TEXT,reference_id INTEGER,reference_num TEXT,
+    notes TEXT,user_id INTEGER,created_at TEXT);
+
+INSERT INTO users VALUES(7,'Pat','Loader'),(9,'Sam','Clerk');
+INSERT INTO customers (id, company_name) VALUES(1,'Test');
 INSERT INTO products VALUES(1,'DRUM','Drum of white',NULL,NULL,1,'DRUM',100,'inventory_part');
 INSERT INTO ship_via VALUES(1,'Old Dominion','freight'),(2,'FedEx Ground','parcel'),(3,'Customer Pick Up','pickup');
 
 -- One pallet order, one parcel order, one line each.
-INSERT INTO sales_orders VALUES
-    (1,1,'FRT1',1,'not_started',NULL,NULL,'not_started',NULL,NULL,NULL,NULL,NULL,NULL),
-    (2,1,'PCL1',2,'not_started',NULL,NULL,'not_started',NULL,NULL,NULL,NULL,NULL,NULL),
-    (3,1,'CPU1',3,'not_started',NULL,NULL,'not_started',NULL,NULL,NULL,NULL,NULL,NULL);
+INSERT INTO sales_orders
+    (id,customer_id,so_number,ship_via_id,total_amount,pick_status,pack_status) VALUES
+    (1,1,'FRT1',1,100,'not_started','not_started'),
+    (2,1,'PCL1',2,100,'not_started','not_started'),
+    (3,1,'CPU1',3,100,'not_started','not_started');
 
-INSERT INTO sales_order_line_items VALUES
+INSERT INTO sales_order_line_items
+    (id,sales_order_id,product_id,quickbooks_item,description,sort_order,
+     qty_ordered,qty_picked,qty_shipped,pick_note,qty_packed,pack_note) VALUES
     (1,1,1,'DRUM','Drum of white',1,10,0,0,NULL,0,NULL),
     (2,2,1,'DRUM','Drum of white',1,10,0,0,NULL,0,NULL),
     -- A freight CHARGE on the pallet order. Nobody loads a freight charge onto a
@@ -297,6 +316,81 @@ $row = $pdo->query('SELECT qty_picked, qty_packed FROM sales_order_line_items WH
 $check(
     (float)$row['qty_picked'] === 4.0 && (float)$row['qty_packed'] === 4.0,
     'and the line falls back to what shipped, never below it'
+);
+
+// ---------------------------------------------------------------------------
+// Deleting an order that is holding stock
+// ---------------------------------------------------------------------------
+
+/*
+ * Delete used to be a plain DELETE. On freight and CPU the goods leave the rack at the
+ * scan, so an order can be holding real stock with no invoice anywhere — and deleting it
+ * stranded those movements against an order id that no longer existed. Unreadable,
+ * uncorrectable, and short on the shelf for ever.
+ */
+/**
+ * A stock service that writes nothing and remembers what it was asked to release.
+ *
+ * What these assertions are about is the order rule, not the movement arithmetic —
+ * that has its own test, against a ledger of its own.
+ */
+final class ReleaseSpy extends App\Services\StockService
+{
+    /** @var list<int> */
+    public array $released = [];
+
+    public function __construct()
+    {
+        // No stock repository: nothing here reaches a warehouse.
+    }
+
+    public function releaseOrderLoaded(int $salesOrderId, array $meta = []): array
+    {
+        $this->released[] = $salesOrderId;
+
+        return [];
+    }
+}
+
+$spy = new ReleaseSpy();
+$svc = new App\Services\SalesOrderService($spy);
+
+// Order 3 is the CPU one. Put it back to six pulled, nothing shipped, and give the
+// ledger the movements the scan would have made.
+$pdo->exec("UPDATE sales_order_line_items SET qty_ordered=6, qty_shipped=0, qty_picked=6, qty_packed=6 WHERE id = 4");
+$gaveBack = $svc->delete(3);
+
+$check($spy->released === [3], 'deleting an order that was pulled releases its stock first');
+$check(count($gaveBack) === 1 && (float)$gaveBack[0]['qty'] === 6.0, 'and says what to carry back to the rack');
+$check(
+    (int)$pdo->query('SELECT COUNT(*) FROM sales_orders WHERE id = 3')->fetchColumn() === 0,
+    'and the order really is deleted'
+);
+
+/*
+ * An order that has already sent goods is a different matter: the customer has them and
+ * an invoice bills them. Deleting it would leave revenue booked and stock gone with
+ * nothing recording why, which is a credit memo's job.
+ */
+$pdo->exec("UPDATE sales_order_line_items SET qty_shipped = 4 WHERE id = 2");
+
+$refused = null;
+
+try {
+    $svc->delete(2);
+} catch (\RuntimeException $e) {
+    $refused = $e->getMessage();
+}
+
+$check($refused !== null, 'an order that has shipped goods refuses to be deleted');
+$check($spy->released === [3], 'and nothing was released for it — the goods are with the customer');
+$check(
+    str_contains((string)$refused, 'credit memo'),
+    'and says what to do instead, rather than just refusing'
+);
+$check(
+    (int)$pdo->query('SELECT COUNT(*) FROM sales_orders WHERE id = 2')->fetchColumn() === 1,
+    'and it is still there afterwards'
 );
 
 echo "\nPalletLoadTest: all good.\n";
