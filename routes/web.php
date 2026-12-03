@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Core\Router;
 use App\Controllers\AdminController;
+use App\Controllers\ProofDeskController;
 use App\Controllers\AccountingController;
 use App\Controllers\QbSyncController;
 use App\Controllers\CategoryController;
@@ -108,6 +109,11 @@ Router::group(['middleware' => ['auth', 'company', 'internal', 'warehouse', 'csr
     Router::post('/quotes/{id}/email',        [QuoteController::class, 'email'])->name('quotes.email');
     Router::post('/quotes/{id}/proof-link',   [QuoteController::class, 'sendProofLink'])->name('quotes.proof.send');
     Router::post('/quotes/{id}/proof-link/revoke', [QuoteController::class, 'revokeProofLink'])->name('quotes.proof.revoke');
+
+    // The staff side of proof approval: the chase list, and the printable approval that
+    // goes in the job binder. The customer's own page is public and lives further down.
+    Router::get('/proofs',              [ProofDeskController::class, 'index'])->name('proofs.index');
+    Router::get('/proofs/{id}/sheet',   [ProofDeskController::class, 'sheet'])->name('proofs.sheet');
 
     // The quote's binder. Same controller as the job binder, same tables, same upload
     // path — a proof usually arrives before anybody has accepted anything, and when the

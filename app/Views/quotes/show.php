@@ -582,6 +582,15 @@ $binderPo   = $q['po_number'] ?? '';
                                 · through the link sent to <?= e($pqR['sent_to']) ?>
                                 <?= $pqR['respondent_ip'] ? ' · from ' . e($pqR['respondent_ip']) : '' ?>
                             </div>
+                            <?php /* The live link always shows the CURRENT drawing, so it
+                                     can never be the record of what was agreed. The sheet
+                                     names one revision and freezes it. */ ?>
+                            <div style="margin-top:.45rem">
+                                <a href="/proofs/<?= (int)$pqR['id'] ?>/sheet" target="_blank" rel="noopener"
+                                   style="font-size:.78rem;color:#0A3D91;text-decoration:none">
+                                    Print this <?= $pqOk ? 'approval' : 'request' ?> for the binder &rarr;
+                                </a>
+                            </div>
                         </div>
                     <?php endforeach; ?>
                 </div>

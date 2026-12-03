@@ -265,4 +265,75 @@ foreach ([
 $check(App\Services\ProofError::words('anything-else') === null,
     'and an unknown code says nothing rather than inventing a message');
 
+// ---------------------------------------------------------------- the chase list
+//
+// Phase 2. The quote page answers "where is this proof" for one quote, which works right
+// up until nobody thinks to ask — and the proof that goes quiet is precisely the one
+// nobody thinks to ask about. What the buckets key on is tested here: whether the link
+// was opened, and whether anything came back.
+
+$pdo->exec("
+CREATE TABLE sales_orders(id INTEGER, so_number TEXT);
+INSERT INTO sales_orders(id, so_number) VALUES (90, 'SO-90044');
+INSERT INTO quotes(id, quote_number, customer_id, created_by, rep_id, total_amount, status)
+    VALUES (7, 'Q-00007', 10, 1, 2, 75.00, 'sent'),
+           (8, 'Q-00008', 10, 2, 1, 95.00, 'sent');
+");
+
+$unopened = $links->create(7, str_repeat('a', 64), 'never@acme.test', 1);
+$seen     = $links->create(8, str_repeat('b', 64), 'seen@acme.test', 2);
+$links->markOpened($seen, '203.0.113.5');
+
+$queue  = $links->queue();
+$byId   = [];
+foreach ($queue as $row) { $byId[(int)$row['id']] = $row; }
+
+$check(isset($byId[$unopened]) && $byId[$unopened]['opened_at'] === null
+    && (int)$byId[$unopened]['response_count'] === 0,
+    'a link nobody opened is on the list as never opened');
+$check(isset($byId[$seen]) && $byId[$seen]['opened_at'] !== null
+    && (int)$byId[$seen]['response_count'] === 0,
+    'an opened link with no answer is a different row from an unopened one');
+
+// The one failure this list exists to catch is an email that never arrived, which looks
+// exactly like a customer thinking it over. The two must stay distinguishable.
+$check($byId[$unopened]['opened_at'] === null && $byId[$seen]['opened_at'] !== null,
+    'never-opened and opened-but-silent are not the same state');
+
+$check(!isset($byId[(int)$link['id']]),
+    'a withdrawn link drops off the chase list rather than being chased');
+
+$check($byId[$unopened]['company_name'] === 'Acme Paving'
+    && $byId[$unopened]['author_name'] === 'Hannah R',
+    'each row names the customer and whoever wrote the quote');
+
+// Reps see only the quotes they wrote — "whose work is this", not "whose account".
+$hers = $links->queue(1);
+$ids  = array_map(static fn (array $r): int => (int)$r['id'], $hers);
+$check(in_array($unopened, $ids, true) && !in_array($seen, $ids, true),
+    'scoped to one person, the list holds only the quotes they wrote');
+
+// ---------------------------------------------------------------- the printable sheet
+
+$pdo->exec("UPDATE quotes SET sales_order_id = 90 WHERE id = 7");
+$art7 = $artRepo->createArtwork(App\Services\BinderOwner::quote(7), 'Stop Bar 24in', null, 1);
+$rev7 = $artRepo->addRevision($art7, 1, [
+    'path' => '/uploads/quotes/7/sb-1.png', 'name' => 'stopbar.png', 'size' => 50, 'mime' => 'image/png',
+], 'first cut', 1);
+$resp = $links->recordResponse($unopened, $rev7, 'approved', 'Looks right', 'Dave Jones', '198.51.100.4');
+
+$sheet = $links->findResponse($resp);
+
+$check($sheet !== null, 'an answer can be looked up on its own, to be printed');
+$check((int)$sheet['revision_no'] === 1 && $sheet['artwork_title'] === 'Stop Bar 24in',
+    'the sheet names the exact drawing and revision that was approved');
+$check($sheet['sent_to'] === 'never@acme.test' && $sheet['respondent_name'] === 'Dave Jones',
+    'and keeps the address it was sent to apart from the name that was typed');
+$check($sheet['quote_number'] === 'Q-00007' && $sheet['so_number'] === 'SO-90044',
+    'with the quote and the order it became, which is what the binder is filed under');
+$check($sheet['file_path'] === '/uploads/quotes/7/sb-1.png',
+    'and the drawing itself, so the sheet stands alone years later');
+$check($links->findResponse(999999) === null,
+    'an answer that does not exist is nothing, not an empty sheet');
+
 echo "\nAll proof approval assertions passed.\n";

@@ -100,6 +100,82 @@ class ProofLinkRepository
         return (int)Database::connection()->lastInsertId();
     }
 
+    /**
+     * Every proof link that has been sent, with where it has got to.
+     *
+     * The chase list. Phase 1 told you about one quote at a time, which is fine when you
+     * remember to look — and the proof that goes quiet is exactly the one nobody thinks
+     * to look at. Until DKIM is in place this is also the only warning that an email
+     * never arrived: a link sent four days ago and never opened is a spam folder, not a
+     * customer taking their time.
+     *
+     * $ownerUserId limits it to the quotes that user wrote, for roles that see only their
+     * own work. NULL means everything.
+     */
+    public function queue(?int $ownerUserId = null): array
+    {
+        $where  = ['l.revoked_at IS NULL'];
+        $params = [];
+
+        if ($ownerUserId !== null) {
+            $where[]  = 'q.created_by = ?';
+            $params[] = $ownerUserId;
+        }
+
+        $sql = '
+            SELECT l.id, l.quote_id, l.sent_to, l.sent_at, l.opened_at, l.opened_count,
+                   q.quote_number, q.total_amount, q.status AS quote_status, q.sales_order_id,
+                   COALESCE(c.company_name, le.company_name) AS company_name,
+                   TRIM(CONCAT(COALESCE(u.first_name,\'\'), \' \', COALESCE(u.last_name,\'\'))) AS author_name,
+                   (SELECT MAX(r.created_at) FROM proof_responses r WHERE r.proof_link_id = l.id) AS answered_at,
+                   (SELECT COUNT(*) FROM proof_responses r WHERE r.proof_link_id = l.id) AS response_count,
+                   (SELECT COUNT(*) FROM proof_responses r WHERE r.proof_link_id = l.id AND r.action = \'approved\') AS approved_count,
+                   (SELECT COUNT(*) FROM proof_responses r WHERE r.proof_link_id = l.id AND r.action = \'change_requested\') AS change_count
+              FROM proof_links l
+              JOIN quotes q          ON q.id = l.quote_id
+              LEFT JOIN customers c  ON c.id = q.customer_id
+              LEFT JOIN leads le     ON le.id = q.lead_id
+              LEFT JOIN users u      ON u.id = q.created_by
+             WHERE ' . implode(' AND ', $where) . '
+             ORDER BY l.sent_at DESC';
+
+        return Database::select($sql, $params);
+    }
+
+    /**
+     * One answer, with everything needed to print it.
+     *
+     * Everything the sheet states is read from here, so the sheet cannot claim anything
+     * the record does not hold — no signature, no verified identity, just the address it
+     * was sent to, the name that was typed, and the times.
+     */
+    public function findResponse(int $id): ?array
+    {
+        $row = Database::selectOne('
+            SELECT r.*,
+                   l.sent_to, l.sent_at, l.opened_at, l.quote_id,
+                   rev.revision_no, rev.file_path, rev.file_name, rev.notes AS revision_notes,
+                   rev.status AS revision_status,
+                   a.title AS artwork_title, a.id AS artwork_id,
+                   q.quote_number, q.sales_order_id,
+                   so.so_number,
+                   COALESCE(c.company_name, le.company_name) AS company_name,
+                   TRIM(CONCAT(COALESCE(u.first_name,\'\'), \' \', COALESCE(u.last_name,\'\'))) AS author_name
+              FROM proof_responses r
+              JOIN proof_links l             ON l.id = r.proof_link_id
+              JOIN job_artwork_revisions rev ON rev.id = r.revision_id
+              JOIN job_artwork a             ON a.id = rev.artwork_id
+              JOIN quotes q                  ON q.id = l.quote_id
+              LEFT JOIN sales_orders so      ON so.id = q.sales_order_id
+              LEFT JOIN customers c          ON c.id = q.customer_id
+              LEFT JOIN leads le             ON le.id = q.lead_id
+              LEFT JOIN users u              ON u.id = q.created_by
+             WHERE r.id = ?
+        ', [$id]);
+
+        return $row === false ? null : $row;
+    }
+
     /** Everything that came back on a quote's links, newest first. */
     public function responsesForQuote(int $quoteId): array
     {

@@ -240,12 +240,23 @@ hand, with no instructions.
    invitation email, the notification to whoever wrote the quote, and a panel on the
    quote showing the link, whether it has been opened, and what came back. 34 assertions
    in `tests/ProofApprovalTest.php`.
-2. **Phase 2 — the paper trail.** The printable approval sheet, and the record of opened
-   versus answered so a rep can see "sent Tuesday, opened Tuesday, no answer".
+2. ~~**Phase 2 — the paper trail.**~~ **Built 3 December 2026.** `/proofs` is the chase
+   list: every live link in three buckets — **never opened** (usually a spam folder, and
+   until DKIM is in place the only warning that an email did not arrive), **opened, no
+   answer** (a nudge), and **answered**. The two waiting buckets are ordered oldest
+   first, because that is the order you ring people in. It scopes itself to the quotes a
+   person wrote for roles that see only their own work.
+
+   `/proofs/{id}/sheet` is the printable approval, linked from each answer on the quote.
+   It exists because **the live link can never be the record of what was agreed** — it
+   always shows the current drawing, so a later revision silently changes what it shows.
+   The sheet names one revision and freezes it, shows the drawing, and states in plain
+   words that it proves possession of a mailbox and not a signature. 46 assertions in
+   `tests/ProofApprovalTest.php`.
 3. **Phase 3 — approve and order**, under the conditions above, if phase 1 shows
    customers actually use it.
 
-Phase 1 is roughly a day. Do not build phase 3 before phase 1 has been used on real jobs.
+Do not build phase 3 before phase 1 has been used on real jobs.
 
 ---
 
