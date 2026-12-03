@@ -314,6 +314,7 @@ class CustomerService extends Service
 
         $invoices     = $this->customers->getInvoices($id);
         $salesOrders  = $this->customers->getSalesOrders($id);
+        $attachedJobs = $this->customers->getAttachedJobs((int)$id);
         $subCustomers = $this->customers->getSubCustomers($id);
         $payments     = $this->customers->getPayments($id);
 
@@ -365,6 +366,7 @@ class CustomerService extends Service
             'cross_sell'   => $crossSell,
             'invoices'     => $invoices,
             'sales_orders' => $salesOrders,
+            'attachedJobs' => $attachedJobs,
             'payments'     => $payments,
             'quotes'       => $quotes,
             'tasks'        => $tasks,

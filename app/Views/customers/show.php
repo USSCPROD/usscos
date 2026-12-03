@@ -490,6 +490,10 @@ if (!empty($xsell)):
                     style="padding:.75rem 1.25rem;font-size:.875rem;font-weight:600;border:none;background:none;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-2px;color:#6b7280">
                     Sales Orders
                 </button>
+                <button type="button" id="tab-files" onclick="switchTab('files')"
+                    style="padding:.75rem 1.25rem;font-size:.875rem;font-weight:600;border:none;background:none;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-2px;color:#6b7280">
+                    Files <?php if (!empty($attachedJobs)): ?><span style="background:#e5e7eb;color:#374151;border-radius:10px;padding:.1rem .45rem;font-size:.7rem;margin-left:.3rem"><?= count($attachedJobs) ?></span><?php endif; ?>
+                </button>
                 <button type="button" id="tab-quotes" onclick="switchTab('quotes')"
                     style="padding:.75rem 1.25rem;font-size:.875rem;font-weight:600;border:none;background:none;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-2px;color:#6b7280">
                     Quotes
@@ -987,6 +991,34 @@ if (!empty($xsell)):
                 <?php endif; ?>
             </div>
 
+            <?php
+            /**
+             * The paperclip. One mark, two tables, one meaning: there is a file on this job.
+             *
+             * Deliberately not a count of each kind — at a glance the only question is
+             * "is there anything here", and the answer to "what is it" is one click away.
+             * The title attribute carries the breakdown for anybody who hovers.
+             */
+            if (!function_exists('attachClip')) {
+                function attachClip(int $docs, int $art): string
+                {
+                    $total = $docs + $art;
+
+                    if ($total === 0) {
+                        return '';
+                    }
+
+                    $parts = [];
+                    if ($docs) { $parts[] = $docs . ' document' . ($docs === 1 ? '' : 's'); }
+                    if ($art)  { $parts[] = $art . ' artwork'; }
+
+                    return '<span title="' . e(implode(', ', $parts)) . '" '
+                         . 'style="font-size:.95rem;color:#0A3D91">&#128206;</span>'
+                         . '<span style="font-size:.78rem;color:#6b7280;margin-left:.15rem">' . $total . '</span>';
+                }
+            }
+            ?>
+
             <!-- Invoices tab -->
             <div id="panel-invoices" style="display:none">
                 <div class="table-wrap">
@@ -994,12 +1026,13 @@ if (!empty($xsell)):
                         <thead>
                             <tr>
                                 <th>Invoice #</th><th>Date</th><th>Due</th><th>PO #</th>
+                                <th class="text-center">Files</th>
                                 <th class="text-right">Total</th><th class="text-right">Balance</th><th class="text-center">Status</th>
                             </tr>
                         </thead>
                         <tbody>
                             <?php if (empty($invoices)): ?>
-                                <tr><td colspan="7" class="table__empty">No invoices on record.</td></tr>
+                                <tr><td colspan="8" class="table__empty">No invoices on record.</td></tr>
                             <?php else: ?>
                                 <?php foreach ($invoices as $inv): ?>
                                     <tr class="table__row--clickable" onclick="window.location='/invoices/<?= (int)$inv['id'] ?>'">
@@ -1007,6 +1040,7 @@ if (!empty($xsell)):
                                         <td><?= date('M j, Y', strtotime($inv['invoice_date'])) ?></td>
                                         <td class="<?= ($inv['aging_days'] ?? 0) > 0 ? 'text-danger' : '' ?>"><?= date('M j, Y', strtotime($inv['due_date'])) ?></td>
                                         <td class="text-muted text-sm"><?= e($inv['po_number'] ?? '—') ?></td>
+                                        <td class="text-center"><?= attachClip((int)($inv['doc_count'] ?? 0), (int)($inv['art_count'] ?? 0)) ?></td>
                                         <td class="text-right">$<?= number_format((float)$inv['total_amount'], 2) ?></td>
                                         <td class="text-right <?= (float)$inv['balance_due'] > 0 ? 'text-warning' : 'text-muted' ?>">
                                             <?= (float)$inv['balance_due'] > 0 ? '$' . number_format((float)$inv['balance_due'], 2) : '—' ?>
@@ -1030,12 +1064,13 @@ if (!empty($xsell)):
                         <thead>
                             <tr>
                                 <th>SO #</th><th>Date</th><th>Ship By</th><th>PO #</th>
+                                <th class="text-center">Files</th>
                                 <th>Rep</th><th class="text-right">Total</th><th class="text-center">Status</th>
                             </tr>
                         </thead>
                         <tbody>
                             <?php if (empty($sales_orders)): ?>
-                                <tr><td colspan="7" class="table__empty">No sales orders on record.</td></tr>
+                                <tr><td colspan="8" class="table__empty">No sales orders on record.</td></tr>
                             <?php else: ?>
                                 <?php
                                 $soBadge = ['draft'=>'badge--neutral','confirmed'=>'badge--info','processing'=>'badge--info','partially_shipped'=>'badge--warning','shipped'=>'badge--success','invoiced'=>'badge--success','cancelled'=>'badge--neutral'];
@@ -1047,6 +1082,7 @@ if (!empty($xsell)):
                                         <td><?= date('M j, Y', strtotime($so['order_date'])) ?></td>
                                         <td class="text-muted text-sm"><?= $so['requested_ship_date'] ? date('M j, Y', strtotime($so['requested_ship_date'])) : '—' ?></td>
                                         <td class="text-muted text-sm"><?= e($so['po_number'] ?? '—') ?></td>
+                                        <td class="text-center"><?= attachClip((int)($so['doc_count'] ?? 0), (int)($so['art_count'] ?? 0)) ?></td>
                                         <td class="text-sm"><?= $so['rep_first'] ? e($so['rep_first'] . ' ' . $so['rep_last']) : '<span class="text-muted">—</span>' ?></td>
                                         <td class="text-right">$<?= number_format((float)$so['total_amount'], 2) ?></td>
                                         <td class="text-center">
@@ -1058,6 +1094,68 @@ if (!empty($xsell)):
                         </tbody>
                     </table>
                 </div>
+            </div>
+
+            <?php /*
+             * Files: every job here that has something attached to it, and what it is.
+             *
+             * Chip, 3 Dec 2026: "if someone says 'I ordered stencils a few years ago and
+             * I can't remember what size it was' I would like something I can glance at."
+             *
+             * So this lists the file names, not a count. The size is usually written on
+             * the artwork itself — "Walking Man 48in" — which means the answer is often
+             * on this screen without opening anything at all.
+             *
+             * It is NOT capped at 50 the way the Invoices and Sales Orders tabs are. A
+             * job from a few years ago at somebody who orders every month is precisely
+             * the one that would have dropped off those lists.
+             */ ?>
+            <div id="panel-files" style="display:none">
+                <?php if (empty($attachedJobs)): ?>
+                    <p class="text-muted" style="padding:1rem 0;margin:0">
+                        Nothing has been attached to any job for this customer — no artwork, no POs,
+                        no paperwork. Files are added on the sales order itself.
+                    </p>
+                <?php else: ?>
+                    <p class="text-muted text-sm" style="margin:0 0 .75rem">
+                        Every job with something on it, newest first. All of them, not just the recent 50.
+                    </p>
+                    <div class="table-wrap">
+                        <table class="table">
+                            <thead>
+                                <tr>
+                                    <th>SO #</th><th>Date</th><th>Invoice</th><th>PO #</th>
+                                    <th>What is on it</th><th class="text-right">Total</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($attachedJobs as $aj): ?>
+                                    <tr class="table__row--clickable" onclick="window.location='/sales-orders/<?= (int)$aj['id'] ?>#documents'">
+                                        <td class="font-mono"><?= e($aj['so_number']) ?></td>
+                                        <td class="text-sm"><?= date('M j, Y', strtotime($aj['order_date'])) ?></td>
+                                        <td class="font-mono text-sm"><?= $aj['invoice_numbers'] ? e($aj['invoice_numbers']) : '<span class="text-muted">—</span>' ?></td>
+                                        <td class="text-muted text-sm"><?= e($aj['po_number'] ?? '—') ?></td>
+                                        <td style="font-size:.85rem;line-height:1.5">
+                                            <?php if (!empty($aj['art_titles'])): ?>
+                                                <div>
+                                                    <span class="badge badge--info" style="font-size:.68rem">Artwork</span>
+                                                    <?= e($aj['art_titles']) ?>
+                                                </div>
+                                            <?php endif; ?>
+                                            <?php if (!empty($aj['doc_names'])): ?>
+                                                <div style="margin-top:.2rem">
+                                                    <span class="badge badge--neutral" style="font-size:.68rem">Docs</span>
+                                                    <span class="text-muted"><?= e($aj['doc_names']) ?></span>
+                                                </div>
+                                            <?php endif; ?>
+                                        </td>
+                                        <td class="text-right">$<?= number_format((float)$aj['total_amount'], 2) ?></td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                <?php endif; ?>
             </div>
 
             <!-- Quotes tab -->
@@ -1212,7 +1310,7 @@ if (window.location.hash === '#issues')   _activeTab = 'issues';
 // the left - without this the page comes back on Contact and looks like nothing saved.
 if (window.location.hash === '#locations') { try { switchInfoTab('address'); } catch (e) {} }
 function switchTab(name) {
-    var tabs = ['notes','contacts','profile','issues','all','invoices','salesorders','quotes','payments','tasks'];
+    var tabs = ['notes','contacts','profile','issues','all','invoices','salesorders','files','quotes','payments','tasks'];
     var active = '#0A3D91', inactive = '#6b7280';
     tabs.forEach(function(t) {
         var btn   = document.getElementById('tab-' + t);

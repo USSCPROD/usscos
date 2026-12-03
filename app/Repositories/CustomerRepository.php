@@ -586,11 +586,18 @@ class CustomerRepository extends Repository
     public function getInvoices(int $customerId, int $limit = 50): array
     {
         return Database::select("
-            SELECT id, invoice_number, po_number, invoice_date, due_date,
-                   total_amount, balance_due, status, aging_days
-            FROM invoices
-            WHERE customer_id = ?
-            ORDER BY invoice_date DESC
+            SELECT i.id, i.invoice_number, i.po_number, i.invoice_date, i.due_date,
+                   i.total_amount, i.balance_due, i.status, i.aging_days,
+                   -- Paperwork hangs off the sales order, not the invoice, so an
+                   -- invoice's files are its order's files. Counted here so the list
+                   -- can show a clip without opening anything.
+                   (SELECT COUNT(*) FROM job_documents d
+                     WHERE d.sales_order_id = i.sales_order_id AND d.is_active = 1) AS doc_count,
+                   (SELECT COUNT(*) FROM job_artwork a
+                     WHERE a.sales_order_id = i.sales_order_id AND a.is_active = 1) AS art_count
+            FROM invoices i
+            WHERE i.customer_id = ?
+            ORDER BY i.invoice_date DESC
             LIMIT ?
         ", [$customerId, $limit]);
     }
@@ -600,13 +607,56 @@ class CustomerRepository extends Repository
         return Database::select("
             SELECT so.id, so.so_number, so.order_date, so.requested_ship_date,
                    so.po_number, so.total_amount, so.status,
-                   u.first_name AS rep_first, u.last_name AS rep_last
+                   u.first_name AS rep_first, u.last_name AS rep_last,
+                   (SELECT COUNT(*) FROM job_documents d
+                     WHERE d.sales_order_id = so.id AND d.is_active = 1) AS doc_count,
+                   (SELECT COUNT(*) FROM job_artwork a
+                     WHERE a.sales_order_id = so.id AND a.is_active = 1) AS art_count
             FROM sales_orders so
             LEFT JOIN users u ON u.id = so.rep_id
             WHERE so.customer_id = ?
             ORDER BY so.order_date DESC, so.id DESC
             LIMIT ?
         ", [$customerId, $limit]);
+    }
+
+    /**
+     * Every job for this customer that has a file on it, newest first.
+     *
+     * Chip, 3 Dec 2026: "someone may buy lots of stencils, but also buys lots of paint,
+     * so I won't have to open all sales orders, just the ones with the file clip."
+     *
+     * Two things make this its own query rather than a filter over the lists above.
+     * It carries the FILE NAMES, because the question being answered is "what size was
+     * that stencil" and the answer is usually written on the file itself. And it has no
+     * LIMIT: the orders list stops at the most recent 50, and a job from a few years ago
+     * at a customer who orders often is exactly the one that falls off the end.
+     */
+    public function getAttachedJobs(int $customerId): array
+    {
+        return Database::select("
+            SELECT so.id, so.so_number, so.order_date, so.po_number, so.total_amount, so.status,
+                   (SELECT COUNT(*) FROM job_documents d
+                     WHERE d.sales_order_id = so.id AND d.is_active = 1) AS doc_count,
+                   (SELECT COUNT(*) FROM job_artwork a
+                     WHERE a.sales_order_id = so.id AND a.is_active = 1) AS art_count,
+                   (SELECT GROUP_CONCAT(a.title ORDER BY a.id SEPARATOR ' · ')
+                      FROM job_artwork a
+                     WHERE a.sales_order_id = so.id AND a.is_active = 1) AS art_titles,
+                   -- The title where somebody gave one, otherwise the file's own name:
+                   -- 'Walking Man 48in.pdf' is the answer far more often than 'customer_po'.
+                   (SELECT GROUP_CONCAT(COALESCE(NULLIF(d.title, ''), d.file_name)
+                           ORDER BY d.id SEPARATOR ' · ')
+                      FROM job_documents d
+                     WHERE d.sales_order_id = so.id AND d.is_active = 1) AS doc_names,
+                   (SELECT GROUP_CONCAT(DISTINCT i.invoice_number ORDER BY i.invoice_number SEPARATOR ', ')
+                      FROM invoices i WHERE i.sales_order_id = so.id) AS invoice_numbers,
+                   (SELECT MIN(i.id) FROM invoices i WHERE i.sales_order_id = so.id) AS invoice_id
+            FROM sales_orders so
+            WHERE so.customer_id = ?
+            HAVING doc_count + art_count > 0
+            ORDER BY so.order_date DESC, so.id DESC
+        ", [$customerId]);
     }
 
     public function getPayments(int $customerId, int $limit = 100): array
