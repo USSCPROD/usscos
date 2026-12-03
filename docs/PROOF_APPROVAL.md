@@ -1,7 +1,8 @@
 # Online proof approval
 
-**Status: designed and decided, not built. Written 3 December 2026, every open question
-answered the same day.**
+**Status: phase 1 built and deployed to the test site, 3 December 2026.** Designed,
+decided and built the same day. Phases 2 and 3 are not built, and phase 3 should not be
+until phase 1 has been used on real jobs.
 
 Chip's idea, in his words:
 
@@ -226,8 +227,12 @@ hand, with no instructions.
 
 ## Build order
 
-1. **Phase 1 — the loop.** Token, public page, download/print, Approve, Request a change,
-   rep notification. This is the whole idea and is worth having on its own.
+1. ~~**Phase 1 — the loop.**~~ **Built 3 December 2026.** `proof_links` and
+   `proof_responses` (migration 158), `ProofApprovalService`, `ProofController` on the
+   public routes `/proof/{token}` and `/proof/{token}/respond`, the customer page, the
+   invitation email, the notification to whoever wrote the quote, and a panel on the
+   quote showing the link, whether it has been opened, and what came back. 34 assertions
+   in `tests/ProofApprovalTest.php`.
 2. **Phase 2 — the paper trail.** The printable approval sheet, and the record of opened
    versus answered so a rep can see "sent Tuesday, opened Tuesday, no answer".
 3. **Phase 3 — approve and order**, under the conditions above, if phase 1 shows
