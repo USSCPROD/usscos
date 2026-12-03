@@ -84,10 +84,21 @@ $showEmail  = in_array($q['status'], ['draft', 'sent']);
             </form>
         <?php endif; ?>
         <?php if ($canConvert && $quoteOnLead): ?>
-            <a href="/leads/<?= (int)$q['lead_id'] ?>" class="btn btn--primary"
+            <?php /*
+                 This is a SIGNPOST, not the action. It used to be styled and worded like
+                 the Convert to SO button it replaces — same primary blue, same imperative
+                 — so pressing it looked like converting the lead, when all it does is
+                 take you to the lead page where the real button lives. Chip, 3 Dec 2026,
+                 did exactly that and came back to find the quote still asking. Said as a
+                 link to somewhere, with the next step named. */ ?>
+            <a href="/leads/<?= (int)$q['lead_id'] ?>#top" class="btn btn--secondary"
                title="A sales order needs a customer, and this quote is still on a lead">
-                Convert the lead to a customer first
+                Open the lead &rarr;
             </a>
+            <div style="flex-basis:100%;font-size:.8rem;color:#b45309;margin-top:.35rem;text-align:right">
+                This quote is on a lead, and a sales order needs a customer.
+                Press <strong>Convert to Customer</strong> on the lead, then come back here.
+            </div>
         <?php elseif ($canConvert): ?>
             <form method="post" action="/quotes/<?= (int)$q['id'] ?>/convert" style="display:inline" onsubmit="return confirm('Convert this quote to a Sales Order?')">
             <?= csrf_field() ?>
