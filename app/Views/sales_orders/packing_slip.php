@@ -109,9 +109,10 @@ table.lines tr:nth-child(even) td { background: #f9fafb; }
             <tr>
                 <th style="width:14%">SKU</th>
                 <th>Item Description</th>
-                <th class="r" style="width:12%">Ordered</th>
-                <th class="r" style="width:12%">Shipped</th>
-                <th class="r" style="width:10%">&#10003;</th>
+                <th class="r" style="width:11%">Ordered</th>
+                <th class="r" style="width:13%">This delivery</th>
+                <th class="r" style="width:11%">To follow</th>
+                <th class="r" style="width:9%">&#10003;</th>
             </tr>
         </thead>
         <tbody>
@@ -162,11 +163,22 @@ table.lines tr:nth-child(even) td { background: #f9fafb; }
             $slipReprint = $slipNow <= 0.0001 && $slipPrior > 0;
             $slipPart    = $slipNow > 0.0001  && $slipPrior > 0;
 
-            $slipLines = match (true) {
-                $slipReprint => array_values(array_filter($line_items, fn ($l) => $slipShipped($l) > 0)),
-                $slipPart    => array_values(array_filter($line_items, fn ($l) => $slipGoing($l) > 0)),
-                default      => $line_items,
-            };
+            /*
+             * Every line, every time. Chip, 3 Dec 2026: "Why would it not show all?
+             * Let's say it's a 3 pallet order, one of the pallets needs the packing
+             * slip."
+             *
+             * Hiding the lines that are not in this delivery was backwards. The man on
+             * the dock with pallet two of three is holding the only piece of paper that
+             * can tell him whether the rest of the order is coming or missing, and a
+             * slip that silently leaves those lines off makes it look like the order
+             * was only ever this much.
+             *
+             * So the lines all stay and the columns say which is which: what was
+             * ordered, what is in front of him now, and what is still to come. Nothing
+             * is left to be worked out from a sentence at the bottom.
+             */
+            $slipLines = $line_items;
             ?>
             <?php foreach ($slipLines as $li): ?>
             <?php
@@ -191,32 +203,50 @@ table.lines tr:nth-child(even) td { background: #f9fafb; }
                 if (!$slipReprint && $slipPrior <= 0 && $slipQty <= 0) {
                     $slipQty = (float)($li['qty_ordered'] ?? $li['qty'] ?? 0);
                 }
+
+                $slipOrdered = (float)($li['qty_ordered'] ?? $li['qty'] ?? 0);
+
+                // What is still to come: ordered, less what has gone, less what is in
+                // front of him. Never negative — an over-ship is not a back order.
+                $slipFollow = max(0.0, $slipOrdered - $slipShipped($li) - ($slipReprint ? 0.0 : $slipQty));
                 ?>
-                <td class="r"><?= number_format((float)($li['qty_ordered'] ?? $li['qty'] ?? 0), 2) ?> <?= e($li['uom_code'] ?? '') ?></td>
-                <td class="r"><?= number_format($slipQty, 2) ?> <?= e($li['uom_code'] ?? '') ?></td>
-                <td class="r"><span class="qty-check"></span></td>
+                <td class="r"><?= number_format($slipOrdered, 2) ?> <?= e($li['uom_code'] ?? '') ?></td>
+                <td class="r"<?= $slipQty <= 0 ? ' style="color:#999"' : '' ?>><?= number_format($slipQty, 2) ?> <?= e($li['uom_code'] ?? '') ?></td>
+                <td class="r"<?= $slipFollow > 0 ? ' style="font-weight:700"' : ' style="color:#999"' ?>><?= number_format($slipFollow, 2) ?></td>
+                <?php /* Nothing to tick on a line that is not in this delivery. */ ?>
+                <td class="r"><?= $slipQty > 0 ? '<span class="qty-check"></span>' : '' ?></td>
             </tr>
             <?php endforeach; ?>
         </tbody>
     </table>
 
-    <?php if ($slipPart): ?>
-        <?php /* Said on the slip, because a customer counting boxes against an order
-                 needs to know the rest is not missing.
-
-                 Counted in LINES, not in quantities. This used to add the quantities up
-                 and print the total: 1 pail, 7 gallons and 9 cases came out as "17.00",
-                 a number in no unit at all, which tells a man counting boxes nothing he
-                 can check. */ ?>
-        <?php $slipDone = count($line_items) - count($slipLines); ?>
+    <?php
+    /*
+     * One sentence, and only where the columns leave a real question.
+     *
+     * The old note tried to carry the whole story — what went before, how many lines
+     * were done — because the table was hiding half of it. The table says all of that
+     * now, so this is down to the one thing a column cannot say: whether what is
+     * missing is coming.
+     */
+    $slipToFollow = 0.0;
+    foreach ($line_items as $slipLi) {
+        $slipToFollow += max(0.0,
+            (float)($slipLi['qty_ordered'] ?? $slipLi['qty'] ?? 0)
+            - $slipShipped($slipLi)
+            - ($slipReprint ? 0.0 : $slipGoing($slipLi))
+        );
+    }
+    ?>
+    <?php if ($slipToFollow > 0.0001): ?>
         <div style="font-size:10pt;color:#555;margin-bottom:16px">
-            This is part of order #<?= e($so['so_number']) ?>.
-            <?= $slipDone === 1 ? 'One item' : $slipDone . ' items' ?>
-            went on an earlier shipment; what is listed above is what is in this delivery.
+            <strong>Part of order #<?= e($so['so_number']) ?>.</strong>
+            Anything in the <strong>To follow</strong> column is not missing — it is
+            coming on a later delivery.
         </div>
-    <?php elseif ($slipReprint): ?>
+    <?php elseif ($slipReprint || $slipPart): ?>
         <div style="font-size:10pt;color:#555;margin-bottom:16px">
-            Order #<?= e($so['so_number']) ?> complete — everything listed above has shipped.
+            Order #<?= e($so['so_number']) ?> complete — this delivery finishes it.
         </div>
     <?php endif; ?>
 
