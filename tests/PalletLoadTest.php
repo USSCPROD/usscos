@@ -50,6 +50,10 @@ $pdo->sqliteCreateFunction('concat', static function (...$parts): ?string {
     return implode('', array_map(static fn ($p) => (string)$p, $parts));
 });
 
+// SQLite has no NOW(). The status writers stamp picked_at/packed_at with it, and those
+// stamps are part of what is being asserted — who loaded the pallet and when.
+$pdo->sqliteCreateFunction('now', static fn (): string => date('Y-m-d H:i:s'), 0);
+
 $pdo->exec("
 CREATE TABLE customers(id INTEGER, company_name TEXT);
 CREATE TABLE products(id INTEGER,sku TEXT,name TEXT,gtin12 TEXT,gtin14 TEXT,units_per_case INTEGER,uom_code TEXT,qty_on_hand NUMERIC,item_type TEXT);
