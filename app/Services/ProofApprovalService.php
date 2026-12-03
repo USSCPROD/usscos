@@ -80,6 +80,12 @@ class ProofApprovalService
             trim((string)($quote['author_email'] ?? '')) ?: ''
         );
 
+        // Which send this was, so a bounce arriving minutes later can name the proof it
+        // belongs to rather than only the address. See docs/EMAIL_EVENTS.md.
+        if ($sent) {
+            $this->links->setEmailId((int)$link['id'], $this->mailer->getLastMessageId());
+        }
+
         if (!$sent) {
             Logger::error('Proof link email failed', [
                 'quote' => $quote['quote_number'],

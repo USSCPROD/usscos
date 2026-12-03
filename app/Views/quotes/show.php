@@ -527,6 +527,25 @@ $binderPo   = $q['po_number'] ?? '';
                             </div>
                             <?php /* Opened-but-silent and never-opened are different
                                      conversations: the second one is usually a spam folder. */ ?>
+                            <?php if (!empty($proofFailure)): ?>
+                                <?php /* The provider's own words. This outranks the
+                                         opened/not-opened line below it: a proof that
+                                         never arrived is not a customer taking their
+                                         time, and the two look identical without this. */ ?>
+                                <div style="margin-top:.5rem;padding:.55rem .7rem;border-left:3px solid #b91c1c;
+                                            background:#fef2f2;font-size:.84rem;color:#991b1b">
+                                    <strong>Did not arrive.</strong>
+                                    <?= e(\App\Services\EmailEventIntake::words($proofFailure)) ?>.
+                                    <?php if (!empty($proofFailure['reason'])): ?>
+                                        <div style="color:#6b7280;font-size:.78rem;margin-top:.25rem">
+                                            <?= e($proofFailure['reason']) ?>
+                                        </div>
+                                    <?php endif; ?>
+                                    <div style="font-size:.78rem;margin-top:.25rem">
+                                        Fix the address and send it again.
+                                    </div>
+                                </div>
+                            <?php endif; ?>
                             <div style="font-size:.82rem;margin-top:.45rem;color:<?= $pqLink['opened_at'] ? '#166534' : '#b45309' ?>">
                                 <?php if ($pqLink['opened_at']): ?>
                                     Opened <?= date('j M, g:ia', strtotime((string)$pqLink['opened_at'])) ?><?php

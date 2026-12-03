@@ -53,7 +53,19 @@ if (!function_exists('pqRows')) {
                     <?= money((float)$row['total_amount']) ?>
                 </td>
                 <td style="<?= $td ?>;width:13rem;font-size:.82rem;color:<?= $tone ?>">
-                    <?php if ($answered): ?>
+                    <?php if (!empty($row['failure'])): ?>
+                        <?php /* The provider's own words, not ours. A bounce paraphrased
+                                 is one nobody can search for or quote to a customer. */ ?>
+                        <?= e(\App\Services\EmailEventIntake::words($row['failure'])) ?>
+                        <?php if (!empty($row['failure']['reason'])): ?>
+                            <div style="color:#6b7280;font-size:.76rem;margin-top:.2rem">
+                                <?= e(str_limit((string)$row['failure']['reason'], 90)) ?>
+                            </div>
+                        <?php endif; ?>
+                        <div style="color:#9ca3af;font-size:.78rem">
+                            sent <?= e(pqAge((string)$row['sent_at'])) ?>
+                        </div>
+                    <?php elseif ($answered): ?>
                         <?php
                         $bits = [];
                         if ((int)$row['approved_count']) { $bits[] = (int)$row['approved_count'] . ' approved'; }
@@ -120,6 +132,19 @@ if (!function_exists('pqPanel')) {
  * list is the only warning that a proof email never arrived, and an email in a spam
  * folder is indistinguishable from a customer thinking it over.
  */
+/*
+ * Bounced is above never-opened because it is the only bucket with a fact in it. The
+ * others are an absence of news: this one is the provider saying the message did not
+ * arrive, which needs a different address or a phone call today, not a nudge next week.
+ */
+pqPanel(
+    'Did not arrive',
+    'The mail provider told us these did not get through. Fix the address and send it again — nobody is looking at a proof they never received.',
+    $bounced,
+    '#b91c1c',
+    false
+);
+
 pqPanel(
     'Never opened',
     'Sent, but nobody has opened the link. If it stays that way for a day or two, ring them — it is usually a spam folder, not a slow decision.',

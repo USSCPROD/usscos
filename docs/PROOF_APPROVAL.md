@@ -217,6 +217,12 @@ this disappoints.
 > owns the DNS. Tracked in [MICROSOFT_365.md](MICROSOFT_365.md) under *Sending from the
 > CRM*. Until then, the quote page shows whether a link has been opened — which is the
 > cheap way to catch a proof that never arrived.
+>
+> **Strengthened 3 December 2026.** "Never opened" covers both a customer who has not got
+> to it and an email that never arrived, and those need opposite responses. SMTP2GO's
+> webhook now tells us which: bounces, spam complaints and rejections are recorded and
+> shown on `/proofs` and on the quote, in the provider's own words. See
+> [EMAIL_EVENTS.md](EMAIL_EVENTS.md). DKIM is still outstanding.
 
 **The link gets forwarded.** Mitigated by recording what we know rather than claiming
 identity, and by showing the rep who it was sent to versus who typed their name.

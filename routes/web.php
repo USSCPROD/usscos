@@ -593,6 +593,11 @@ foreach (['about', 'contact', 'quote', 'paint-quote', 'stencil-quote', 'catalogs
     Router::get('/' . $siteSlug, [SiteController::class, 'page'])->name('site.page.' . $siteSlug);
 }
 
+// What the mail provider says happened to the mail we sent: bounces above all, so a
+// proof that never arrived stops looking like a customer taking their time. Public like
+// the others, and the only one that fails closed — see MailEventController.
+Router::post('/webhook/smtp2go', [App\Controllers\MailEventController::class, 'smtp2go'])->name('webhook.smtp2go');
+
 // Public webhook — website lead intake (no CSRF, no auth)
 Router::post('/webhook/lead', [WebhookController::class, 'lead'])->name('webhook.lead');
 

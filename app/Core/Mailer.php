@@ -19,6 +19,15 @@ class Mailer
     private string $fromName;
     private string $lastError = '';
 
+    /**
+     * The provider's id for the last message that went out.
+     *
+     * Kept because it is the only thing that ties a bounce arriving minutes later back to
+     * a particular send. Empty when nothing has been sent, or when the provider did not
+     * give one.
+     */
+    private string $lastMessageId = '';
+
     public function __construct()
     {
         $this->fromEmail = $_ENV['MAIL_FROM_ADDRESS'] ?? 'admin@usscos.com';
@@ -30,10 +39,16 @@ class Mailer
         return $this->lastError;
     }
 
+    public function getLastMessageId(): string
+    {
+        return $this->lastMessageId;
+    }
+
     public function send(string $to, string $subject, string $htmlBody, string $fromName = '', string $fromEmail = ''): bool
     {
         $fromEmail = $fromEmail ?: $this->fromEmail;
         $fromName  = $fromName  ?: $this->fromName;
+        $this->lastMessageId = '';
 
         if (($_ENV['SMTP2GO_API_KEY'] ?? '') === '') {
             // Fails loudly rather than silently doing nothing. Mailgun used to be the
@@ -96,6 +111,10 @@ class Mailer
                 Logger::error('Mailer error', ['provider' => 'smtp2go', 'status' => $status, 'body' => $body ?: $curlErr]);
                 return false;
             }
+
+            // data.email_id, which is what the webhook calls email_id too. It is the
+            // join between "we sent this" and "this bounced".
+            $this->lastMessageId = (string)($data['email_id'] ?? '');
 
             return true;
 

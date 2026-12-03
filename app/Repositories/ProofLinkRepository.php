@@ -82,6 +82,22 @@ class ProofLinkRepository
         ", [$ip, $linkId]);
     }
 
+    /**
+     * Remember which send this link was, so a bounce can be pointed at it.
+     *
+     * Never required: an invitation sent while the provider is having a bad afternoon
+     * still produces a working link, and one with no id is simply one that cannot be
+     * correlated.
+     */
+    public function setEmailId(int $linkId, string $emailId): void
+    {
+        if ($emailId === '') {
+            return;
+        }
+
+        Database::statement('UPDATE proof_links SET email_id = ? WHERE id = ?', [$emailId, $linkId]);
+    }
+
     public function revoke(int $linkId, ?int $userId): void
     {
         Database::statement(
@@ -123,7 +139,7 @@ class ProofLinkRepository
         }
 
         $sql = '
-            SELECT l.id, l.quote_id, l.sent_to, l.sent_at, l.opened_at, l.opened_count,
+            SELECT l.id, l.quote_id, l.sent_to, l.sent_at, l.opened_at, l.opened_count, l.email_id,
                    q.quote_number, q.total_amount, q.status AS quote_status, q.sales_order_id,
                    COALESCE(c.company_name, le.company_name) AS company_name,
                    TRIM(CONCAT(COALESCE(u.first_name,\'\'), \' \', COALESCE(u.last_name,\'\'))) AS author_name,

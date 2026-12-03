@@ -8,6 +8,7 @@ use App\Core\Auth;
 use App\Core\Controller;
 use App\Core\Request;
 use App\Core\Response;
+use App\Repositories\EmailEventRepository;
 use App\Repositories\ProofLinkRepository;
 use App\Services\AccessScope;
 
@@ -44,12 +45,28 @@ class ProofDeskController extends Controller
         $mine = AccessScope::seesOnlyAssignedWork() ? Auth::id() : null;
         $rows = $this->links->queue($mine);
 
+        /*
+         * What the mail provider said about each invitation. Without this, a proof whose
+         * email bounced is indistinguishable from one the customer has not opened yet —
+         * two situations that need opposite responses and look identical from here.
+         */
+        $failures = (new EmailEventRepository())->failuresByEmailId(
+            array_map(static fn (array $r): string => (string)($r['email_id'] ?? ''), $rows)
+        );
+
+        $bounced = [];
         $silent  = [];
         $unseen  = [];
         $done    = [];
 
         foreach ($rows as $row) {
-            if ((int)$row['response_count'] > 0) {
+            $row['failure'] = $failures[(string)($row['email_id'] ?? '')] ?? null;
+
+            if ($row['failure'] !== null && (int)$row['response_count'] === 0) {
+                // A bounce that was answered anyway is history, not a problem: they got
+                // it some other way. Only an unanswered one needs somebody to act.
+                $bounced[] = $row;
+            } elseif ((int)$row['response_count'] > 0) {
                 $done[] = $row;
             } elseif ($row['opened_at'] === null) {
                 $unseen[] = $row;
@@ -63,9 +80,11 @@ class ProofDeskController extends Controller
         $oldestFirst = static fn (array $a, array $b): int => strcmp((string)$a['sent_at'], (string)$b['sent_at']);
         usort($unseen, $oldestFirst);
         usort($silent, $oldestFirst);
+        usort($bounced, $oldestFirst);
 
         return $this->view('proofs.index', [
-            'title'  => 'Proofs out for approval',
+            'title'   => 'Proofs out for approval',
+            'bounced' => $bounced,
             'unseen' => $unseen,
             'silent' => $silent,
             'done'   => $done,

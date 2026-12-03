@@ -76,7 +76,7 @@ CREATE TABLE job_artwork_revisions(id INTEGER PRIMARY KEY AUTOINCREMENT, artwork
     decided_name TEXT, decided_at TEXT, decision_note TEXT, uploaded_by INTEGER,
     created_at TEXT DEFAULT '2026-12-03 09:00:00');
 CREATE TABLE proof_links(id INTEGER PRIMARY KEY AUTOINCREMENT, quote_id INTEGER, token TEXT,
-    sent_to TEXT, sent_by INTEGER, sent_at TEXT DEFAULT '2026-12-03 09:00:00',
+    sent_to TEXT, email_id TEXT, sent_by INTEGER, sent_at TEXT DEFAULT '2026-12-03 09:00:00',
     opened_at TEXT, opened_count INTEGER DEFAULT 0, last_opened_ip TEXT,
     revoked_at TEXT, revoked_by INTEGER);
 CREATE TABLE proof_responses(id INTEGER PRIMARY KEY AUTOINCREMENT, proof_link_id INTEGER,
@@ -117,6 +117,12 @@ $mailbox = new class extends App\Core\Mailer {
         $this->sent[] = compact('to', 'subject', 'html', 'fromName', 'fromEmail');
         return true;
     }
+
+    /** The provider gives one back on every successful send. */
+    public function getLastMessageId(): string
+    {
+        return 'smtp2go-' . count($this->sent);
+    }
 };
 
 $links   = new ProofLinkRepository();
@@ -128,6 +134,8 @@ $check($service->sendTo(5, 'dave@acme.test'), 'the invitation goes out');
 $link = $links->forQuote(5);
 $check($link !== null && strlen((string)$link['token']) === 64, 'with a 64-character token');
 $check(str_contains($mailbox->sent[0]['html'], (string)$link['token']), 'and the link in the body');
+$check($link['email_id'] === 'smtp2go-1',
+    'the send is remembered by the provider\'s id, so a bounce can name the proof it belongs to');
 $check($mailbox->sent[0]['fromEmail'] === 'hannah@example.com',
     'from whoever wrote the quote, not the credited rep');
 

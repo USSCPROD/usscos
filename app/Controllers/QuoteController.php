@@ -120,7 +120,12 @@ class QuoteController extends Controller
             'artworkCounts' => (new \App\Services\ArtworkService())->countsFor($owner),
             'jobDocuments'  => (new \App\Services\JobDocumentService())->forOwner($owner),
             'convertedTo'   => $convertedTo,
-            'proofLink'     => (new \App\Services\ProofApprovalService())->linkForQuote((int)$id),
+            'proofLink'     => $proofLink = (new \App\Services\ProofApprovalService())->linkForQuote((int)$id),
+            // What the mail provider said about that invitation, if anything. A bounce
+            // the person who sent it never sees is a bounce that may as well not have
+            // been recorded.
+            'proofFailure'  => $proofLink === null ? null : ((new \App\Repositories\EmailEventRepository())
+                ->failuresByEmailId([(string)($proofLink['email_id'] ?? '')])[(string)($proofLink['email_id'] ?? '')] ?? null),
             'proofResponses'=> (new \App\Services\ProofApprovalService())->responsesForQuote((int)$id),
             'proofTo'       => $data['quote']['customer_email'] ?? '',
             ...$data,

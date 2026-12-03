@@ -56,6 +56,21 @@ return [
         $_ENV['LEAD_WEBHOOK_REQUIRE_SECRET'] ?? false,
         FILTER_VALIDATE_BOOL
     ),
+    /*
+     * The bearer token SMTP2GO sends back on /webhook/smtp2go.
+     *
+     * SMTP2GO signs nothing - there is no HMAC and no signature header, checked against
+     * developers.smtp2go.com on 3 Dec 2026. A static Authorization header configured on
+     * their side is the whole of the authentication available, so this value IS the
+     * protection for that endpoint.
+     *
+     * Unset means the endpoint refuses everything. That is deliberate and is the opposite
+     * of the lead webhook above: nothing legacy posts here, so there is no live sender to
+     * take down by failing closed, and an open endpoint that writes rows is worse than
+     * one that records nothing.
+     */
+    'smtp2go_webhook_token' => trim((string)($_ENV['SMTP2GO_WEBHOOK_TOKEN'] ?? '')),
+
     'locale'   => 'en_US',
     'currency' => 'USD',
 
