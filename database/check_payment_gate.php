@@ -46,7 +46,7 @@ echo "\n== Chip's list is there to choose from ==\n";
 
 $wanted = [
     'ACH', 'Check', 'Net 30', 'Net 60', 'Net 90',
-    '50% Down 50% Due on Completion', 'Samples', 'Prepaid', 'Cash',
+    '50% Down 50% Due on Completion', 'Samples', 'Prepaid', 'Cash', 'Credit Card',
 ];
 
 $rows   = Database::select('SELECT id, name, days_due, is_credit_card, is_active FROM payment_terms');
@@ -68,17 +68,33 @@ foreach ($wanted as $name) {
 }
 
 /*
+ * And nothing else. Chip, 3 Dec 2026: "we don't need all of those." The QuickBooks
+ * import left 32 of them and the whole point of the list is that somebody taking an
+ * order can read it in one glance — so an extra one creeping back in is a regression,
+ * not an inconvenience, and it is asserted here rather than noticed in six months.
+ */
+$extra = array_values(array_filter(
+    $rows,
+    static fn (array $r) => (int)$r['is_active'] === 1
+        && !in_array(strtolower((string)$r['name']), array_map('strtolower', $wanted), true)
+));
+
+$extra === []
+    ? $ok('nothing else is active — the dropdown is exactly the list')
+    : $bad('also active, and nobody asked for: ' . implode(', ', array_column($extra, 'name')));
+
+/*
  * Exactly one type drives the gate, and it has to be the card. A second one flagged by
  * accident would stop orders nobody meant to stop, and none flagged would mean the rule
  * silently does nothing — the failure that looks like everything working.
  */
 $cards = array_values(array_filter($rows, static fn (array $r) => (int)$r['is_credit_card'] === 1));
 
-count($cards) === 0
-    ? $bad('no payment type is flagged credit card, so the ship gate can never fire')
-    : $ok(sprintf(
-        'flagged as "must be paid before shipping": %s',
-        implode(', ', array_column($cards, 'name'))
+count($cards) === 1 && strtolower((string)$cards[0]['name']) === 'credit card'
+    ? $ok('"Credit Card" is the one type that holds a shipment')
+    : $bad(sprintf(
+        'flagged as "must be paid before shipping": %s — expected Credit Card and nothing else',
+        $cards === [] ? 'nothing, so the ship gate can never fire' : implode(', ', array_column($cards, 'name'))
     ));
 
 echo "\n== require_() takes a real type and refuses anything else ==\n";
