@@ -398,7 +398,17 @@ function isActiveExcept(string $prefix, array $children): string {
         <span class="sidebar__link-text">Users</span>
     </a>
 
-    <a href="/admin" class="sidebar__link <?= isActive('/admin') ?>">
+    <?php /* Mail that did not arrive. Owners, admins and the bookkeeper — a rep sees
+             their own failed proofs on /proofs. */ ?>
+    <a href="/admin/email-failures" class="sidebar__link <?= isActive('/admin/email-failures') ?>">
+        <svg class="sidebar__icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4l16 16"/>
+        </svg>
+        <span class="sidebar__link-text">Undelivered mail</span>
+    </a>
+
+    <a href="/admin" class="sidebar__link <?= isActiveExcept('/admin', ['/admin/users', '/admin/email-failures']) ?>">
         <svg class="sidebar__icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
             <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/>
         </svg>

@@ -226,4 +226,32 @@ $order = App\Controllers\ProofDeskController::sort([
 ]);
 $check($ids($order['unseen']) === [2, 1], 'the one waiting longest is at the top of the chase list');
 
+// ---------------------------------------------------------------- naming the person
+//
+// A failure that says only "hpi@usscproducts.com" is a string. A failure that says
+// "Herman Irani, owner" is something somebody does about it today.
+
+$pdo->exec("
+CREATE TABLE users(id INTEGER, first_name TEXT, last_name TEXT, email TEXT, role TEXT);
+CREATE TABLE customers(id INTEGER, company_name TEXT, email TEXT);
+CREATE TABLE leads(id INTEGER, company_name TEXT, email TEXT, status TEXT);
+INSERT INTO users(id, first_name, last_name, email, role) VALUES (5, 'Herman', 'Irani', 'hpi@usscproducts.com', 'owner');
+INSERT INTO customers(id, company_name, email) VALUES (10, 'Acme Paving', 'dave@acme.test'),
+    (11, 'Double Up Ltd', 'hpi@usscproducts.com');
+INSERT INTO leads(id, company_name, email, status) VALUES (3, 'Someone New', 'sam@newco.test', 'qualified');
+");
+
+$whose = $events->whoseAddresses(['hpi@usscproducts.com', 'dave@acme.test', 'sam@newco.test', 'nobody@nowhere.test']);
+
+$check(($whose['hpi@usscproducts.com']['name'] ?? '') === 'Herman Irani',
+    'a failing address is matched to the person it belongs to');
+$check(($whose['hpi@usscproducts.com']['kind'] ?? '') === 'user',
+    'and when an address is both a login and a customer contact, the login wins — it is the one somebody can fix');
+$check(($whose['dave@acme.test']['kind'] ?? '') === 'customer'
+    && ($whose['sam@newco.test']['kind'] ?? '') === 'lead',
+    'customers and leads are matched too');
+$check(!isset($whose['nobody@nowhere.test']),
+    'and an address nobody recognises is simply unmatched, not hidden');
+$check($events->whoseAddresses([]) === [], 'asking about nothing asks nothing of the database');
+
 echo "\nAll email event assertions passed.\n";

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Core\Router;
 use App\Controllers\AdminController;
+use App\Controllers\MailFailureController;
 use App\Controllers\ProofDeskController;
 use App\Controllers\AccountingController;
 use App\Controllers\QbSyncController;
@@ -408,6 +409,9 @@ Router::group(['middleware' => ['auth', 'company', 'internal', 'warehouse', 'csr
     Router::get('/admin',                                    [AdminController::class, 'index'])->name('admin');
     Router::get('/admin/activity',                           [AdminController::class, 'activity'])->name('admin.activity');
     Router::get('/admin/email-intake',                       [EmailIntakeController::class, 'index'])->name('admin.email_intake');
+    // Mail that did not arrive, across everything USSCOS sends. /proofs answers this for
+    // one proof link; this is the whole-account question nobody could ask before.
+    Router::get('/admin/email-failures',                     [MailFailureController::class, 'index'])->name('admin.email_failures');
     Router::post('/admin/email-intake/{id}/attach',          [EmailIntakeController::class, 'attach'])->name('admin.email_intake.attach');
     Router::post('/admin/email-intake/{id}/ignore',          [EmailIntakeController::class, 'ignore'])->name('admin.email_intake.ignore');
     // Commission is not an admin screen: a rep opens their own statement here, scoped to

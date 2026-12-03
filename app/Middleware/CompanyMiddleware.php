@@ -44,6 +44,12 @@ final class CompanyMiddleware
             && !in_array(Auth::user()['role'] ?? '', ['owner', 'admin', 'bookkeeper'], true)) {
             return $response->html('The activity log is open to owners, admins and the bookkeeper.', 403);
         }
+        // Undelivered mail lists every recipient the business writes to, other people's
+        // customers included. A rep sees their own failed proofs on /proofs instead.
+        if (preg_match('#^/admin/email-failures(?:/|$)#', $path)
+            && !in_array(Auth::user()['role'] ?? '', ['owner', 'admin', 'bookkeeper'], true)) {
+            return $response->html('Undelivered mail is open to owners, admins and the bookkeeper.', 403);
+        }
         if (preg_match('#^/admin/users/(\d+)(?:/|$)#', $path, $match)) {
             $target = (new \App\Repositories\AdminRepository())->findUser((int)$match[1]);
             if ($target && ($target['role'] ?? '') === 'owner' && (Auth::user()['role'] ?? '') !== 'owner') {
