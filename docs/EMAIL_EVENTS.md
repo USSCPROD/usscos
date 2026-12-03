@@ -177,10 +177,31 @@ Every message USSCOS has sent him since has been **rejected at submission** — 
 notifications on 30 November that nobody saw and nobody was told about. That is the entire
 case for this piece of work, having already happened to an owner before it was built.
 
-It will not fix itself. Two things are needed, in order:
+**The mailbox exists** — Chip confirmed it, 3 Dec 2026. Herman Irani is the owner of the
+company. So this is not a wrong address, and the cause has been narrowed by what else is
+working:
 
-1. **Find out whether the mailbox exists.** "Access denied" from Exchange Online usually
-   means it does not, or that it is blocked at Microsoft's end. That is Shane's to check —
-   see [MICROSOFT_365.md](MICROSOFT_365.md).
+| Fact | Checked |
+|---|---|
+| `usscproducts.com` MX points at Microsoft 365 | `usscproducts-com.mail.protection.outlook.com` |
+| SPF authorises SMTP2GO | `v=spf1 include:spf.protection.outlook.com include:spf.smtp2go.com -all` |
+| **`chip@usscproducts.com` receives USSCOS mail normally** | Delivered, three times, 3 Dec |
+| `hpi@usscproducts.com` is refused | `550 5.4.1 … Access denied` |
+| DKIM for SMTP2GO | **Still absent** — no CNAME on any usual selector |
+
+Same sender (`noreply@usscproducts.com`), same route, same domain, one mailbox accepts and
+the other refuses. **That puts the cause on Herman's mailbox, not on DNS and not on the
+tenant.** In Exchange Online, `5.4.1 Access denied` on a mailbox that exists is
+characteristically a **message delivery restriction** — "require that all senders are
+authenticated", or "accept only from senders inside the organisation". SMTP2GO is an
+outside server even though it sends as the domain, so that setting refuses it while
+internal Outlook mail arrives untouched, which is why nobody noticed.
+
+For Shane, in the Exchange admin centre: *Recipients → Mailboxes →* `hpi@usscproducts.com`
+*→ Mail flow → Message delivery restrictions*. See [MICROSOFT_365.md](MICROSOFT_365.md).
+
+Order matters:
+
+1. **Fix the mailbox setting first.**
 2. **Then remove the suppression** at *Reports → Suppressions* in SMTP2GO. Clearing it
-   before the mailbox works just earns another hard bounce and another block.
+   while the mailbox still refuses just earns another hard bounce and another block.

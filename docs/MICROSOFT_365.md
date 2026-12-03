@@ -157,6 +157,23 @@ conversation rather than half of one.
 Transactional mail — quotes, invoices, tracking — **stays on SMTP2GO**. It must send
 whether or not anybody has connected a mailbox.
 
+### Herman's mailbox refuses mail from USSCOS
+
+**Open as at 3 December 2026.** `hpi@usscproducts.com` — Herman Irani, the owner of the
+company — hard-bounced on 26 Nov with `550 5.4.1 Recipient address rejected: Access
+denied` and is now suppressed at SMTP2GO, so everything USSCOS sends him is rejected at
+submission. Two lead notifications on 30 Nov went nowhere, silently.
+
+The mailbox exists, and `chip@usscproducts.com` receives the same mail from the same
+sender over the same route without trouble. That points at a **message delivery
+restriction** on Herman's mailbox — "require that all senders are authenticated" or
+"accept only from senders inside the organisation" — which refuses SMTP2GO while internal
+Outlook mail arrives normally.
+
+For Shane: *Recipients → Mailboxes →* `hpi@usscproducts.com` *→ Mail flow → Message
+delivery restrictions*. Once that is sorted, the suppression has to be cleared at SMTP2GO
+*Reports → Suppressions*, in that order. Detail in [EMAIL_EVENTS.md](EMAIL_EVENTS.md).
+
 ### DKIM belongs to this piece of work
 
 **Chip, 3 December 2026: do DKIM when the 365 API is built, not before.**
