@@ -89,8 +89,14 @@ class CartonizerService
 
             if ($limit !== null && $qty > $limit) {
                 $freight   = true;
+                /*
+                 * Read aloud before it was changed: "ASOG: 9 is more than the 1 that
+                 * goes by parcel." True, and it takes a second read to parse, because
+                 * the limit arrives bare in the middle of the sentence. Say the
+                 * quantity, say the limit, and only then draw the conclusion.
+                 */
                 $reasons[] = sprintf(
-                    '%s: %s is more than the %s that goes by parcel — this is freight.',
+                    '%s: %s ordered, and only %s goes by parcel.',
                     $label,
                     $this->fmt($qty),
                     $this->fmt($limit)

@@ -116,11 +116,35 @@ foreach (($lines ?? []) as $lbLine) {
     <div style="<?= $lblCard ?>">
         <div style="<?= $lblHead ?>">Suggested packing</div>
 
-        <?php if ($plan['freight_required']): ?>
+        <?php
+        /*
+         * Said once, and only where it is news.
+         *
+         * The cartonizer works out from the quantities whether something can go by
+         * parcel, and on an order whose carrier is already Freight that is not a
+         * finding — it is the screen telling a man who booked a pallet that he should
+         * book a pallet, and then warning him off a FedEx label nothing on the page is
+         * offering. Chip, 3 Dec 2026, looking at SO #27: "A FedEx parcel label is
+         * probably the wrong answer here."
+         *
+         * The same facts are still worth having on a pallet order, because they say
+         * WHICH lines are the ones that cannot go in a box — so they stay, as a plain
+         * note under the packing table's own heading rather than as a warning.
+         *
+         * This is the third place to have asked this question for itself; see the note
+         * at the top of the file about the other two.
+         */
+        ?>
+        <?php if ($plan['freight_required'] && !$isFreightOrder): ?>
             <div class="alert" style="background:#fffbeb;border:1px solid #fcd34d;color:#92400e;margin-bottom:1rem">
-                <strong>This looks like freight, not parcel.</strong>
+                <strong>This looks like freight, but the order says parcel.</strong>
                 <?= e(implode(' ', $plan['reasons'] ?? [])) ?>
-                A FedEx parcel label is probably the wrong answer here.
+                Change the carrier on the order before buying a FedEx label for it.
+            </div>
+        <?php elseif ($plan['freight_required'] && ($plan['reasons'] ?? []) !== []): ?>
+            <div style="font-size:.85rem;color:#6b7280;margin-bottom:1rem">
+                <?= e(implode(' ', $plan['reasons'] ?? [])) ?>
+                Those go on the pallet rather than in a box.
             </div>
         <?php endif; ?>
 
