@@ -1,6 +1,7 @@
 # Online proof approval
 
-**Status: designed, not built. Written 3 December 2026.**
+**Status: designed and decided, not built. Written 3 December 2026, every open question
+answered the same day.**
 
 Chip's idea, in his words:
 
@@ -73,15 +74,29 @@ One page, no navigation, no sign-in:
 - **Download / print** — a clean sheet with the drawing, the quote number, the customer's
   name and an approval block, for the ones who still want paper in a file.
 - Who it is from and what it is for: USSC, quote number, the stencil's name.
-- Three buttons.
+- **The quote itself: the lines and the price.** Chip, 3 Dec 2026: *"The proof will be
+  attached to the quote which will have a price, so you can bring that price in, or even
+  show them the quote."*
+
+  I had recommended leaving price off, on the grounds that it invites a negotiation in
+  the middle of an approval. Chip's call stands and he is closer to the customers: they
+  are looking at the drawing they are about to pay for, and hiding the number is the odd
+  behaviour, not showing it. Worth knowing it makes this page most of a quote view — which
+  is an argument *for* "approve and place the order" later, not against it.
+- Two buttons.
 
 ### The three buttons
 
 | Button | What it does | Why |
 |---|---|---|
-| **Approve this proof** | Asks for their name, records the approval against that revision, tells the rep | The whole point |
-| **Request a change** | They type what is wrong. It comes back as a note on the job and nudges the rep | The loop that gets every stencil to an approval, instead of stalling at the first one that is not right |
+| **Approve this proof** | Asks for their name, records the approval against that revision, tells whoever wrote the quote | The whole point |
+| **Request a change** | They type what is wrong — **required, the button does not submit without it**. It comes back as a note on the job and tells whoever wrote the quote | The loop that gets every stencil to an approval, instead of stalling at the first one that is not right |
 | *(later)* **Approve and place the order** | Approves, and converts the quote | See below. Not in the first build |
+
+**The reason is required.** Chip, 3 Dec 2026: *"Request a change, must state a reason."*
+Same rule as a failed QA check would have had: a rejection with no reason teaches nobody
+anything and turns into a phone call to find out what was wrong — which is the phone call
+this whole feature exists to avoid.
 
 ---
 
@@ -143,9 +158,39 @@ a nudge back to the rep.
 - **A new revision kills the old links.** Rev 2 going out must make Rev 1's link dead, or
   somebody approves a drawing that has already been superseded — the one failure here
   that produces a wrong stencil with a clean-looking approval on it.
+- **Going back to an earlier version is a written request, not a button.** Chip, 3 Dec
+  2026: *"Sometimes they will want to go back to a previous one and approve it, but that
+  will have to be something they let us know in writing (in the change box)."*
+
+  So the live link always shows the current proof. A customer who prefers Rev 2 presses
+  **Request a change** and says so, and USSC records the approval against Rev 2 — with
+  their words sitting on the job as the reason it went backwards. The alternative, a page
+  of every revision each with its own Approve button, is how the wrong one gets approved
+  by a mis-tap, and it is a tap nobody can later distinguish from a decision.
 - **No expiry by time.** Proofs sit for weeks and a dead link is a phone call. Revoked by
   supersession and by the rep, not by the calendar.
 - Rate-limited, and the token long enough that guessing is not a route in.
+
+---
+
+## How many proofs a job has
+
+Chip, 3 Dec 2026: *"A majority of jobs just have one proof, the rest 2 and then the
+occasional 3 and 4."*
+
+So the common case is one drawing, approved first time, and the design should be shaped
+for that rather than for the four-revision argument. One link, one proof, two buttons.
+
+**Revisions** are handled above: the live link follows the current one. The case the
+numbers above do not cover is a quote carrying **several different stencils** — two
+designs on one job, each needing its own approval. The binder already allows it, so:
+
+> **Assumed:** one link per quote, showing every proof on it that is still waiting, each
+> with its own Approve and Request-a-change. One drawing is then the ordinary case rather
+> than a special one, and two drawings do not mean two emails the customer has to
+> reconcile.
+
+Worth confirming when this is built, not before.
 
 ---
 
@@ -185,25 +230,34 @@ Phase 1 is roughly a day. Do not build phase 3 before phase 1 has been used on r
 
 ## Open questions for USSC
 
-> One of four answered so far.
+> **All four answered, 3 December 2026.** Kept here with the answers, because the
+> reasoning behind a decision is the part that is lost first.
 
-1. ~~**Who gets told when a proof comes back approved?**~~ **Answered, Chip, 3 Dec 2026:**
-   *"Approval will go to whomever wrote the quote the file is attached to."*
+1. **Who gets told when a proof comes back?** *"Approval will go to whomever wrote the
+   quote the file is attached to."* That is `quotes.created_by`, **not** `quotes.rep_id` —
+   the same distinction as *processed by* versus *sales credit* on an order. Checked
+   against the real data: of 21 quotes, 4 have no `rep_id` at all and on 2 the credited
+   rep is somebody else. `created_by` is NOT NULL, so the notification always has an owner.
 
-   That is `quotes.created_by`, **not** `quotes.rep_id` — the same distinction as
-   *processed by* versus *sales credit* on an order. Who keyed the quote is not
-   necessarily who earns on it. Checked against the real data: of 21 quotes, 4 have no
-   `rep_id` at all and on 2 the credited rep is somebody other than the person who wrote
-   it. `created_by` is NOT NULL and always right for this, so the notification always has
-   an owner.
+   **And only them.** *"No, only the created by."* The credited rep is not copied — one
+   name, one owner, because a notification two people can see is one neither acts on.
 
-   Still open, and small: **when the credited rep is a different person, should they be
-   copied?** Default assumed here is no — one name, one owner, no shared inbox effect.
-2. **Does a rejected proof need a reason?** Recommended yes, and required, for the same
-   reason a failed QA check needed one: a rejection with no reason teaches nobody
-   anything and generates a phone call to find out.
-3. **Should the customer see the price on the proof page?** Recommended no for phase 1.
-   The page is about the drawing. Price belongs on the quote they were sent, and putting
-   it here invites a negotiation in the middle of an approval.
-4. **Is one proof per job the norm, or several?** The binder already handles several, but
-   it changes whether a link is per-revision or per-job. Per-revision is assumed here.
+2. **Must a change request give a reason?** *"Request a change, must state a reason."*
+   Required, and the form does not submit without it.
+
+3. **Does the proof page show the price?** Yes — the quote's lines and total, or the quote
+   itself. Chip overrode the recommendation to leave it off, and the reasoning is in
+   **What the customer sees**.
+
+4. **One proof per job, or several?** Mostly one, sometimes two, occasionally three or
+   four. Going back to an earlier revision is a written request through the change box,
+   never a button. See **How many proofs a job has**.
+
+---
+
+## What is left to decide
+
+Only one, and it can wait until the build:
+
+- A quote carrying **two different stencils** — one link listing both, as assumed above,
+  or one link each?
