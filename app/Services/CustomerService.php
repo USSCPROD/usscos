@@ -329,7 +329,12 @@ class CustomerService extends Service
         $quotes       = \App\Core\Database::select(
             'SELECT q.id, q.quote_number, q.quote_date, q.expiry_date, q.status,
                     q.po_number, q.total_amount,
-                    u.first_name AS rep_first, u.last_name AS rep_last
+                    u.first_name AS rep_first, u.last_name AS rep_last,
+                    -- A quote carries its converted order\'s files, or none.
+                    (SELECT COUNT(*) FROM job_documents d
+                      WHERE d.sales_order_id = q.sales_order_id AND d.is_active = 1) AS doc_count,
+                    (SELECT COUNT(*) FROM job_artwork a
+                      WHERE a.sales_order_id = q.sales_order_id AND a.is_active = 1) AS art_count
              FROM quotes q
              LEFT JOIN users u ON u.id = q.rep_id
              WHERE q.customer_id = ?

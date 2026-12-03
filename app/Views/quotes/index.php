@@ -94,6 +94,7 @@ $statusLabel = [
                 <th style="padding:.75rem 1rem;text-align:left;font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#6b7280">Customer</th>
                 <th style="padding:.75rem 1rem;text-align:left;font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#6b7280">Date</th>
                 <th style="padding:.75rem 1rem;text-align:left;font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#6b7280">Expires</th>
+                <th style="padding:.75rem 1rem;text-align:center;font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#6b7280">Files</th>
                 <th style="padding:.75rem 1rem;text-align:left;font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#6b7280">Status</th>
                 <th style="padding:.75rem 1rem;text-align:right;font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#6b7280">Total</th>
                 <th style="padding:.75rem 1rem;text-align:left;font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#6b7280">Rep</th>
@@ -125,6 +126,7 @@ $statusLabel = [
                 <td style="padding:.75rem 1rem;font-size:.9rem;color:<?= $isExpired ? '#dc2626' : '#374151' ?>">
                     <?= !empty($q['expiry_date']) ? date('M j, Y', strtotime($q['expiry_date'])) : '—' ?>
                 </td>
+                <td style="padding:.75rem 1rem;text-align:center"><?= attach_clip((int)($q['doc_count'] ?? 0), (int)($q['art_count'] ?? 0)) ?></td>
                 <td style="padding:.75rem 1rem">
                     <span class="badge <?= $statusBadge[$q['status']] ?? 'badge--secondary' ?>">
                         <?= $statusLabel[$q['status']] ?? e($q['status']) ?>

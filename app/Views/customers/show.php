@@ -1137,12 +1137,13 @@ if (!empty($xsell)):
                         <thead>
                             <tr>
                                 <th>Quote #</th><th>Date</th><th>Expires</th><th>PO #</th>
+                                <th class="text-center">Files</th>
                                 <th>Rep</th><th class="text-right">Total</th><th class="text-center">Status</th>
                             </tr>
                         </thead>
                         <tbody>
                             <?php if (empty($quotes)): ?>
-                                <tr><td colspan="7" class="table__empty">No quotes on record.</td></tr>
+                                <tr><td colspan="8" class="table__empty">No quotes on record.</td></tr>
                             <?php else: ?>
                                 <?php
                                 $qBadge = ['draft'=>'badge--secondary','sent'=>'badge--info','accepted'=>'badge--success','declined'=>'badge--danger','expired'=>'badge--warning'];
@@ -1154,6 +1155,7 @@ if (!empty($xsell)):
                                         <td><?= date('M j, Y', strtotime($qt['quote_date'])) ?></td>
                                         <td class="text-sm text-muted"><?= !empty($qt['expiry_date']) ? date('M j, Y', strtotime($qt['expiry_date'])) : '—' ?></td>
                                         <td class="text-sm text-muted"><?= e($qt['po_number'] ?? '—') ?></td>
+                                        <td class="text-center"><?= attach_clip((int)($qt['doc_count'] ?? 0), (int)($qt['art_count'] ?? 0)) ?></td>
                                         <td class="text-sm"><?= $qt['rep_first'] ? e($qt['rep_first'] . ' ' . $qt['rep_last']) : '<span class="text-muted">—</span>' ?></td>
                                         <td class="text-right font-mono">$<?= number_format((float)$qt['total_amount'], 2) ?></td>
                                         <td class="text-center">

@@ -71,7 +71,14 @@ class QuoteRepository
                    -- or the list shows a lead's name linked to a customer that does
                    -- not exist and the link 404s.
                    COALESCE(c.company_name, l.company_name) AS company_name,
-                   u.first_name AS rep_first, u.last_name AS rep_last
+                   u.first_name AS rep_first, u.last_name AS rep_last,
+                   -- A quote has no binder of its own: files are filed on the job.
+                   -- So a quote's clip is its CONVERTED ORDER's files, and a quote
+                   -- that never became an order has none, which is the truth.
+                   (SELECT COUNT(*) FROM job_documents d
+                     WHERE d.sales_order_id = q.sales_order_id AND d.is_active = 1) AS doc_count,
+                   (SELECT COUNT(*) FROM job_artwork a
+                     WHERE a.sales_order_id = q.sales_order_id AND a.is_active = 1) AS art_count
             FROM quotes q
             LEFT JOIN customers c ON c.id = q.customer_id
             LEFT JOIN leads l     ON l.id = q.lead_id
