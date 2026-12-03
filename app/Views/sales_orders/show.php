@@ -1314,7 +1314,8 @@ $jbInp = 'width:100%;padding:.5rem .65rem;font-size:.9rem;font-family:inherit;bo
                 </tr>
                 <tr>
                     <td style="padding:.3rem .6rem .3rem 0;font-size:.85rem;color:#6b7280">File</td>
-                    <td style="padding:.3rem 0"><input type="file" name="document_file[]" multiple required style="font-size:.9rem"></td>
+                    <td style="padding:.3rem 0"><input type="file" name="document_file[]" multiple required
+                               data-drop="Drop the paperwork here" style="font-size:.9rem"></td>
                     <td style="padding:.3rem .6rem .3rem 1rem;font-size:.85rem;color:#6b7280">Notes</td>
                     <td style="padding:.3rem 0">
                         <input type="text" name="notes" maxlength="500" placeholder="Optional" style="<?= $jbInp ?>">
@@ -1717,7 +1718,8 @@ $jbInp = 'width:100%;padding:.5rem .65rem;font-size:.9rem;font-family:inherit;bo
 }());
 
 /*
- * Drag a file onto the artwork box instead of hunting through a file dialog.
+ * Drag a file onto the box instead of hunting through a file dialog. Used by the
+ * artwork forms and by the binder's document upload, which takes several at once.
  *
  * Progressive enhancement, deliberately: the real <input type="file"> stays in the form
  * and is only hidden once this runs, so the page still works without it. The drop zone
@@ -1741,9 +1743,11 @@ $jbInp = 'width:100%;padding:.5rem .65rem;font-size:.9rem;font-family:inherit;bo
         zone.setAttribute('role', 'button');
         zone.setAttribute('tabindex', '0');
 
+        var many   = input.multiple;
         var prompt = input.getAttribute('data-drop') || 'Drop a file here';
         var hint   = '<span style="font-size:.78rem;opacity:.75;display:block;margin-top:.15rem">'
-                   + 'or click to choose one</span>';
+                   + (many ? 'or click to choose them — several at once is fine' : 'or click to choose one')
+                   + '</span>';
 
         function paint(css, html) {
             zone.setAttribute('style', css + ';border-radius:8px;padding:.85rem 1rem;text-align:center;'
@@ -1755,15 +1759,25 @@ $jbInp = 'width:100%;padding:.5rem .65rem;font-size:.9rem;font-family:inherit;bo
             paint(idle, '<strong>' + prompt + '</strong>' + hint);
         }
 
-        function showFile(file) {
+        function showFiles(files) {
             // Said in whole KB or MB: nobody needs three decimal places of a proof.
-            var size = file.size > 1048576
-                ? (file.size / 1048576).toFixed(1) + ' MB'
-                : Math.max(1, Math.round(file.size / 1024)) + ' KB';
+            var bytes = 0, names = [], i;
 
-            paint(ready, '<strong>' + file.name.replace(/[<>&]/g, '') + '</strong>'
+            for (i = 0; i < files.length; i++) {
+                bytes += files[i].size;
+                names.push(files[i].name.replace(/[<>&]/g, ''));
+            }
+
+            var size = bytes > 1048576
+                ? (bytes / 1048576).toFixed(1) + ' MB'
+                : Math.max(1, Math.round(bytes / 1024)) + ' KB';
+
+            // Every name, not "3 files" — the whole reason to look is to catch the
+            // screenshot that got dragged in alongside the PO.
+            paint(ready, '<strong>' + names.join('<br>') + '</strong>'
                 + '<span style="font-size:.78rem;opacity:.8;display:block;margin-top:.15rem">'
-                + size + ' — click to choose a different file</span>');
+                + (names.length > 1 ? names.length + ' files, ' : '') + size
+                + ' — click to choose ' + (many ? 'different ones' : 'a different file') + '</span>');
         }
 
         showIdle();
@@ -1786,7 +1800,7 @@ $jbInp = 'width:100%;padding:.5rem .65rem;font-size:.9rem;font-family:inherit;bo
         ['dragleave', 'dragend'].forEach(function (name) {
             zone.addEventListener(name, function (e) {
                 e.preventDefault();
-                if (input.files && input.files.length) { showFile(input.files[0]); } else { showIdle(); }
+                if (input.files && input.files.length) { showFiles(input.files); } else { showIdle(); }
             });
         });
 
@@ -1798,18 +1812,21 @@ $jbInp = 'width:100%;padding:.5rem .65rem;font-size:.9rem;font-family:inherit;bo
 
             if (!dropped || !dropped.length) { showIdle(); return; }
 
-            // One file, because one upload is one artwork. Dropping a folder or a
-            // selection of six would otherwise silently keep whichever came first.
-            var dt = new DataTransfer();
-            dt.items.add(dropped[0]);
+            // Artwork takes one file, because one upload is one artwork; the binder
+            // takes the lot, because a job's paperwork arrives in a handful. Either way
+            // it goes in explicitly, so nothing is silently dropped on the floor.
+            var dt = new DataTransfer(), i;
+
+            for (i = 0; i < (many ? dropped.length : 1); i++) { dt.items.add(dropped[i]); }
+
             input.files = dt.files;
 
-            showFile(dropped[0]);
+            showFiles(input.files);
 
             // A name is required on the new-artwork form and is usually the file's own,
             // so fill it in rather than making somebody retype it. Only when it is empty:
             // what they typed always wins.
-            var form = input.form;
+            var form = many ? null : input.form;
             var title = form ? form.querySelector('input[name="title"]') : null;
 
             if (title && title.value.trim() === '') {
@@ -1818,7 +1835,7 @@ $jbInp = 'width:100%;padding:.5rem .65rem;font-size:.9rem;font-family:inherit;bo
         });
 
         input.addEventListener('change', function () {
-            if (input.files && input.files.length) { showFile(input.files[0]); } else { showIdle(); }
+            if (input.files && input.files.length) { showFiles(input.files); } else { showIdle(); }
         });
     });
 
