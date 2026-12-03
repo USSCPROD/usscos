@@ -116,6 +116,16 @@ each time; the useful outcome is a 200 and the evidence in the log.
   they got it some other way, so there is nothing to chase.
 - **The quote's proof panel** — the same message, above the opened/not-opened line, since
   a bounce the sender never sees may as well not have been recorded.
+- **`/admin/email-failures` — "Undelivered mail"** — the whole-account view, for owners,
+  admins and the bookkeeper (a rep sees their own failed proofs on `/proofs`). Addresses
+  first, messages second: one address failing ten times is one thing to fix, not ten
+  things to read. Each address is matched to the login, customer or lead it belongs to, so
+  a row names a person rather than a string; where an address is both a login and a
+  customer contact the login wins, because that is the one somebody can fix.
+
+  Its empty state deliberately says when recording began and tells you to check the
+  webhook before concluding all is well. **An empty screen that looks like good news while
+  nothing is being recorded is the failure this whole piece of work exists to stop.**
 
 A hard bounce and a soft one are worded differently on purpose: *"the address is wrong,
 and will stay wrong"* versus *"temporarily undeliverable — a full mailbox or a server
