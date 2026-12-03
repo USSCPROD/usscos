@@ -25,6 +25,22 @@ if ((float)$inv['subtotal'] > 0 && (float)$inv['tax_amount'] > 0) {
     }
 }
 
+/*
+ * What the system already decided about tax, and never showed anybody.
+ *
+ * Chip, 3 Dec 2026, on SO #27's invoice: "At the bottom the tax button was checked.
+ * They are out of state, so no tax should be recorded... why is the tax button
+ * clicked?" Nothing was wrong with the invoice — it records $0.00, tax_source 'none',
+ * reason "No nexus in AL — not registered to collect there". It just said none of that
+ * on screen, so the only visible thing about tax was a ticked box on every line.
+ *
+ * The tick is a property of the ITEM: paint is a taxable kind of thing. Whether tax is
+ * actually collected is a property of the INVOICE, and is settled by where the goods are
+ * going. Two different facts that look like one when only the first is on the page.
+ */
+$invTaxReason = trim((string)($inv['tax_reason'] ?? ''));
+$invNoTax     = (float)($inv['tax_amount'] ?? 0) <= 0;
+
 $statusBadge = [
     'draft'   => 'badge--neutral',
     'pending' => 'badge--warning',
@@ -416,7 +432,10 @@ function invReadBox(): string {
                         <th style="<?= invTh() ?>">U/M</th>
                         <th style="<?= invTh() ?>;text-align:right">Price Each</th>
                         <?php if ($canEditLines): ?><th style="<?= invTh() ?>;text-align:right">Disc %</th><?php endif; ?>
-                        <th style="<?= invTh() ?>;text-align:center">Tax</th>
+                        <?php /* "Tax" read as "tax was charged on this line". It is not:
+                                 it is whether the item is a taxable kind of thing. */ ?>
+                        <th style="<?= invTh() ?>;text-align:center"
+                            title="Whether this item is taxable at all. Whether tax is collected is decided below, by where it ships to.">Taxable item</th>
                         <th style="<?= invTh() ?>;text-align:right">Amount</th>
                         <?php if ($canEditLines): ?><th style="<?= invTh() ?>"></th><?php endif; ?>
                     </tr>
@@ -439,7 +458,8 @@ function invReadBox(): string {
                                     <td style="padding:.6rem .75rem;text-align:right"><?= (int)$li['qty'] ?></td>
                                     <td style="padding:.6rem .75rem;font-size:.8rem;color:#6b7280"><?= e($li['uom_code'] ?? '') ?></td>
                                     <td style="padding:.6rem .75rem;text-align:right">$<?= number_format((float)$li['unit_price'], 2) ?></td>
-                                    <td style="padding:.6rem .75rem;text-align:center;font-size:.8rem"><?= $li['is_taxable'] ? '✓' : '' ?></td>
+                                    <td style="padding:.6rem .75rem;text-align:center;font-size:.8rem<?= $invNoTax ? ';color:#9ca3af' : '' ?>"
+                                        <?= $li['is_taxable'] && $invNoTax ? 'title="A taxable item, but no tax is being collected on this invoice"' : '' ?>><?= $li['is_taxable'] ? '✓' : '' ?></td>
                                     <td style="padding:.6rem .75rem;text-align:right;font-family:monospace;font-weight:600">$<?= number_format((float)$li['line_total'], 2) ?></td>
                                 </tr>
                             <?php endforeach; ?>
@@ -481,6 +501,16 @@ function invReadBox(): string {
                                     </select>
                                 </label>
                                 <input type="hidden" name="tax_rate_pct" id="taxRatePct" value="<?= $currentTaxRatePct ?>">
+                                <?php if ($invNoTax && $invTaxReason !== ''): ?>
+                                    <?php /* The answer, where the question is. It was in the
+                                             database all along — tax_source and tax_reason are
+                                             written by TaxService on every invoice — and no
+                                             screen has ever printed it. */ ?>
+                                    <div style="font-weight:400;font-size:.8rem;color:#6b7280;margin-top:.35rem">
+                                        No tax on this invoice — <?= e($invTaxReason) ?>.
+                                        The ticks above mark taxable items, not tax charged.
+                                    </div>
+                                <?php endif; ?>
                             </td>
                             <td style="padding:.7rem .75rem;text-align:right;font-family:monospace;font-weight:600" id="fTax">$0.00</td>
                             <td></td>
@@ -495,6 +525,16 @@ function invReadBox(): string {
                             <tr>
                                 <td colspan="6" style="padding:.5rem .75rem;text-align:right;color:#6b7280;font-size:.9rem">Tax</td>
                                 <td style="padding:.5rem .75rem;text-align:right;font-family:monospace">$<?= number_format((float)$inv['tax_amount'], 2) ?></td>
+                            </tr>
+                        <?php elseif ($invTaxReason !== ''): ?>
+                            <?php /* A zero-tax invoice said nothing about tax at all, which
+                                     reads as nobody having considered it. Somebody will be
+                                     asked this question by an auditor one day. */ ?>
+                            <tr>
+                                <td colspan="6" style="padding:.5rem .75rem;text-align:right;color:#6b7280;font-size:.9rem">
+                                    No tax — <?= e($invTaxReason) ?>
+                                </td>
+                                <td style="padding:.5rem .75rem;text-align:right;font-family:monospace;color:#6b7280">$0.00</td>
                             </tr>
                         <?php endif; ?>
                         <tr style="border-top:2px solid #d1d5db">
@@ -842,7 +882,7 @@ $emailState = $inv['shipment_email_status'] ?? null;
             <td style="padding:.3rem .4rem;vertical-align:middle"><input type="text"   name="line_uom[]"      value="${esc(d.uom_code||d.uom||'')}" class="f-uom" maxlength="10" style="${INP}"></td>
             <td style="padding:.3rem .4rem;vertical-align:middle"><input type="number" name="line_price[]"    value="${d.unit_price||d.price||''}" class="f-price f-calc" step="0.01" min="0" placeholder="0.00" style="${INP_R}"></td>
             <td style="padding:.3rem .4rem;vertical-align:middle"><input type="number" name="line_discount[]" value="${d.discount_pct||d.disc||0}" class="f-disc f-calc" step="any" min="0" max="100" style="${INP_R}"></td>
-            <td style="padding:.3rem .4rem;vertical-align:middle;text-align:center"><input type="checkbox" name="line_taxable[]" value="1" class="f-tax f-calc" ${d.is_taxable?'checked':''}></td>
+            <td style="padding:.3rem .4rem;vertical-align:middle;text-align:center"><input type="checkbox" name="line_taxable[]" value="1" class="f-tax f-calc" ${d.is_taxable?'checked':''}<?= $invNoTax ? " style=\"opacity:.45\" title=\"A taxable item, but no tax is being collected on this invoice\"" : '' ?>></td>
             <td style="padding:.3rem .75rem;vertical-align:middle;text-align:right;font-family:monospace;font-weight:600" class="f-total">$0.00</td>
             <td style="padding:.3rem .4rem;vertical-align:middle"><button type="button" class="inv-del-btn" title="Remove" style="background:none;border:none;font-size:1.3rem;cursor:pointer;color:#9ca3af;line-height:1;padding:0 .3rem;border-radius:4px">&times;</button></td>`;
         document.getElementById('lineBody').appendChild(tr);
