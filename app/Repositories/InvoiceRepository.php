@@ -69,7 +69,13 @@ class InvoiceRepository
         $sql = "
             SELECT i.id, i.invoice_number, i.invoice_date, i.due_date, i.status, i.invoice_type,
                    i.total_amount, i.balance_due, i.aging_days, i.po_number,
-                   c.id AS customer_id, c.company_name
+                   c.id AS customer_id, c.company_name,
+                   -- Paperwork hangs off the sales order, so an invoice's files are its
+                   -- order's files. A standalone invoice has no order and so no clip.
+                   (SELECT COUNT(*) FROM job_documents d
+                     WHERE d.sales_order_id = i.sales_order_id AND d.is_active = 1) AS doc_count,
+                   (SELECT COUNT(*) FROM job_artwork a
+                     WHERE a.sales_order_id = i.sales_order_id AND a.is_active = 1) AS art_count
             FROM invoices i
             JOIN customers c ON c.id = i.customer_id
             WHERE {$whereStr}

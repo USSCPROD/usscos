@@ -86,6 +86,7 @@
                     <th>Order Date</th>
                     <th>Ship By</th>
                     <th>PO #</th>
+                    <th class="text-center">Files</th>
                     <th>Status</th>
                     <th class="text-right">Total</th>
                     <th></th>
@@ -93,7 +94,7 @@
             </thead>
             <tbody>
                 <?php if (empty($pagination['data'])): ?>
-                    <tr><td colspan="8" class="table__empty">No sales orders found.</td></tr>
+                    <tr><td colspan="9" class="table__empty">No sales orders found.</td></tr>
                 <?php else: ?>
                     <?php
                     $statusBadge = [
@@ -127,6 +128,7 @@
                                 <?= $row['requested_ship_date'] ? date('M j, Y', strtotime($row['requested_ship_date'])) : '—' ?>
                             </td>
                             <td class="text-sm text-muted"><?= e($row['po_number'] ?? '—') ?></td>
+                            <td class="text-center"><?= attach_clip((int)($row['doc_count'] ?? 0), (int)($row['art_count'] ?? 0)) ?></td>
                             <td>
                                 <span class="badge <?= $statusBadge[$row['status']] ?? 'badge--neutral' ?>">
                                     <?= $statusLabel[$row['status']] ?? ucfirst($row['status']) ?>

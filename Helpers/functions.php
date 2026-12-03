@@ -263,3 +263,31 @@ if (!function_exists('uuid')) {
         return \Ramsey\Uuid\Uuid::uuid4()->toString();
     }
 }
+
+if (!function_exists('attach_clip')) {
+    /**
+     * The paperclip: "there is a file on this job".
+     *
+     * Global rather than three guarded copies in three views, because it is the same
+     * mark meaning the same thing on the customer page, the sales order list and the
+     * invoice list, and two views defining one function name is a fatal error.
+     *
+     * Not a breakdown by kind. At a glance the only question is whether there is
+     * anything here; what it is, is one click away. The hover title carries the detail.
+     */
+    function attach_clip(int $docs, int $art): string
+    {
+        $total = $docs + $art;
+
+        if ($total === 0) {
+            return '';
+        }
+
+        $parts = [];
+        if ($docs) { $parts[] = $docs . ' document' . ($docs === 1 ? '' : 's'); }
+        if ($art)  { $parts[] = $art . ' artwork'; }
+
+        return '<span title="' . e(implode(', ', $parts)) . '" style="font-size:.95rem;color:#0A3D91">&#128206;</span>'
+             . '<span style="font-size:.78rem;color:#6b7280;margin-left:.15rem">' . $total . '</span>';
+    }
+}

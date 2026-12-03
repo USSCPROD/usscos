@@ -64,7 +64,14 @@ class SalesOrderRepository
             SELECT so.id, so.so_number, so.order_date, so.requested_ship_date, so.status,
                    so.po_number, so.total_amount,
                    c.id AS customer_id, c.company_name,
-                   u.first_name AS rep_first, u.last_name AS rep_last
+                   u.first_name AS rep_first, u.last_name AS rep_last,
+                   -- Is there anything filed on this job. Two counts rather than one
+                   -- flag so the hover can say which, and so an artwork-only job reads
+                   -- differently from a pile of paperwork.
+                   (SELECT COUNT(*) FROM job_documents d
+                     WHERE d.sales_order_id = so.id AND d.is_active = 1) AS doc_count,
+                   (SELECT COUNT(*) FROM job_artwork a
+                     WHERE a.sales_order_id = so.id AND a.is_active = 1) AS art_count
             FROM sales_orders so
             JOIN customers c ON c.id = so.customer_id
             LEFT JOIN users u ON u.id = so.rep_id

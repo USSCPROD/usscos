@@ -149,6 +149,7 @@ if (!function_exists('invIsLate')) {
                     <th>Date</th>
                     <th>Due</th>
                     <th>PO #</th>
+                    <th class="text-center">Files</th>
                     <th class="text-right">Total</th>
                     <th class="text-right">Balance</th>
                     <th class="text-center">Status</th>
@@ -156,7 +157,7 @@ if (!function_exists('invIsLate')) {
             </thead>
             <tbody>
                 <?php if (empty($pag['data'])): ?>
-                    <tr><td colspan="8" class="table__empty">No invoices found.</td></tr>
+                    <tr><td colspan="9" class="table__empty">No invoices found.</td></tr>
                 <?php else: ?>
                     <?php foreach ($pag['data'] as $inv): ?>
                         <tr class="table__row--clickable" onclick="window.location='/invoices/<?= (int)$inv['id'] ?>'">
@@ -181,6 +182,7 @@ if (!function_exists('invIsLate')) {
                                 <?php endif; ?>
                             </td>
                             <td class="text-muted text-sm"><?= e($inv['po_number'] ?? '—') ?></td>
+                            <td class="text-center"><?= attach_clip((int)($inv['doc_count'] ?? 0), (int)($inv['art_count'] ?? 0)) ?></td>
                             <td class="text-right">$<?= number_format((float)$inv['total_amount'], 2) ?></td>
                             <td class="text-right <?= (float)$inv['balance_due'] > 0 ? 'text-warning' : 'text-muted' ?>">
                                 <?= (float)$inv['balance_due'] > 0 ? '$' . number_format((float)$inv['balance_due'], 2) : '—' ?>

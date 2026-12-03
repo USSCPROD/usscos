@@ -991,34 +991,6 @@ if (!empty($xsell)):
                 <?php endif; ?>
             </div>
 
-            <?php
-            /**
-             * The paperclip. One mark, two tables, one meaning: there is a file on this job.
-             *
-             * Deliberately not a count of each kind — at a glance the only question is
-             * "is there anything here", and the answer to "what is it" is one click away.
-             * The title attribute carries the breakdown for anybody who hovers.
-             */
-            if (!function_exists('attachClip')) {
-                function attachClip(int $docs, int $art): string
-                {
-                    $total = $docs + $art;
-
-                    if ($total === 0) {
-                        return '';
-                    }
-
-                    $parts = [];
-                    if ($docs) { $parts[] = $docs . ' document' . ($docs === 1 ? '' : 's'); }
-                    if ($art)  { $parts[] = $art . ' artwork'; }
-
-                    return '<span title="' . e(implode(', ', $parts)) . '" '
-                         . 'style="font-size:.95rem;color:#0A3D91">&#128206;</span>'
-                         . '<span style="font-size:.78rem;color:#6b7280;margin-left:.15rem">' . $total . '</span>';
-                }
-            }
-            ?>
-
             <!-- Invoices tab -->
             <div id="panel-invoices" style="display:none">
                 <div class="table-wrap">
@@ -1040,7 +1012,7 @@ if (!empty($xsell)):
                                         <td><?= date('M j, Y', strtotime($inv['invoice_date'])) ?></td>
                                         <td class="<?= ($inv['aging_days'] ?? 0) > 0 ? 'text-danger' : '' ?>"><?= date('M j, Y', strtotime($inv['due_date'])) ?></td>
                                         <td class="text-muted text-sm"><?= e($inv['po_number'] ?? '—') ?></td>
-                                        <td class="text-center"><?= attachClip((int)($inv['doc_count'] ?? 0), (int)($inv['art_count'] ?? 0)) ?></td>
+                                        <td class="text-center"><?= attach_clip((int)($inv['doc_count'] ?? 0), (int)($inv['art_count'] ?? 0)) ?></td>
                                         <td class="text-right">$<?= number_format((float)$inv['total_amount'], 2) ?></td>
                                         <td class="text-right <?= (float)$inv['balance_due'] > 0 ? 'text-warning' : 'text-muted' ?>">
                                             <?= (float)$inv['balance_due'] > 0 ? '$' . number_format((float)$inv['balance_due'], 2) : '—' ?>
@@ -1082,7 +1054,7 @@ if (!empty($xsell)):
                                         <td><?= date('M j, Y', strtotime($so['order_date'])) ?></td>
                                         <td class="text-muted text-sm"><?= $so['requested_ship_date'] ? date('M j, Y', strtotime($so['requested_ship_date'])) : '—' ?></td>
                                         <td class="text-muted text-sm"><?= e($so['po_number'] ?? '—') ?></td>
-                                        <td class="text-center"><?= attachClip((int)($so['doc_count'] ?? 0), (int)($so['art_count'] ?? 0)) ?></td>
+                                        <td class="text-center"><?= attach_clip((int)($so['doc_count'] ?? 0), (int)($so['art_count'] ?? 0)) ?></td>
                                         <td class="text-sm"><?= $so['rep_first'] ? e($so['rep_first'] . ' ' . $so['rep_last']) : '<span class="text-muted">—</span>' ?></td>
                                         <td class="text-right">$<?= number_format((float)$so['total_amount'], 2) ?></td>
                                         <td class="text-center">
