@@ -19,6 +19,7 @@ use App\Controllers\InvoiceController;
 use App\Controllers\IssueController;
 use App\Controllers\LeadController;
 use App\Controllers\OpportunityController;
+use App\Controllers\ProofController;
 use App\Controllers\QuoteController;
 use App\Controllers\RiskController;
 use App\Controllers\ReorderController;
@@ -105,6 +106,8 @@ Router::group(['middleware' => ['auth', 'company', 'internal', 'warehouse', 'csr
     Router::post('/quotes/{id}/link-opportunity',[QuoteController::class, 'linkOpportunity'])->name('quotes.link_opp');
     Router::post('/quotes/{id}/convert',      [QuoteController::class, 'convertToSO'])->name('quotes.convert');
     Router::post('/quotes/{id}/email',        [QuoteController::class, 'email'])->name('quotes.email');
+    Router::post('/quotes/{id}/proof-link',   [QuoteController::class, 'sendProofLink'])->name('quotes.proof.send');
+    Router::post('/quotes/{id}/proof-link/revoke', [QuoteController::class, 'revokeProofLink'])->name('quotes.proof.revoke');
 
     // The quote's binder. Same controller as the job binder, same tables, same upload
     // path — a proof usually arrives before anybody has accepted anything, and when the
@@ -555,6 +558,13 @@ Router::post('/account/designs/{id}/delete',  [AccountController::class, 'delete
 Router::post('/account/quotes',               [AccountController::class, 'saveQuote'])->name('account.quotes.save');
 Router::get('/account/quotes/{id}',           [AccountController::class, 'showQuote'])->name('account.quotes.show');
 Router::post('/account/quotes/{id}/delete',   [AccountController::class, 'deleteQuote'])->name('account.quotes.delete');
+
+// The customer's proof page. Public and deliberately login-free: the customers this is
+// for are the ones with no way to send a signed proof back. The token in the URL is the
+// only credential, and it says which quote you may answer for and nothing else.
+// See docs/PROOF_APPROVAL.md.
+Router::get('/proof/{token}',          [ProofController::class, 'show'])->name('proof.show');
+Router::post('/proof/{token}/respond', [ProofController::class, 'respond'])->name('proof.respond');
 
 // Square's payment notifications. Public, like the lead webhook; verified by signature.
 Router::post('/webhook/square',   [CheckoutController::class, 'webhook'])->name('webhook.square');

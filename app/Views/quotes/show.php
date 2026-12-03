@@ -460,6 +460,124 @@ $binderPo   = $q['po_number'] ?? '';
         which is where the job is made from.
     </div>
 <?php else: ?>
+    <?php
+    /*
+     * Sending the proof out for approval, and what came back.
+     *
+     * Sits above the binder because it is the thing somebody came here to do once there
+     * is artwork on the quote. See docs/PROOF_APPROVAL.md.
+     */
+    $pqLink = $proofLink ?? null;
+    $pqLive = $pqLink && $pqLink['revoked_at'] === null;
+    $pqUrl  = $pqLive ? (new \App\Services\ProofApprovalService())->urlFor((string)$pqLink['token']) : '';
+    ?>
+
+    <div style="margin-top:1.5rem">
+        <div style="display:block;border-bottom:2px solid #d1d5db;padding-bottom:.5rem;margin-bottom:1rem">
+            <span style="font-size:.8rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#6b7280">
+                Proof approval
+            </span>
+        </div>
+
+        <div class="card" style="padding:1.1rem 1.25rem">
+            <?php if (!$pqLive): ?>
+                <p style="margin:0 0 .8rem;font-size:.9rem;color:#374151">
+                    Send the customer a link to approve the proof. They do not need a login —
+                    they open it, look at the drawing, and either approve it or say what is wrong.
+                    <?php if ($pqLink): ?>
+                        <br><span style="color:#b45309">The previous link was withdrawn; sending again makes a new one.</span>
+                    <?php endif; ?>
+                </p>
+                <form method="POST" action="/quotes/<?= (int)$q['id'] ?>/proof-link">
+                    <?= csrf_field() ?>
+                    <table style="width:100%;border-collapse:collapse">
+                        <tr>
+                            <td style="padding-right:.6rem">
+                                <input type="email" name="proof_to" required
+                                       value="<?= e($proofTo ?? '') ?>"
+                                       placeholder="Where should it go?"
+                                       style="<?= $jbInp ?? 'width:100%;padding:.5rem' ?>">
+                            </td>
+                            <td style="width:12rem">
+                                <button type="submit" class="btn btn--primary" style="width:100%">Send for approval</button>
+                            </td>
+                        </tr>
+                    </table>
+                </form>
+            <?php else: ?>
+                <table style="width:100%;border-collapse:collapse">
+                    <tr>
+                        <td style="vertical-align:top">
+                            <div style="font-size:.85rem;color:#6b7280">Sent to</div>
+                            <div style="font-weight:600"><?= e($pqLink['sent_to']) ?></div>
+                            <div style="font-size:.82rem;color:#6b7280;margin-top:.3rem">
+                                <?= date('j M Y, g:ia', strtotime((string)$pqLink['sent_at'])) ?>
+                                <?= $pqLink['sent_by_name'] ? ' by ' . e($pqLink['sent_by_name']) : '' ?>
+                            </div>
+                            <?php /* Opened-but-silent and never-opened are different
+                                     conversations: the second one is usually a spam folder. */ ?>
+                            <div style="font-size:.82rem;margin-top:.45rem;color:<?= $pqLink['opened_at'] ? '#166534' : '#b45309' ?>">
+                                <?php if ($pqLink['opened_at']): ?>
+                                    Opened <?= date('j M, g:ia', strtotime((string)$pqLink['opened_at'])) ?><?php
+                                    if ((int)$pqLink['opened_count'] > 1): ?> · <?= (int)$pqLink['opened_count'] ?> times<?php endif; ?>
+                                <?php else: ?>
+                                    Not opened yet — if it stays that way, check their spam folder
+                                <?php endif; ?>
+                            </div>
+                        </td>
+                        <td style="width:46%;vertical-align:top">
+                            <div style="font-size:.85rem;color:#6b7280">The link</div>
+                            <input type="text" readonly value="<?= e($pqUrl) ?>"
+                                   onclick="this.select()"
+                                   style="width:100%;padding:.45rem;font-size:.78rem;font-family:monospace;border:1px solid #d1d5db;border-radius:5px;background:#f9fafb">
+                            <div style="font-size:.78rem;color:#9ca3af;margin-top:.3rem">
+                                Click to select — send it by hand if the email did not arrive.
+                            </div>
+                            <form method="POST" action="/quotes/<?= (int)$q['id'] ?>/proof-link/revoke" style="margin-top:.5rem">
+                                <?= csrf_field() ?>
+                                <button type="submit" class="btn btn--secondary btn--sm"
+                                        onclick="return confirm('Withdraw this link? Anybody who opens it is told to contact us.')">
+                                    Withdraw the link
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                </table>
+            <?php endif; ?>
+
+            <?php if (!empty($proofResponses)): ?>
+                <div style="margin-top:1rem;border-top:1px solid #e5e7eb;padding-top:.9rem">
+                    <div style="font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#6b7280;margin-bottom:.5rem">
+                        What came back
+                    </div>
+                    <?php foreach ($proofResponses as $pqR): ?>
+                        <?php $pqOk = $pqR['action'] === 'approved'; ?>
+                        <div style="border-left:3px solid <?= $pqOk ? '#bbf7d0' : '#fcd34d' ?>;background:#fff;
+                                    border:1px solid #e5e7eb;border-left-width:3px;border-radius:0 6px 6px 0;
+                                    padding:.7rem .9rem;margin-bottom:.5rem">
+                            <div style="font-size:.9rem">
+                                <strong><?= e($pqR['respondent_name']) ?></strong>
+                                <?= $pqOk ? 'approved' : 'asked for a change to' ?>
+                                <strong><?= e($pqR['artwork_title']) ?></strong>
+                                (v<?= (int)$pqR['revision_no'] ?>)
+                            </div>
+                            <?php if (!empty($pqR['body'])): ?>
+                                <div style="font-size:.88rem;margin-top:.35rem;white-space:pre-wrap"><?= e($pqR['body']) ?></div>
+                            <?php endif; ?>
+                            <?php /* Said as it happened. The link proves the address it went to,
+                                     not who typed the name — and the record should not imply more. */ ?>
+                            <div style="font-size:.76rem;color:#9ca3af;margin-top:.4rem">
+                                <?= date('j M Y, g:ia', strtotime((string)$pqR['created_at'])) ?>
+                                · through the link sent to <?= e($pqR['sent_to']) ?>
+                                <?= $pqR['respondent_ip'] ? ' · from ' . e($pqR['respondent_ip']) : '' ?>
+                            </div>
+                        </div>
+                    <?php endforeach; ?>
+                </div>
+            <?php endif; ?>
+        </div>
+    </div>
+
     <?php include BASE_PATH . '/app/Views/partials/binder_documents.php'; ?>
     <?php include BASE_PATH . '/app/Views/partials/binder_artwork.php'; ?>
 <?php endif; ?>

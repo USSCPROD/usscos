@@ -120,8 +120,62 @@ class QuoteController extends Controller
             'artworkCounts' => (new \App\Services\ArtworkService())->countsFor($owner),
             'jobDocuments'  => (new \App\Services\JobDocumentService())->forOwner($owner),
             'convertedTo'   => $convertedTo,
+            'proofLink'     => (new \App\Services\ProofApprovalService())->linkForQuote((int)$id),
+            'proofResponses'=> (new \App\Services\ProofApprovalService())->responsesForQuote((int)$id),
+            'proofTo'       => $data['quote']['customer_email'] ?? '',
             ...$data,
         ]);
+    }
+
+    /**
+     * Send the customer a link to approve the proof.
+     *
+     * One link per quote, reused if one is already live: sending a second proof must not
+     * strand the link already sitting in the customer's inbox, and two live links for one
+     * quote is two answers waiting to disagree. See docs/PROOF_APPROVAL.md.
+     */
+    public function sendProofLink(Request $request, Response $response, string $id = '0'): Response
+    {
+        $to = trim((string)($_POST['proof_to'] ?? ''));
+
+        if (!filter_var($to, FILTER_VALIDATE_EMAIL)) {
+            Session::flash('error', 'Enter the email address to send the proof to.');
+
+            return $response->redirect('/quotes/' . (int)$id . '#artwork');
+        }
+
+        try {
+            $sent = (new \App\Services\ProofApprovalService())->sendTo((int)$id, $to);
+        } catch (\PDOException $e) {
+            throw $e;
+        } catch (\RuntimeException $e) {
+            Session::flash('error', $e->getMessage());
+
+            return $response->redirect('/quotes/' . (int)$id . '#artwork');
+        }
+
+        Session::flash(
+            $sent ? 'success' : 'error',
+            $sent
+                ? 'Proof link sent to ' . $to . '.'
+                : 'The link was created but the email did not go out. Copy it from below and send it yourself.'
+        );
+
+        return $response->redirect('/quotes/' . (int)$id . '#artwork');
+    }
+
+    /** Withdraw the link — a quote pulled, or an address that was wrong. */
+    public function revokeProofLink(Request $request, Response $response, string $id = '0'): Response
+    {
+        $service = new \App\Services\ProofApprovalService();
+        $link    = $service->linkForQuote((int)$id);
+
+        if ($link !== null) {
+            $service->revoke((int)$link['id']);
+            Session::flash('success', 'The proof link has been withdrawn. Anybody opening it is told to contact us.');
+        }
+
+        return $response->redirect('/quotes/' . (int)$id . '#artwork');
     }
 
     public function edit(Request $request, Response $response, string $id = '0'): Response
