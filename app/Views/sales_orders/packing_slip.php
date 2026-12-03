@@ -136,13 +136,37 @@ table.lines tr:nth-child(even) td { background: #f9fafb; }
                 fn (array $l) => !\App\Repositories\SalesOrderRepository::isChargeLine($l)
             ));
 
-            $slipPrior  = array_sum(array_map(fn ($l) => (float)($l['qty_shipped'] ?? 0), $line_items));
-            $slipGoing  = fn (array $l) => max(0.0, (float)($l['qty_picked'] ?? 0) - (float)($l['qty_shipped'] ?? 0));
-            $slipLines  = $line_items;
+            $slipShipped = fn (array $l) => (float)($l['qty_shipped'] ?? 0);
+            $slipGoing   = fn (array $l) => max(0.0, (float)($l['qty_picked'] ?? 0) - $slipShipped($l));
 
-            if ($slipPrior > 0) {
-                $slipLines = array_values(array_filter($line_items, fn ($l) => $slipGoing($l) > 0));
-            }
+            $slipPrior  = array_sum(array_map($slipShipped, $line_items));
+            $slipNow    = array_sum(array_map($slipGoing,   $line_items));
+
+            /*
+             * Three different slips, and they were two.
+             *
+             * qty_shipped counts everything that has ever gone out, THIS shipment
+             * included — so once an order was complete it read as entirely "earlier",
+             * every line was filtered out as having nothing left to send, and the slip
+             * printed with no contents at all under a line saying 17.00 went on an
+             * earlier shipment and 3 lines are complete. Chip hit it reprinting the slip
+             * for SO #27, which had shipped in one go: there was no earlier shipment.
+             *
+             *   REPRINT   nothing outstanding, something shipped — the record of what
+             *             went. Lists the shipped quantities.
+             *   PART      something going now, something gone before. Lists only what is
+             *             in this box.
+             *   CHECKLIST nothing shipped at all, printed ahead of picking. Lists
+             *             everything ordered.
+             */
+            $slipReprint = $slipNow <= 0.0001 && $slipPrior > 0;
+            $slipPart    = $slipNow > 0.0001  && $slipPrior > 0;
+
+            $slipLines = match (true) {
+                $slipReprint => array_values(array_filter($line_items, fn ($l) => $slipShipped($l) > 0)),
+                $slipPart    => array_values(array_filter($line_items, fn ($l) => $slipGoing($l) > 0)),
+                default      => $line_items,
+            };
             ?>
             <?php foreach ($slipLines as $li): ?>
             <?php
@@ -162,9 +186,9 @@ table.lines tr:nth-child(even) td { background: #f9fafb; }
                 // Going in this box: what has been picked and not yet sent. Before
                 // anything is picked that is nothing, and the slip is a checklist — so
                 // it falls back to the ordered quantity rather than printing zeros.
-                $slipQty = $slipGoing($li);
+                $slipQty = $slipReprint ? $slipShipped($li) : $slipGoing($li);
 
-                if ($slipPrior <= 0 && $slipQty <= 0) {
+                if (!$slipReprint && $slipPrior <= 0 && $slipQty <= 0) {
                     $slipQty = (float)($li['qty_ordered'] ?? $li['qty'] ?? 0);
                 }
                 ?>
@@ -176,13 +200,23 @@ table.lines tr:nth-child(even) td { background: #f9fafb; }
         </tbody>
     </table>
 
-    <?php if ($slipPrior > 0): ?>
+    <?php if ($slipPart): ?>
         <?php /* Said on the slip, because a customer counting boxes against an order
-                 needs to know the rest is not missing. */ ?>
+                 needs to know the rest is not missing.
+
+                 Counted in LINES, not in quantities. This used to add the quantities up
+                 and print the total: 1 pail, 7 gallons and 9 cases came out as "17.00",
+                 a number in no unit at all, which tells a man counting boxes nothing he
+                 can check. */ ?>
+        <?php $slipDone = count($line_items) - count($slipLines); ?>
         <div style="font-size:10pt;color:#555;margin-bottom:16px">
             This is part of order #<?= e($so['so_number']) ?>.
-            <?= number_format($slipPrior, 2) ?> already went on an earlier shipment and
-            <?= count($line_items) - count($slipLines) ?> line(s) are complete.
+            <?= $slipDone === 1 ? 'One item' : $slipDone . ' items' ?>
+            went on an earlier shipment; what is listed above is what is in this delivery.
+        </div>
+    <?php elseif ($slipReprint): ?>
+        <div style="font-size:10pt;color:#555;margin-bottom:16px">
+            Order #<?= e($so['so_number']) ?> complete — everything listed above has shipped.
         </div>
     <?php endif; ?>
 
