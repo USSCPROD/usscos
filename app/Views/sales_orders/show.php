@@ -1641,7 +1641,8 @@ $jbInp = 'width:100%;padding:.5rem .65rem;font-size:.9rem;font-family:inherit;bo
                 <?= csrf_field() ?>
                 <table style="width:100%;border-collapse:separate;border-spacing:.4rem 0;margin:0 -.4rem">
                     <tr>
-                        <td style="width:36%"><input type="file" name="artwork_file" required style="font-size:.82rem"></td>
+                        <td style="width:36%"><input type="file" name="artwork_file" required data-drop="Drop the new version here"
+                                                   style="font-size:.82rem"></td>
                         <td><input type="text" name="revision_notes" placeholder="What changed in this version?"
                                    style="<?= $jbInp ?>;font-size:.82rem;padding:.4rem .5rem"></td>
                         <td style="width:210px;white-space:nowrap;text-align:right">
@@ -1677,7 +1678,10 @@ $jbInp = 'width:100%;padding:.5rem .65rem;font-size:.9rem;font-family:inherit;bo
                 </tr>
                 <tr>
                     <td style="padding:.3rem .6rem .3rem 0;font-size:.85rem;color:#6b7280">File</td>
-                    <td style="padding:.3rem 0"><input type="file" name="artwork_file" required style="font-size:.9rem"></td>
+                    <td style="padding:.3rem 0">
+                        <input type="file" name="artwork_file" required data-drop="Drop the artwork here"
+                               style="font-size:.9rem">
+                    </td>
                 </tr>
                 <tr>
                     <td style="padding:.3rem .6rem .3rem 0;font-size:.85rem;color:#6b7280">Notes</td>
@@ -1710,6 +1714,126 @@ $jbInp = 'width:100%;padding:.5rem .65rem;font-size:.9rem;font-family:inherit;bo
     }
     via.addEventListener('change', sync);
     sync();
+}());
+
+/*
+ * Drag a file onto the artwork box instead of hunting through a file dialog.
+ *
+ * Progressive enhancement, deliberately: the real <input type="file"> stays in the form
+ * and is only hidden once this runs, so the page still works without it. The drop zone
+ * does not upload anything by itself — it puts the file INTO that input, so the upload
+ * is the same POST, with the same validation and the same size limit behind it.
+ */
+(function () {
+    var inputs = document.querySelectorAll('input[type="file"][data-drop]');
+
+    if (!inputs.length || typeof DataTransfer === 'undefined') {
+        return;     // no DataTransfer, no way to hand a dropped file to the form
+    }
+
+    Array.prototype.forEach.call(inputs, function (input) {
+        var idle  = 'border:2px dashed #cbd5e1;background:#fff;color:#6b7280';
+        var over  = 'border:2px dashed #0A3D91;background:#eff6ff;color:#0A3D91';
+        var ready = 'border:2px solid #bbf7d0;background:#f0fdf4;color:#166534';
+
+        var zone = document.createElement('div');
+        zone.className = 'js-dropzone';
+        zone.setAttribute('role', 'button');
+        zone.setAttribute('tabindex', '0');
+
+        var prompt = input.getAttribute('data-drop') || 'Drop a file here';
+        var hint   = '<span style="font-size:.78rem;opacity:.75;display:block;margin-top:.15rem">'
+                   + 'or click to choose one</span>';
+
+        function paint(css, html) {
+            zone.setAttribute('style', css + ';border-radius:8px;padding:.85rem 1rem;text-align:center;'
+                + 'font-size:.85rem;cursor:pointer;transition:background .12s,border-color .12s');
+            zone.innerHTML = html;
+        }
+
+        function showIdle() {
+            paint(idle, '<strong>' + prompt + '</strong>' + hint);
+        }
+
+        function showFile(file) {
+            // Said in whole KB or MB: nobody needs three decimal places of a proof.
+            var size = file.size > 1048576
+                ? (file.size / 1048576).toFixed(1) + ' MB'
+                : Math.max(1, Math.round(file.size / 1024)) + ' KB';
+
+            paint(ready, '<strong>' + file.name.replace(/[<>&]/g, '') + '</strong>'
+                + '<span style="font-size:.78rem;opacity:.8;display:block;margin-top:.15rem">'
+                + size + ' — click to choose a different file</span>');
+        }
+
+        showIdle();
+        input.parentNode.insertBefore(zone, input);
+        input.style.display = 'none';
+
+        zone.addEventListener('click', function () { input.click(); });
+        zone.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); }
+        });
+
+        ['dragenter', 'dragover'].forEach(function (name) {
+            zone.addEventListener(name, function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                paint(over, '<strong>Let go to attach it</strong>');
+            });
+        });
+
+        ['dragleave', 'dragend'].forEach(function (name) {
+            zone.addEventListener(name, function (e) {
+                e.preventDefault();
+                if (input.files && input.files.length) { showFile(input.files[0]); } else { showIdle(); }
+            });
+        });
+
+        zone.addEventListener('drop', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+
+            var dropped = e.dataTransfer && e.dataTransfer.files;
+
+            if (!dropped || !dropped.length) { showIdle(); return; }
+
+            // One file, because one upload is one artwork. Dropping a folder or a
+            // selection of six would otherwise silently keep whichever came first.
+            var dt = new DataTransfer();
+            dt.items.add(dropped[0]);
+            input.files = dt.files;
+
+            showFile(dropped[0]);
+
+            // A name is required on the new-artwork form and is usually the file's own,
+            // so fill it in rather than making somebody retype it. Only when it is empty:
+            // what they typed always wins.
+            var form = input.form;
+            var title = form ? form.querySelector('input[name="title"]') : null;
+
+            if (title && title.value.trim() === '') {
+                title.value = dropped[0].name.replace(/\.[^.]+$/, '');
+            }
+        });
+
+        input.addEventListener('change', function () {
+            if (input.files && input.files.length) { showFile(input.files[0]); } else { showIdle(); }
+        });
+    });
+
+    /*
+     * A file dropped anywhere else on the page would otherwise be opened by the browser,
+     * replacing the order with a picture of a stencil and losing anything typed into the
+     * form. Cheap to refuse.
+     */
+    ['dragover', 'drop'].forEach(function (name) {
+        window.addEventListener(name, function (e) {
+            if (!e.target.closest || !e.target.closest('.js-dropzone')) {
+                e.preventDefault();
+            }
+        });
+    });
 }());
 </script>
 
