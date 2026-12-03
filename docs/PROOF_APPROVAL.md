@@ -207,9 +207,16 @@ what that proof shows, without breaking the link for the other stencil beside it
 ## Risks, in the order they will actually bite
 
 **Email deliverability.** A proof link in a spam folder looks exactly like a customer
-ignoring you, and you find out when the job is late. This deserves a check of the sending
-domain's SPF/DKIM before anything leans on it. It is the single most likely reason this
-disappoints.
+ignoring you, and you find out when the job is late. It is the single most likely reason
+this disappoints.
+
+> **Checked 3 December 2026, and deferred on purpose.** SPF authorises SMTP2GO; there is
+> **no DKIM record** for it on usscproducts.com, and DMARC is `p=none` reporting to
+> Brevo. Both live test emails arrived. Chip: do DKIM as part of building the Microsoft
+> 365 integration, since that work touches the sending domain anyway and needs Shane, who
+> owns the DNS. Tracked in [MICROSOFT_365.md](MICROSOFT_365.md) under *Sending from the
+> CRM*. Until then, the quote page shows whether a link has been opened — which is the
+> cheap way to catch a proof that never arrived.
 
 **The link gets forwarded.** Mitigated by recording what we know rather than claiming
 identity, and by showing the rep who it was sent to versus who typed their name.

@@ -157,6 +157,26 @@ conversation rather than half of one.
 Transactional mail — quotes, invoices, tracking — **stays on SMTP2GO**. It must send
 whether or not anybody has connected a mailbox.
 
+### DKIM belongs to this piece of work
+
+**Chip, 3 December 2026: do DKIM when the 365 API is built, not before.**
+
+`usscproducts.com` publishes SPF that authorises both Outlook and SMTP2GO, but there is
+**no DKIM record for SMTP2GO**, and DMARC is `p=none` with the reports going to
+`rua@dmarc.brevo.com` rather than to anyone at USSC. So transactional mail currently goes
+out SPF-aligned and unsigned.
+
+Nothing is broken today — the proof-approval emails arrived at both test addresses on
+3 Dec. But unsigned mail from a domain that also sends through Outlook is the kind of
+thing that starts landing in junk quietly, and the customer-facing feature most exposed
+to that is online proof approval, where a link in a spam folder is indistinguishable from
+a customer ignoring you. See [PROOF_APPROVAL.md](PROOF_APPROVAL.md).
+
+Doing it here rather than separately is the right call: this work touches the sending
+domain anyway, and it needs Shane, who owns the DNS and the tenant. Three things to
+settle in one sitting — SMTP2GO's DKIM selectors on usscproducts.com, DMARC reports
+pointed somewhere USSC reads, and only then any move away from `p=none`.
+
 ## Follow-ups
 
 Emailing a quote creates a task to chase it. When a reply arrives on the same
