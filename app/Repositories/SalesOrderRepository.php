@@ -1434,6 +1434,57 @@ class SalesOrderRepository
         }
     }
 
+    /**
+     * The whole order went onto the pallet, said by a person rather than a scanner.
+     *
+     * The freight equivalent of confirmPackedAsPicked(). There is no pick to copy from
+     * on a pallet order — the scan is the pick — so confirming one means recording the
+     * order itself as loaded: picked and packed together, in one act, by one man.
+     *
+     * Recorded as 'confirmed', never 'verified', for the same reason as its parcel
+     * twin: a person saying it is right is a real check and worth having, and it is not
+     * a machine reading a barcode. The two must stay tellable apart afterwards.
+     */
+    public function confirmPalletAsOrdered(int $salesOrderId, ?int $userId = null): void
+    {
+        $this->pdo->beginTransaction();
+
+        try {
+            /*
+             * Goods only, and only what is still outstanding. NOT_GOODS keeps freight and
+             * handling lines out of it — a charge is never loaded onto anything — and the
+             * qty_shipped guard stops a part-shipped order being re-declared whole.
+             */
+            $this->pdo->prepare(
+                "UPDATE sales_order_line_items
+                 SET qty_picked = qty_ordered,
+                     qty_packed = qty_ordered
+                 WHERE sales_order_id = ?
+                   AND NOT " . self::NOT_GOODS . "
+                   AND qty_ordered > COALESCE(qty_shipped, 0)"
+            )->execute([$salesOrderId]);
+
+            $this->pdo->prepare(
+                "UPDATE sales_orders
+                 SET pick_status = 'ready',
+                     picked_by   = COALESCE(?, picked_by),
+                     picked_at   = COALESCE(picked_at, NOW()),
+                     pack_status = 'confirmed',
+                     packed_by   = COALESCE(?, packed_by),
+                     packed_at   = NOW()
+                 WHERE id = ?"
+            )->execute([$userId, $userId, $salesOrderId]);
+
+            $this->pdo->commit();
+        } catch (\Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+
+            throw $e;
+        }
+    }
+
     public function recordPackMismatch(int $salesOrderId, string $note, ?int $userId = null): void
     {
         $stmt = $this->pdo->prepare(

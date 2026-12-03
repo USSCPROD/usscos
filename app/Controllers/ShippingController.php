@@ -228,13 +228,34 @@ class ShippingController extends Controller
             return $this->view('errors.404', ['title' => 'Not Found'], 404);
         }
 
+        $pallet = \App\Services\ShipMode::isPallet($order['ship_mode'] ?? null);
+
+        /*
+         * On a pallet order this screen is the first time anybody touches the goods, so
+         * it inherits the gate that used to sit on the pick screen: an order that cannot
+         * be filled, whose customer has not been asked what to do about it, is not work
+         * somebody should be starting at the rack.
+         *
+         * Parcel is untouched — those orders passed this gate on the way to the bench.
+         */
+        if ($pallet) {
+            $block = \App\Services\StockAvailability::pickBlock((int)$id);
+
+            if ($block !== null) {
+                Session::flash('error', 'This order is not ready to load. ' . $block);
+
+                return $response->redirect('/sales-orders/' . (int)$id);
+            }
+        }
+
         $lines = $this->repo->getPickLines((int)$id);
 
         return $this->view('shipping.pack', [
-            'title'    => 'Pack SO #' . $order['so_number'],
+            'title'    => ($pallet ? 'Load SO #' : 'Pack SO #') . $order['so_number'],
             'order'    => $order,
             'lines'    => $lines,
-            'boxPlan'  => $this->boxPlanByLine($lines),
+            'pallet'   => $pallet,
+            'boxPlan'  => $pallet ? [] : $this->boxPlanByLine($lines),
         ]);
     }
 
@@ -909,11 +930,36 @@ class ShippingController extends Controller
             ? (float)$product['units_per_case']
             : 1.0;
 
-        $picked = (float)$line['qty_picked'];
+        $pallet = \App\Services\ShipMode::isPallet($order['ship_mode'] ?? null);
+
         $packed = (float)$line['qty_packed'] + $step;
-        $over   = $packed > $picked;
+
+        /*
+         * On a pallet, the scan IS the pick. Chip, 3 Dec 2026: the freight man loads the
+         * pallet and scans what he puts on it — there is no earlier pick for this to be
+         * checked against, and leaving qty_picked at zero would make every scan read as
+         * "more in the box than was picked" and then invoice nothing.
+         *
+         * So what goes on the pallet is recorded as picked as well as packed, and what
+         * is being counted towards is the ORDER rather than a pick that never happened.
+         *
+         * Set equal, not raised to the higher of the two. If the pull list pre-picked ten
+         * and three went on the pallet, three is what left the building — keeping the ten
+         * would invoice the customer for seven drums still on the rack.
+         */
+        $picked = $pallet
+            ? $packed
+            : (float)$line['qty_picked'];
+
+        $over = $packed > ($pallet ? (float)$line['qty_ordered'] : $picked);
 
         $this->repo->setPacked((int)$line['id'], $packed, $line['pack_note']);
+
+        if ($pallet) {
+            $this->repo->setPicked((int)$line['id'], $picked, $line['pick_note'] ?? null);
+            $this->repo->refreshPickStatus((int)$id, \App\Core\Auth::id());
+        }
+
         $status = $this->repo->refreshPackStatus((int)$id, \App\Core\Auth::id());
 
         $n = fn(float $v) => rtrim(rtrim(number_format($v, 2), '0'), '.');
@@ -927,7 +973,10 @@ class ShippingController extends Controller
             'qty_picked'  => $picked,
             'pack_status' => $status,
             'message'     => $over
-                ? 'More in the box than was picked — ' . $n($packed) . ' packed, ' . $n($picked) . ' picked'
+                ? ($pallet
+                    ? 'More on the pallet than was ordered — ' . $n($packed) . ' loaded, '
+                        . $n((float)$line['qty_ordered']) . ' ordered'
+                    : 'More in the box than was picked — ' . $n($packed) . ' packed, ' . $n($picked) . ' picked')
                 : $product['name'],
         ]);
     }
@@ -935,11 +984,25 @@ class ShippingController extends Controller
     /** Correct a packed line by hand, for a label that will not scan. */
     public function packSetLine(Request $request, Response $response, string $id = '0'): Response
     {
-        $this->repo->setPacked(
-            (int)$request->post('line_id', 0),
-            (float)$request->post('qty', 0),
-            trim((string)$request->post('note', '')) ?: null
-        );
+        $lineId = (int)$request->post('line_id', 0);
+        $qty    = (float)$request->post('qty', 0);
+        $note   = trim((string)$request->post('note', '')) ?: null;
+
+        $this->repo->setPacked($lineId, $qty, $note);
+
+        /*
+         * Same rule as the scan: on a pallet what is loaded is what was picked. Typing a
+         * quantity in by hand is the same act as scanning it, for a drum whose label has
+         * been scuffed off — so it has to move both numbers, or the order ends up packed
+         * and unpicked and nothing can be invoiced.
+         */
+        $order = $this->repo->findWithDetails((int)$id);
+
+        if ($order && \App\Services\ShipMode::isPallet($order['ship_mode'] ?? null)) {
+            $this->repo->setPicked($lineId, $qty, null);
+            $this->repo->refreshPickStatus((int)$id, \App\Core\Auth::id());
+        }
+
         $this->repo->refreshPackStatus((int)$id, \App\Core\Auth::id());
 
         \App\Core\Session::flash('success', 'Line updated.');
@@ -967,6 +1030,20 @@ class ShippingController extends Controller
 
         if (!$order) {
             return $this->view('errors.404', ['title' => 'Not Found'], 404);
+        }
+
+        /*
+         * A pallet has no pick to confirm against, so confirming one means saying the
+         * whole order went onto it. Without this the button refused every freight order
+         * with "nothing has been picked" — true, and useless, because on a pallet order
+         * nothing ever is until the scan happens.
+         */
+        if (\App\Services\ShipMode::isPallet($order['ship_mode'] ?? null)) {
+            $this->repo->confirmPalletAsOrdered($orderId, \App\Core\Auth::id());
+
+            Session::flash('success', 'Confirmed as loaded — recorded without a scan.');
+
+            return $response->redirect('/shipping');
         }
 
         $lines  = $this->repo->getPickLines($orderId);

@@ -19,11 +19,20 @@ $qty = fn($n) => (string)(int)round((float)$n);
  *
  * Everything below is therefore picked-minus-shipped: what this shipment consists of.
  */
-$outstanding = fn (array $l) => max(0.0, (float)$l['qty_picked'] - (float)($l['qty_shipped'] ?? 0));
+/*
+ * On a pallet there is no pick to check against: the scan IS the pick. Chip, 3 Dec 2026
+ * — the freight man loads the pallet, wraps it and scans what he puts on it, so what
+ * this screen counts towards is the ORDER. ShipMode::baseline() is the one place that
+ * decides which, so the screen and the scan endpoint cannot disagree about it.
+ */
+$pallet      = $pallet ?? false;
+$outstanding = fn (array $l) => \App\Services\ShipMode::baseline($l, $pallet);
 $packedNow   = fn (array $l) => max(0.0, (float)$l['qty_packed'] - (float)($l['qty_shipped'] ?? 0));
 
 // A line picked at zero is a deliberate short, not something to verify. A line already
-// shipped in full is finished, not something to verify either.
+// shipped in full is finished, not something to verify either. On a pallet the same test
+// reads off the order, so every outstanding line is listed — which is right, because
+// nothing has been pulled yet and the list is what he is about to go and fetch.
 $toVerify    = array_values(array_filter($lines, fn ($l) => $outstanding($l) > 0));
 $totalPicked = array_sum(array_map($outstanding, $toVerify));
 $totalPacked = array_sum(array_map($packedNow, $toVerify));
@@ -44,20 +53,29 @@ $packerName = trim(($order['packed_first'] ?? '') . ' ' . ($order['packed_last']
             Shipping Queue
         </a>
         <h1 class="page-title" style="margin:.25rem 0 0">
-            Packing SO #<?= e($order['so_number']) ?>
+            <?= $pallet ? 'Loading SO #' : 'Packing SO #' ?><?= e($order['so_number']) ?>
             <span style="font-weight:400;color:#6b7280"> — <?= e($order['company_name']) ?></span>
         </h1>
         <p class="page-subtitle" style="margin:.3rem 0 0">
-            Scan each item as you pack it. The count is in the unit each line is sold
-            in — a case counts as one, however many boxes those cases end up in — and the
-            box breakdown under each line says what to build. This checks the pick — not
-            the order — so a
-            short pick is not an error here.
+            <?php if ($pallet): ?>
+                Scan each item as you put it on the pallet. There is no separate pick on
+                freight — what you scan here is what was picked, what shipped and what gets
+                invoiced. The count is in the unit each line is sold in: a case counts as
+                one, however many drums or boxes are in it. This checks the pallet against
+                the <strong>order</strong>, so anything that is not on the order will be
+                refused, and anything you cannot load you simply leave unscanned.
+            <?php else: ?>
+                Scan each item as you pack it. The count is in the unit each line is sold
+                in — a case counts as one, however many boxes those cases end up in — and the
+                box breakdown under each line says what to build. This checks the pick — not
+                the order — so a
+                short pick is not an error here.
+            <?php endif; ?>
         </p>
     </div>
 </div>
 
-<?php if ($order['pick_status'] === 'not_started'): ?>
+<?php if (!$pallet && $order['pick_status'] === 'not_started'): ?>
     <div class="alert" style="background:#fffbeb;border:1px solid #fcd34d;color:#92400e;padding:.9rem 1.1rem;margin-bottom:1.25rem">
         Nothing has been picked on this order yet, so there is nothing to verify.
         <a href="/shipping/<?= (int)$order['id'] ?>/pick" style="color:#92400e;font-weight:600">Pick it first</a>.
@@ -67,7 +85,7 @@ $packerName = trim(($order['packed_first'] ?? '') . ' ' . ($order['packed_last']
 <!-- Scan box -->
 <div class="card" style="padding:1.25rem;margin-bottom:1.25rem;background:#f8fafc">
     <label for="scanInput" style="display:block;font-size:.8rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#6b7280;margin-bottom:.5rem">
-        Scan each item as you pack it
+        <?= $pallet ? 'Scan each item as you put it on the pallet' : 'Scan each item as you pack it' ?>
     </label>
     <input type="text" id="scanInput" autocomplete="off" autocapitalize="off" autocorrect="off"
            placeholder="Scan a barcode, or type a SKU and press Enter"
@@ -80,16 +98,22 @@ $packerName = trim(($order['packed_first'] ?? '') . ' ' . ($order['packed_last']
         Anything not on this order will be refused — that is the point. Scanning a case
         barcode counts the whole case.
         <br>
-        <strong>Picked and Packed count what the line is sold in</strong> — cases, pails,
-        gallons — not boxes. Three cases is still three here, however many boxes they go
-        into; the box breakdown is under the item.
+        <?php if ($pallet): ?>
+            <strong>Ordered and Loaded count what the line is sold in</strong> — cases,
+            pails, drums — not boxes. Three cases is still three here, however they are
+            stacked.
+        <?php else: ?>
+            <strong>Picked and Packed count what the line is sold in</strong> — cases, pails,
+            gallons — not boxes. Three cases is still three here, however many boxes they go
+            into; the box breakdown is under the item.
+        <?php endif; ?>
     </div>
 </div>
 
 <!-- Progress -->
 <div style="margin-bottom:1rem">
     <div style="display:flex;justify-content:space-between;font-size:.85rem;color:#6b7280;margin-bottom:.35rem">
-        <span id="progressText"><?= $qty($totalPacked) ?> of <?= $qty($totalPicked) ?> packed</span>
+        <span id="progressText"><?= $qty($totalPacked) ?> of <?= $qty($totalPicked) ?> <?= $pallet ? 'loaded' : 'packed' ?></span>
         <span id="progressPct"><?= $pct ?>%</span>
     </div>
     <div style="height:10px;background:#e5e7eb;border-radius:5px;overflow:hidden">
@@ -100,21 +124,31 @@ $packerName = trim(($order['packed_first'] ?? '') . ' ' . ($order['packed_last']
 <?php if ($allMatch): ?>
     <?php $wasScanned = ($order['pack_status'] ?? '') === 'verified'; ?>
     <div style="background:#f0fdf4;border:1px solid #bbf7d0;color:#166534;border-radius:8px;padding:1rem 1.1rem;margin-bottom:1.25rem">
-        <strong>✓ The box matches the pick.</strong> Ready to seal and ship.
+        <strong>✓ <?= $pallet ? 'The pallet matches the order.' : 'The box matches the pick.' ?></strong>
+        <?= $pallet ? 'Ready to wrap and label with the BOL.' : 'Ready to seal and ship.' ?>
         <div style="font-size:.85rem;margin-top:.3rem">
             <?php /* Say which of the two checks happened, in the words the queue uses
                      for it, so the badge there is not a word nobody can place. */ ?>
             Recorded as <strong><?= $wasScanned ? 'Verified' : 'Confirmed' ?></strong> —
             <?= $wasScanned
-                ? 'every item was scanned into the box.'
+                ? ($pallet ? 'every item was scanned onto the pallet.' : 'every item was scanned into the box.')
                 : 'checked by a person, nothing scanned.' ?>
         </div>
         <div style="font-size:.85rem;margin-top:.3rem">
-            Packed by <?= e($packerName !== '' ? $packerName : 'not recorded') ?>
+            <?= $pallet ? 'Loaded by' : 'Packed by' ?> <?= e($packerName !== '' ? $packerName : 'not recorded') ?>
         </div>
         <div style="text-align:center;margin-top:1rem">
-            <a href="/shipping/<?= (int)$order['id'] ?>/label" class="btn btn--primary"
-               style="padding:.85rem 2rem;font-size:1.1rem">Label &amp; ship</a>
+            <?php if ($pallet): ?>
+                <?php /* No parcel label on a pallet — the carrier is booked outside the
+                         system and the BOL comes from them, so the next step the system
+                         takes is the invoice, back on the queue. Sending him to the label
+                         screen would be a button that leads nowhere he needs to be. */ ?>
+                <a href="/shipping" class="btn btn--primary"
+                   style="padding:.85rem 2rem;font-size:1.1rem">Done — back to the queue</a>
+            <?php else: ?>
+                <a href="/shipping/<?= (int)$order['id'] ?>/label" class="btn btn--primary"
+                   style="padding:.85rem 2rem;font-size:1.1rem">Label &amp; ship</a>
+            <?php endif; ?>
         </div>
     </div>
 <?php elseif (!empty($toVerify)): ?>
@@ -125,14 +159,18 @@ $packerName = trim(($order['packed_first'] ?? '') . ' ' . ($order['packed_last']
                 padding:1rem 1.1rem;margin-bottom:1.25rem;display:flex;gap:1rem;
                 align-items:center;justify-content:space-between;flex-wrap:wrap">
         <div style="font-size:.9rem">
-            <strong>Scan each item as you pack it</strong>, or confirm the whole order at
+            <strong><?= $pallet
+                ? 'Scan each item as you put it on the pallet'
+                : 'Scan each item as you pack it' ?></strong>, or confirm the whole order at
             once if nothing will scan. Either way this order is not finished until one
             of those happens.
         </div>
         <form method="POST" action="/shipping/<?= (int)$order['id'] ?>/pack/confirm" style="margin:0">
             <?= csrf_field() ?>
             <button type="submit" class="btn btn--secondary" style="white-space:nowrap"
-                    onclick="return confirm('Confirm the whole order is packed as picked, without scanning?')">
+                    onclick="return confirm(<?= $pallet
+                        ? "'Confirm the whole order went on the pallet, without scanning?'"
+                        : "'Confirm the whole order is packed as picked, without scanning?'" ?>)">
                 Confirm without scanning
             </button>
         </form>
@@ -145,15 +183,15 @@ $packerName = trim(($order['packed_first'] ?? '') . ' ' . ($order['packed_last']
         <thead>
             <tr>
                 <th style="<?= $head ?>">Item</th>
-                <th style="<?= $head ?>;text-align:right">Picked</th>
-                <th style="<?= $head ?>;text-align:right">Packed</th>
+                <th style="<?= $head ?>;text-align:right"><?= $pallet ? 'Ordered' : 'Picked' ?></th>
+                <th style="<?= $head ?>;text-align:right"><?= $pallet ? 'Loaded' : 'Packed' ?></th>
                 <th style="<?= $head ?>"></th>
             </tr>
         </thead>
         <tbody>
         <?php if (empty($toVerify)): ?>
             <tr><td colspan="4" style="padding:2rem;text-align:center;color:#9ca3af">
-                Nothing picked on this order.
+                <?= $pallet ? 'Nothing left to load on this order.' : 'Nothing picked on this order.' ?>
             </td></tr>
         <?php else: ?>
             <?php foreach ($toVerify as $l):
@@ -225,15 +263,19 @@ $packerName = trim(($order['packed_first'] ?? '') . ' ' . ($order['packed_last']
                 Not scanning this one?
             </div>
             <p style="margin:0;font-size:.9rem;color:#6b7280">
-                Confirms every line as packed exactly as picked. Recorded as
-                <strong>confirmed by you</strong>, not as scan-verified — so a box a person
-                checked and a box a scanner read stay tellable apart afterwards.
+                <?= $pallet
+                    ? 'Confirms the whole order went onto the pallet.'
+                    : 'Confirms every line as packed exactly as picked.' ?> Recorded as
+                <strong>confirmed by you</strong>, not as scan-verified — so a load a person
+                checked and a load a scanner read stay tellable apart afterwards.
             </p>
         </div>
         <form method="POST" action="/shipping/<?= (int)$order['id'] ?>/pack/confirm" style="flex-shrink:0">
             <?= csrf_field() ?>
             <button type="submit" class="btn btn--secondary" style="padding:.7rem 1.3rem;font-size:1rem"
-                    onclick="return confirm('Confirm the whole order is packed as picked, without scanning?')">
+                    onclick="return confirm(<?= $pallet
+                        ? "'Confirm the whole order went on the pallet, without scanning?'"
+                        : "'Confirm the whole order is packed as picked, without scanning?'" ?>)">
                 Confirm without scanning
             </button>
         </form>

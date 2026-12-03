@@ -290,7 +290,11 @@ if ($activeTab === 'all') {
                                     'The box did not match the pick and somebody recorded why.'],
                             ][$packState] ?? null;
                             ?>
-                            <?php if ($pickBadge): ?>
+                            <?php /* On a pallet the pick and the pack are the same act,
+                                     so two badges for it would be the screen agreeing
+                                     with itself. The pack badge is the one that says
+                                     whether it was scanned. */ ?>
+                            <?php if ($pickBadge && !\App\Services\ShipMode::isPallet($o['ship_mode'] ?? null)): ?>
                                 <span class="queue-tag" title="<?= e($pickBadge[4]) ?>"
                                       style="font-size:.75rem;padding:.25rem .55rem;border-radius:4px;margin-right:.4rem;cursor:help;
                                              background:<?= $pickBadge[0] ?>;border:1px solid <?= $pickBadge[1] ?>;color:<?= $pickBadge[2] ?>">
@@ -340,6 +344,24 @@ if ($activeTab === 'all') {
                             $needsPick = in_array($pickState, ['not_started', 'in_progress'], true);
                             $needsPack = !$needsPick && !$packedOk;
 
+                            /*
+                             * A pallet is one job, so it gets one button.
+                             *
+                             * Chip, 3 Dec 2026: "For Freight, we don't need a pick area
+                             * because he just loads the pallet, wraps it and puts the BOL
+                             * info on it. He would just scan what he's putting on the
+                             * pallet(s)."
+                             *
+                             * There is no bench between the rack and the pallet for
+                             * anything to go wrong on, and no second person to catch it,
+                             * so a Pick button followed by a Pack button asked the same
+                             * man to count the same drums twice and agree with himself.
+                             * On these rows the scan is the pick: Load pallet goes to the
+                             * same scan screen, which counts towards the ORDER.
+                             */
+                            $palletRow = \App\Services\ShipMode::isPallet($o['ship_mode'] ?? null);
+                            $needsLoad = !$packedOk;
+
                             $lead  = 'font-size:.8rem;padding:.3rem .7rem;border-radius:5px;text-decoration:none;'
                                    . 'margin-right:.4rem;display:inline-block;border:1px solid #0A3D91;'
                                    . 'color:#fff;background:#0A3D91';
@@ -356,7 +378,7 @@ if ($activeTab === 'all') {
                              * takes; the carrier is booked outside it.
                              */
                             $parcelRow  = (($o['ship_mode'] ?? '') === 'parcel') || ($o['ship_mode'] ?? '') === '';
-                            $readyToGo  = !$needsPick && !$needsPack;
+                            $readyToGo  = $palletRow ? !$needsLoad : (!$needsPick && !$needsPack);
                             $leadInvoice = $readyToGo && !$parcelRow;
                             ?>
                             <?php $rowBlock = $blocked[(int)$o['id']] ?? null; ?>
@@ -374,12 +396,27 @@ if ($activeTab === 'all') {
                                     Ask the customer first
                                 </a>
                                 <span class="queue-tag-why"><?= e($rowBlock) ?></span>
+                                <?php if (!$palletRow): ?>
+                                    <?php /* A parcel order can still be packed while the
+                                             shortage is unanswered — it is already picked
+                                             and on a bench. A pallet has not been touched
+                                             yet, and loading it is the thing being
+                                             refused, so it gets no button. */ ?>
+                                    <a href="/shipping/<?= (int)$o['id'] ?>/pack"
+                                       style="<?= $needsPack ? $lead : $quiet ?>">Pack</a>
+                                <?php endif; ?>
+                            <?php elseif ($palletRow): ?>
+                                <?php /* One button, and it says what he is about to do
+                                         rather than which database column it writes. */ ?>
+                                <a href="/shipping/<?= (int)$o['id'] ?>/pack"
+                                   title="Scan each item onto the pallet — no separate pick on freight"
+                                   style="<?= $needsLoad ? $lead : $quiet ?>">Load pallet</a>
                             <?php else: ?>
                             <a href="/shipping/<?= (int)$o['id'] ?>/pick"
                                style="<?= $needsPick ? $lead : $quiet ?>">Pick</a>
-                            <?php endif; ?>
                             <a href="/shipping/<?= (int)$o['id'] ?>/pack"
                                style="<?= $needsPack ? $lead : $quiet ?>">Pack</a>
+                            <?php endif; ?>
                             <?php
                             /*
                              * The row's own next step, not a link to a list.
