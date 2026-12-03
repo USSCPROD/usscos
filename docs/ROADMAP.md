@@ -216,6 +216,12 @@ records exist but only 4,156 have ever ordered.
 6. **Digital Job Binder** — expand the sales order into a full job record: artwork with
    revision history, production notes, QA checklist, shop-floor photos, shipping
    documents. Everything about a job in one place, retrievable years later.
+   > **Mostly built, and trimmed by use, 2026-12-03.** Artwork with revisions and an
+   > approval trail, documents, and the binder on quotes as well as orders — a proof
+   > usually arrives before anybody has accepted anything, and it moves onto the order on
+   > conversion. Production notes and the QA checklist came out: USSC keeps neither.
+   > Next, if it is wanted: **online proof approval**, so the customer approves by link
+   > instead of by phone — designed in [PROOF_APPROVAL.md](PROOF_APPROVAL.md), not built.
 7. **Security hardening** — 2FA and login lockout. ~~Audit log~~ done 2026-11-24.
    > CSRF is now enforced (2026-08). The middleware existed but was applied to no route;
    > 36 POST forms were missing tokens and have been fixed. `/api/*` and `/webhook/*`
