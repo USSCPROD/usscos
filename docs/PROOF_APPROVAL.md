@@ -185,8 +185,20 @@ Phase 1 is roughly a day. Do not build phase 3 before phase 1 has been used on r
 
 ## Open questions for USSC
 
-1. **Who gets told when a proof comes back approved** — the rep on the quote, Hannah, or
-   both? A notification nobody owns is a notification nobody reads.
+> One of four answered so far.
+
+1. ~~**Who gets told when a proof comes back approved?**~~ **Answered, Chip, 3 Dec 2026:**
+   *"Approval will go to whomever wrote the quote the file is attached to."*
+
+   That is `quotes.created_by`, **not** `quotes.rep_id` — the same distinction as
+   *processed by* versus *sales credit* on an order. Who keyed the quote is not
+   necessarily who earns on it. Checked against the real data: of 21 quotes, 4 have no
+   `rep_id` at all and on 2 the credited rep is somebody other than the person who wrote
+   it. `created_by` is NOT NULL and always right for this, so the notification always has
+   an owner.
+
+   Still open, and small: **when the credited rep is a different person, should they be
+   copied?** Default assumed here is no — one name, one owner, no shared inbox effect.
 2. **Does a rejected proof need a reason?** Recommended yes, and required, for the same
    reason a failed QA check needed one: a rejection with no reason teaches nobody
    anything and generates a phone call to find out.
