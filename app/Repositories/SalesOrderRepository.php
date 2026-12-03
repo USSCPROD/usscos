@@ -1341,6 +1341,24 @@ class SalesOrderRepository
         return $status;
     }
 
+    /**
+     * How this order ships, or null when nobody has said yet.
+     *
+     * One lookup in one place. The bench rules hang off this, and a second copy of the
+     * join is a second thing that can be joined to the wrong column.
+     */
+    public function shipModeOf(int $salesOrderId): ?string
+    {
+        $row = Database::selectOne(
+            'SELECT sv.ship_mode FROM sales_orders so
+          LEFT JOIN ship_via sv ON sv.id = so.ship_via_id
+              WHERE so.id = ?',
+            [$salesOrderId]
+        );
+
+        return $row === false ? null : ($row['ship_mode'] ?? null);
+    }
+
     public function setPacked(int $lineId, float $qty, ?string $note = null): void
     {
         $stmt = $this->pdo->prepare(
@@ -1365,18 +1383,32 @@ class SalesOrderRepository
     {
         $lines = $this->getPickLines($salesOrderId);
 
+        /*
+         * On a pallet this is measured against the ORDER, and it has to be.
+         *
+         * The scan is the pick on a freight order, so qty_packed and qty_picked are
+         * written together and are equal by construction — comparing them asks whether
+         * the screen agrees with itself, which it always does. A pallet with four of ten
+         * drums on it came back 'verified', and the queue showed it finished and ready to
+         * invoice with six drums still on the rack.
+         *
+         * Derived here rather than passed in, so no caller can forget it.
+         */
+        $pallet = \App\Services\ShipMode::isPallet($this->shipModeOf($salesOrderId));
+
         $anyPacked = false;
         $allMatch  = true;
         $anyPicked = false;
 
         foreach ($lines as $l) {
-            $picked = (float)$l['qty_picked'];
-            $packed = (float)$l['qty_packed'];
+            $packed   = (float)$l['qty_packed'];
+            $picked   = (float)$l['qty_picked'];
+            $expected = $pallet ? (float)$l['qty_ordered'] : $picked;
 
             if ($packed > 0) { $anyPacked = true; }
             if ($picked > 0) { $anyPicked = true; }
 
-            if (abs($packed - $picked) > 0.0001) { $allMatch = false; }
+            if (abs($packed - $expected) > 0.0001) { $allMatch = false; }
         }
 
         $status = match (true) {
