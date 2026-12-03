@@ -208,4 +208,54 @@ $counter = new LedgerStub();
 (new App\Services\StockService($counter))->shipForInvoice(902, null, [['product_id' => 1, 'qty' => 2]], []);
 $check($counter->offShelf(1) === 2.0, 'a counter sale with no sales order deducts normally');
 
+// ---------------------------------------------------------------------------
+// A collection nobody came for
+// ---------------------------------------------------------------------------
+
+/*
+ * Chip, 3 Dec 2026: "what happens if a CPU order gets cancelled. How do they scan
+ * products back in stock?" They do not: the goods left the rack because this service
+ * moved them, so this service knows exactly what to put back. The failure it guards
+ * against is the quiet one — a cancelled order leaving stock deducted for ever, with
+ * every screen looking right.
+ */
+$cpu  = new LedgerStub();
+$desk = new App\Services\StockService($cpu);
+
+$desk->syncOrderLoaded(70, $pallet(6), ['reference_num' => 'SO70']);
+$check($cpu->offShelf(1) === 6.0, 'pulling six to the collection area takes six off the shelf');
+
+$returned = $desk->releaseOrderLoaded(70, ['reference_num' => 'SO70']);
+
+$check($cpu->offShelf(1) === 0.0, 'cancelling the collection puts all six back');
+$check(($returned[1] ?? 0.0) === 6.0, 'and says what it put back, so somebody can carry it');
+$check(!isset($returned[99]), 'a freight charge is not something to carry back to the rack');
+$check(
+    str_starts_with(end($cpu->log), 'restore 1 x6'),
+    'it goes back as a restore against the order, not as a fresh receipt from nowhere'
+);
+
+// Called twice — a double-click, or a cancel saved again. It must not invent stock.
+$again = $desk->releaseOrderLoaded(70, ['reference_num' => 'SO70']);
+$check($cpu->offShelf(1) === 0.0, 'cancelling it twice does not put the goods back twice');
+$check($again === [], 'and the second time there is nothing to carry back');
+
+/*
+ * Part-shipped, then cancelled. Four went out last week and two are still here: only
+ * the two are ours to put back, and the four are a credit memo's business.
+ */
+$part = new LedgerStub();
+$mix  = new App\Services\StockService($part);
+
+$mix->syncOrderLoaded(71, $pallet(6), ['reference_num' => 'SO71']);
+$mix->shipForInvoice(910, 71, $pallet(4), ['reference_num' => 'SO71']);
+$check($part->offShelf(1) === 4.0, 'invoicing four of the six leaves four gone');
+
+$mix->syncOrderLoaded(71, $pallet(2), ['reference_num' => 'SO71']);  // the rest, pulled again
+$check($part->offShelf(1) === 6.0, 'pulling the other two takes them too');
+
+$left = $mix->releaseOrderLoaded(71, ['reference_num' => 'SO71']);
+$check($part->offShelf(1) === 4.0, 'cancelling the rest returns only the two still here');
+$check(($left[1] ?? 0.0) === 2.0, 'the four already with the customer are not touched');
+
 echo "\nPalletStockTest: all good.\n";

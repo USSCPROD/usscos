@@ -194,11 +194,34 @@ class SalesOrderController extends Controller
     public function update(Request $request, Response $response, string $id = '0'): Response
     {
         try {
-            $this->service->update((int)$id, $_POST);
+            $returned = $this->service->update((int)$id, $_POST);
         } catch (\PDOException $e) { throw $e;
         } catch (\RuntimeException $e) {
             Session::flash('error',$e->getMessage());
             return $response->redirect('/sales-orders/'.(int)$id);
+        }
+
+        if ($returned !== []) {
+            /*
+             * Cancelled with goods already pulled.
+             *
+             * The stock is back in the count the moment the cancel saves — the system
+             * made those movements and knows exactly what to reverse, so nothing needs
+             * scanning back in. What it cannot do is carry the jugs, so it says what is
+             * standing in the collection area waiting to go back on the rack.
+             */
+            $what = implode(', ', array_map(
+                static fn (array $r): string
+                    => rtrim(rtrim(number_format($r['qty'], 2), '0'), '.') . ' x ' . $r['name'],
+                array_slice($returned, 0, 4)
+            ));
+
+            Session::flash('success', 'Cancelled, and ' . count($returned) . ' line'
+                . (count($returned) === 1 ? '' : 's') . ' put back in stock: ' . $what
+                . (count($returned) > 4 ? ' and more' : '')
+                . '. Carry it back to the rack — the count already says it is there.');
+
+            return $response->redirect('/sales-orders/' . (int)$id);
         }
 
         if (($_POST['so_action'] ?? '') === 'submit') {

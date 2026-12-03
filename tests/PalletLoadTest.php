@@ -261,4 +261,42 @@ $check($coll['collected_by_name'] === 'Dale (driver)', 'whoever the customer sen
 $check(!empty($coll['collected_at']), 'and when they took it');
 $check((int)$coll['collected_served_by'] === 7, 'and which of ours handed it over');
 
+// ---------------------------------------------------------------------------
+// Cancelled, or simply never collected: undoing the pull
+// ---------------------------------------------------------------------------
+
+// Line 4 is the CPU order: six ordered, six pulled, nothing shipped.
+$cleared = $repo->clearPull(3);
+
+$check(count($cleared) === 1, 'one line had goods standing in the collection area');
+$check((float)$cleared[0]['qty'] === 6.0, 'and it says all six, so somebody knows what to carry back');
+
+$row = $pdo->query('SELECT qty_picked, qty_packed FROM sales_order_line_items WHERE id = 4')->fetch();
+$check(
+    (float)$row['qty_picked'] === 0.0 && (float)$row['qty_packed'] === 0.0,
+    'the order stops claiming goods it is not going to send'
+);
+
+$so = $pdo->query('SELECT pick_status, pack_status, packed_at FROM sales_orders WHERE id = 3')->fetch();
+$check($so['pick_status'] === 'not_started' && $so['pack_status'] === 'not_started', 'and it is back on the bench, unpulled');
+$check($so['packed_at'] === null, 'with the waiting clock cleared, so the queue stops chasing it');
+
+$check($repo->clearPull(3) === [], 'clearing a pull twice gives up nothing the second time');
+
+/*
+ * Part-shipped. Four are with the customer and two were pulled for the rest: undoing
+ * the pull must come back to four, not to zero — the four are a credit memo's business
+ * and zeroing them here would erase an invoice's reason to exist.
+ */
+$pdo->exec('UPDATE sales_order_line_items SET qty_ordered = 6, qty_shipped = 4, qty_picked = 6, qty_packed = 6 WHERE id = 4');
+
+$part = $repo->clearPull(3);
+$check((float)$part[0]['qty'] === 2.0, 'only the two still here are put back');
+
+$row = $pdo->query('SELECT qty_picked, qty_packed FROM sales_order_line_items WHERE id = 4')->fetch();
+$check(
+    (float)$row['qty_picked'] === 4.0 && (float)$row['qty_packed'] === 4.0,
+    'and the line falls back to what shipped, never below it'
+);
+
 echo "\nPalletLoadTest: all good.\n";

@@ -178,6 +178,35 @@ $coPaid = $coDue <= 0.005;
         <?php endif; ?>
     </div>
 
+    <?php if (empty($collected) && !empty($lines)): ?>
+        <?php
+        $coPulledAny = 0.0;
+
+        foreach ($lines as $li) {
+            $coPulledAny += max(0.0, (float)$li['qty_packed'] - (float)($li['qty_shipped'] ?? 0));
+        }
+        ?>
+        <?php if ($coPulledAny > 0.0001): ?>
+            <?php /* The other ending. They cancelled on the phone, or simply never came
+                     — and the goods are standing here counted as gone. Nothing gets
+                     scanned back in: the system made those movements and reverses them
+                     itself. */ ?>
+            <div style="margin-top:1rem;padding:0 .25rem">
+                <form method="POST" action="/shipping/<?= (int)$order['id'] ?>/unpull">
+                    <?= csrf_field() ?>
+                    <button type="submit" class="btn btn--secondary btn--sm"
+                            onclick="return confirm('Put this order back on the rack? The stock goes straight back into the count — nothing to scan.')">
+                        Not collecting — put it back
+                    </button>
+                    <p style="margin:.45rem 0 0;font-size:.8rem;color:#6b7280">
+                        Returns it to stock and clears the pull. The order stays open, so
+                        it can be pulled again when they do come. Nothing to scan back in.
+                    </p>
+                </form>
+            </div>
+        <?php endif; ?>
+    <?php endif; ?>
+
     <div style="margin-top:1rem;font-size:.85rem;color:#6b7280;padding:0 .25rem">
         <div><strong>Order total</strong> <?= e(money((float)($order['total_amount'] ?? 0))) ?></div>
         <div style="margin-top:.2rem">

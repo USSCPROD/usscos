@@ -866,6 +866,60 @@ class ShippingController extends Controller
     }
 
     /**
+     * Put a pull back on the rack.
+     *
+     * The other end of a collection that is not happening: the customer has not come,
+     * or has cancelled over the phone, and the goods are standing outside Hannah\'s
+     * office counted as gone. The order itself may still be perfectly alive — they are
+     * coming next week — so this is deliberately not a cancel.
+     *
+     * Nothing is scanned back in. The system made the movements when the goods were
+     * pulled and knows exactly what to reverse; asking somebody to scan their way back
+     * to a number it already holds is a chance to get it wrong, not a check.
+     */
+    public function unpull(Request $request, Response $response, string $id = '0'): Response
+    {
+        $soId  = (int)$id;
+        $order = $this->repo->findWithDetails($soId);
+
+        if (!$order) {
+            return $this->view('errors.404', ['title' => 'Not Found'], 404);
+        }
+
+        if (!empty($order['collected_at'])) {
+            Session::flash('error', 'That order has already been collected — it is with the customer.');
+
+            return $response->redirect('/shipping/' . $soId . '/collect');
+        }
+
+        $returned = $this->repo->clearPull($soId);
+
+        if ($returned === []) {
+            Session::flash('error', 'Nothing is pulled on that order.');
+
+            return $response->redirect('/shipping/' . $soId . '/collect');
+        }
+
+        (new \App\Services\StockService())->releaseOrderLoaded($soId, [
+            'reference_num' => 'SO' . ($order['so_number'] ?? $soId),
+            'notes'         => 'Pull returned to stock',
+            'user_id'       => \App\Core\Auth::id(),
+        ]);
+
+        $what = implode(', ', array_map(
+            static fn (array $r): string
+                => rtrim(rtrim(number_format($r['qty'], 2), '0'), '.') . ' x ' . $r['name'],
+            array_slice($returned, 0, 4)
+        ));
+
+        Session::flash('success', 'Back in stock: ' . $what . (count($returned) > 4 ? ' and more' : '')
+            . '. Put it back on the rack — the count already says it is there. The order is '
+            . 'still open and can be pulled again.');
+
+        return $response->redirect('/shipping');
+    }
+
+    /**
      * Hand it over: invoice what was pulled, record who took it, open the receipt.
      *
      * All of it or none of it. A collection that invoiced and then failed to record who

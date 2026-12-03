@@ -1532,6 +1532,58 @@ class SalesOrderRepository
     }
 
     /**
+     * Undo a pull: the goods are not going anywhere, so the order stops claiming them.
+     *
+     * Only what has not shipped. A line that has already gone out is the customer's and
+     * a credit memo's business, not an edit's — zeroing it here would leave stock
+     * deducted and revenue booked with nothing recording why.
+     *
+     * Returns what it gave up so the screen can say what to carry back to the rack.
+     *
+     * @return list<array{product_id:int|null, name:string, qty:float}>
+     */
+    public function clearPull(int $salesOrderId): array
+    {
+        $returned = [];
+
+        foreach ($this->getPickLines($salesOrderId) as $line) {
+            $held = max((float)$line['qty_picked'], (float)$line['qty_packed'])
+                  - (float)($line['qty_shipped'] ?? 0);
+
+            if ($held <= 0.0001) {
+                continue;
+            }
+
+            $returned[] = [
+                'product_id' => $line['product_id'] !== null ? (int)$line['product_id'] : null,
+                'name'       => (string)($line['product_name'] ?? $line['description'] ?? 'Item'),
+                'qty'        => $held,
+            ];
+
+            // Back to what has actually shipped, which on a cancelled order is usually
+            // nothing. Not to zero: a part-shipped order keeps its history.
+            $this->pdo->prepare(
+                "UPDATE sales_order_line_items
+                 SET qty_picked = COALESCE(qty_shipped, 0),
+                     qty_packed = COALESCE(qty_shipped, 0)
+                 WHERE id = ?"
+            )->execute([(int)$line['id']]);
+        }
+
+        if ($returned !== []) {
+            $this->pdo->prepare(
+                "UPDATE sales_orders
+                 SET pick_status = 'not_started', pack_status = 'not_started',
+                     picked_by = NULL, picked_at = NULL,
+                     packed_by = NULL, packed_at = NULL
+                 WHERE id = ?"
+            )->execute([$salesOrderId]);
+        }
+
+        return $returned;
+    }
+
+    /**
      * Who walked out with it, and when.
      *
      * A shipment has a carrier and a tracking number behind it. A collection has

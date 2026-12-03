@@ -230,7 +230,12 @@ class SalesOrderService
         ];
     }
 
-    public function update(int $id, array $post): void
+    /**
+     * @return list<array{product_id:int|null, name:string, qty:float}> goods a cancel
+     *         just handed back to stock, for the screen to say out loud. Empty on an
+     *         ordinary edit.
+     */
+    public function update(int $id, array $post): array
     {
         $pdo = Database::connection();
         $pdo->beginTransaction();
@@ -238,15 +243,17 @@ class SalesOrderService
             if (\App\Repositories\FulfillmentRepository::installed()) {
                 (new \App\Repositories\FulfillmentRepository())->order($id,true);
             }
-            $this->updateWithin($id, $post);
+            $returned = $this->updateWithin($id, $post);
             $pdo->commit();
+
+            return $returned;
         } catch (\Throwable $e) {
             if ($pdo->inTransaction()) { $pdo->rollBack(); }
             throw $e;
         }
     }
 
-    private function updateWithin(int $id, array $post): void
+    private function updateWithin(int $id, array $post): array
     {
         if (\App\Repositories\FulfillmentRepository::orderIsManaged($id)) {
             throw new \RuntimeException('This order has fulfillment allocations. Do not replace or delete its lines; reconcile its fulfillments first.');
@@ -257,15 +264,45 @@ class SalesOrderService
         $lines  = $this->parseLines($post);
         $totals = $this->calcTotals($lines, (float)($post['tax_rate_pct'] ?? 0));
 
+        /*
+         * Cancelling an order that has already been pulled.
+         *
+         * On freight and CPU the goods leave the rack when they are scanned, not when
+         * they are invoiced — so a collection pulled on Monday and cancelled on Friday
+         * has real stock deducted against it. Flipping the status alone would leave the
+         * count short by whatever is standing outside Hannah's office, with nothing on
+         * any screen saying so.
+         *
+         * Done before the lines are replaced, because the pulled quantities are what
+         * says how much to put back.
+         */
+        $newStatus = match ($post['so_action'] ?? '') {
+            'submit' => 'confirmed',
+            'draft'  => 'draft',
+            default  => (string)($post['status'] ?? $so['status']),
+        };
+
+        $returned = [];
+
+        if ($newStatus === 'cancelled' && ($so['status'] ?? '') !== 'cancelled') {
+            $returned = $this->repo->clearPull($id);
+
+            // The ledger, not the line quantities, is what the shelf count reads.
+            (new \App\Services\StockService())->releaseOrderLoaded($id, [
+                'reference_num' => 'SO' . ($so['so_number'] ?? $id),
+                'notes'         => 'Order cancelled — returned to stock',
+                'user_id'       => \App\Core\Auth::id(),
+            ]);
+        }
+
         $this->repo->update($id, [
             // The buttons win when they were used; the status list is still there for
             // the corrections it is actually for — cancelling, or putting a shipped
             // order back.
-            ':status'             => match ($post['so_action'] ?? '') {
-                'submit' => 'confirmed',
-                'draft'  => 'draft',
-                default  => $post['status'],
-            },
+            // Worked out once, above, because the cancel handling has to act on the
+            // same answer this is written from. Two readings of one dropdown is how a
+            // status gets saved that nothing else believed in.
+            ':status'             => $newStatus,
             ':created_by'         => ($post['processed_by_id'] ?? '') !== '' ? (int)$post['processed_by_id'] : ($so['created_by'] ?? null),
             ':order_date'         => $post['order_date'],
             ':requested_ship_date'=> ($post['requested_ship_date'] ?? '') ?: null,
@@ -306,6 +343,8 @@ class SalesOrderService
         ]);
 
         $this->repo->replaceLineItems($id, $lines);
+
+        return $returned;
     }
 
     public function delete(int $id): void

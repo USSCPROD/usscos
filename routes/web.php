@@ -274,6 +274,7 @@ Router::group(['middleware' => ['auth', 'company', 'internal', 'warehouse', 'csr
     // The CPU counter: what is waiting, what is owed, who is taking it, one button.
     Router::get('/shipping/{id}/collect',  [ShippingController::class, 'collect'])->name('shipping.collect');
     Router::post('/shipping/{id}/collect', [ShippingController::class, 'collectOrder'])->name('shipping.collect.go');
+    Router::post('/shipping/{id}/unpull',  [ShippingController::class, 'unpull'])->name('shipping.unpull');
 
     // Receiving — where stock first enters USSCOS
     Router::get('/receiving',         [ReceivingController::class, 'index'])->name('receiving');

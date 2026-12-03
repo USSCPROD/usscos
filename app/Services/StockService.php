@@ -83,6 +83,41 @@ class StockService
         $this->syncInvoice($invoiceId, $lines, $meta);
     }
 
+    /**
+     * Put back everything an order took off the shelf but never shipped.
+     *
+     * A cancelled collection is the case this exists for. On freight and CPU the goods
+     * leave the rack at the scan, long before any invoice — so an order that is pulled
+     * and then cancelled has real stock deducted against it and nothing left to correct
+     * it with. The count would simply be wrong, quietly, until somebody counted.
+     *
+     * Nothing is "scanned back in": the system knows exactly what it took, because it
+     * made the movements itself, and asking a man to scan his way back to a number the
+     * system already has is a chance to get it wrong rather than a check.
+     *
+     * What it cannot know is whether the jugs have physically been carried back to the
+     * rack. That is why this returns what it put back — so the screen can say what to go
+     * and fetch.
+     *
+     * @return array<int, float> product id => quantity returned to stock
+     */
+    public function releaseOrderLoaded(int $salesOrderId, array $meta = []): array
+    {
+        $out = [];
+
+        foreach ($this->stock->netMovedFor('sales_order', $salesOrderId) as $productId => $net) {
+            if ($net < -0.0001) {
+                $out[(int)$productId] = -$net;    // net is negative: it went out
+            }
+        }
+
+        // Syncing against nothing: the same netting path as every other correction,
+        // rather than a second way of moving stock that could drift from it.
+        $this->syncOrderLoaded($salesOrderId, [], $meta);
+
+        return $out;
+    }
+
     /** The shared body of the two above. One rule, two things it can be referenced to. */
     private function syncAgainst(string $referenceType, int $referenceId, array $lines, array $meta = []): void
     {
