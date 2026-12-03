@@ -106,6 +106,92 @@ what anyone had *done*.
 > after the fact; the dashboard feed printed every description twice, linked every reference
 > to `#`, and its "View all activity" pointed at a route that has never existed.
 
+### Fulfillment, the job binder and proof approval — 3 December 2026
+
+One day's work, in two halves. The morning was the shop floor: what a scan is actually
+allowed to mean. The afternoon was paperwork: where a file lives, who can see it, and
+how a customer says yes to a drawing.
+
+**The shop floor**
+
+- [x] **The pallet scan moves the stock.** On freight and customer pick-up there is no
+      pick area — the scan *is* the pick, so `qty_picked` and `qty_packed` are written
+      together and pack status is judged against `qty_ordered`, never against picked,
+      which was tautological and always true. The movement is made against the sales
+      order and reassigned to the invoice when one is raised.
+      > **This had never once worked.** `inventory_transactions.reference_type` had no
+      > `sales_order` value and MySQL runs STRICT_TRANS_TABLES, so every scan since
+      > deploy was refused with "Data truncated" in the log and nothing on screen. Found
+      > by checking foreign keys, not by a test: the tests assert against a ledger stub,
+      > which has no enum. Migration 156.
+- [x] **Cancelling or deleting an order puts the goods back.** Both used to leave stock
+      standing as gone. An order with anything shipped now refuses to be deleted and says
+      to cancel it or raise a credit memo instead.
+- [x] **The customer pick-up counter.** One screen for the moment at Hannah's desk: what
+      is in the collection area, what is owed, who is taking it, and one button that
+      invoices it and opens the receipt to print. Plus **"Not collecting — put it back"**,
+      which returns the stock with nothing to scan. Who collected and when is recorded
+      (migration 155) and prints on the receipt beside the signature line.
+- [x] **The shipping queue chases collections.** An age tag on every pulled pick-up, and
+      a banner naming the ones that have been standing two days or more. Nobody was
+      chasing them, because nothing was.
+- [x] **Payment types: ten, not thirty-two**, with one field instead of terms-and-method.
+
+**The job binder**
+
+- [x] **Drag and drop** on artwork and on the binder's documents, which takes several
+      files at once and names every one it took. Progressive enhancement — the real file
+      input is still what uploads.
+- [x] **Job notes and the QA checklist removed.** Both were built for a shop that mixes
+      to order and inspects before shipping. USSC does neither: *"We don't mix colors. We
+      just sell premade colors that we produce."* QA is conditional rather than deleted,
+      so one check added under Admin brings it back; job notes are gone.
+- [x] **Quotes hold files too.** A proof usually arrives with the enquiry, before anybody
+      has accepted anything — so `job_artwork` and `job_documents` now hang off a quote
+      *or* an order, with a CHECK enforcing exactly one owner (migration 157). On
+      conversion the rows **move** to the order, approval trail intact, and the files
+      themselves stay where they are. The artwork and document sections are shared
+      partials, one copy, used by both pages.
+- [x] **The paperclip.** A Files column saying which jobs have something on them, on the
+      Sales Orders, Invoices and Quotes lists and on the matching tabs of the customer
+      record. An invoice shows its order's files; a quote shows its own, or its converted
+      order's.
+- [x] **A Files tab on the customer**, listing only the jobs with something and naming
+      the files, with **no 50-row cap** — the old stencil job at a customer who orders
+      monthly is exactly the one that falls off a recent-50 list. Built for the question
+      *"they ordered stencils a few years ago and can't remember the size"*.
+
+**Online proof approval — phase 1**
+
+- [x] **The customer approves from a link, with no login.** One link per quote, emailed;
+      they open it on a phone, see the drawing and the quote's prices, download or print
+      it, and either approve it or say what needs changing — a reason being required,
+      because a blank rejection is the phone call this abolishes. Migration 158,
+      `/proof/{token}` outside the staff auth group.
+      - Approving is **not** ordering: the rep still presses Convert. A second click on a
+        link must not become an order nobody placed.
+      - A superseded drawing cannot be approved, checked again at submit rather than
+        trusted from the form. That is the one failure that produces a wrong stencil with
+        a clean-looking approval on it.
+      - What is recorded says only what is known: the address it was sent to, the name
+        they typed, the time, the IP. `decided_by` stays null — nobody at USSC is
+        credited with a decision they did not make.
+      - The answer goes to `quotes.created_by` and nobody else.
+      - The quote page shows the link, whether it has been **opened**, and what came back.
+      Designed and decided in [PROOF_APPROVAL.md](PROOF_APPROVAL.md).
+
+> **Proven end to end on real data, 3 Dec 2026:** a proof emailed to two addresses,
+> opened and approved on a phone, the approval mailed back to the person who wrote the
+> quote, the lead converted to a customer, the quote converted to **SO #90044** — and the
+> approved artwork arriving on that order with its trail intact.
+>
+> **Still open from this work:** DKIM for usscproducts.com, deliberately deferred to the
+> Microsoft 365 build. See [MICROSOFT_365.md](MICROSOFT_365.md).
+>
+> Tests grew from 69 assertions across 4 files to 198 across 8 — four new files today
+> (pallet loading, pallet stock, the quote binder, proof approval), covering the two
+> faults above that no test had caught.
+
 ### Products & data
 - [x] Product page with image gallery and document library (SDS/TDS/flyers)
 - [x] ~100 product fields covering EDI, Amazon, GS1, packaging, compliance, specs
