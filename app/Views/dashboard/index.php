@@ -93,6 +93,31 @@ if ($shows('opp_nag')) {
             </div>
             <?php endif; ?>
 
+            <?php
+            /*
+             * Nothing set is said out loud rather than left as a gap.
+             *
+             * Hiding the card when there is no goal was right - "0% of $0" reads as
+             * failure. But a silent absence is its own problem: a rep cannot tell whether
+             * nobody has set a target or the screen is broken, and correct logic that
+             * says nothing reads as a fault. So the space says which.
+             */
+            if (empty($mine['goal_month']) && empty($mine['goal_year'])): ?>
+            <div class="kpi-card" style="border-style:dashed">
+                <div class="kpi-card__header"><span class="kpi-card__label">Vs goal</span></div>
+                <div class="kpi-card__value" style="font-size:1rem;color:#6b7280;font-weight:600">No target set</div>
+                <div class="kpi-card__meta">
+                    <span class="kpi-card__trend kpi-card__trend--neutral">
+                        <?php if (!\App\Services\AccessScope::isRestricted()): ?>
+                            <a href="/admin/sales-goals" style="color:#0A3D91">Set one</a>
+                        <?php else: ?>
+                            nothing to measure against yet
+                        <?php endif; ?>
+                    </span>
+                </div>
+            </div>
+            <?php endif; ?>
+
             <?php if (!empty($mine['goal_year'])):
                 $gyPct = (float)($mine['goal_year_pct'] ?? 0);
                 /* How far through the year we are, so "62% of target" can be read against
