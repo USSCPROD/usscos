@@ -24,8 +24,19 @@ use App\Services\Totp;
  */
 class TwoFactorController extends Controller
 {
-    public function __construct(private TwoFactor $twoFactor = new TwoFactor())
+    /*
+     * NOT a promoted-property constructor. Controller::__construct() is what sets
+     * $this->request and $this->response, and a constructor here that does not call it
+     * leaves them uninitialised — which surfaces as a 500 on the first view() call and
+     * nowhere earlier.
+     */
+    private TwoFactor $twoFactor;
+
+    public function __construct()
     {
+        parent::__construct();
+
+        $this->twoFactor = new TwoFactor();
     }
 
     public function show(Request $request, Response $response): Response
