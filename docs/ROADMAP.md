@@ -232,9 +232,10 @@ how a customer says yes to a drawing.
 > **Still open from this work:** DKIM for usscproducts.com, deliberately deferred to the
 > Microsoft 365 build. See [MICROSOFT_365.md](MICROSOFT_365.md).
 >
-> Tests grew from 69 assertions across 4 files to 258 across 9 — five new files
-> (pallet loading, pallet stock, the quote binder, proof approval, email events),
-> covering the faults above that no test had caught.
+> Tests grew from 69 assertions across 4 files to 317 across 12 — eight new files
+> (pallet loading, pallet stock, the quote binder, proof approval, email events,
+> mail reachability, the login throttle, two-factor), covering the faults above that
+> no test had caught.
 
 ### Products & data
 - [x] Product page with image gallery and document library (SDS/TDS/flyers)
@@ -358,7 +359,36 @@ records exist but only 4,156 have ever ordered.
    > [EMAIL_EVENTS.md](EMAIL_EVENTS.md). Phase 3 ("Approve and place the order") waits
    > until phase 1 has been used on real jobs. See
    > [PROOF_APPROVAL.md](PROOF_APPROVAL.md).
-7. **Security hardening** — 2FA and login lockout. ~~Audit log~~ done 2026-11-24.
+7. **Security hardening** — ~~2FA~~ ~~login lockout~~ ~~Audit log~~ all done.
+   > **Login lockout, 4 Dec 2026.** `config/auth.php` had carried a `throttle` block since
+   > the beginning that nothing read, so guessing a password was free. The counter is kept
+   > per identifier **and** IP: counting by IP alone shuts the whole warehouse crew out of
+   > the shipping station mid-shift, and counting by identifier alone hands anybody who
+   > knows a username a denial of service that needs no password. Five attempts, fifteen
+   > minutes, plus a ceiling of twenty per address. Verified against the real login form
+   > on the test site. Blocked attempts are not themselves recorded, so hammering it does
+   > not extend the wait — extending on refusal would be the denial of service again.
+   >
+   > **Two-step sign-in, 4 Dec 2026.** Opt-in, not enforced; enforcement by role is a
+   > later decision once there are real enrolments. Set up at `/settings/two-factor`.
+   > The parts that matter: a secret is not in force until a code from the app has been
+   > checked, so a failed scan cannot lock anyone out; ten recovery codes are issued in
+   > the same breath, shown once and stored hashed; the session is not created until the
+   > code checks out; and the code box is throttled on its own, keyed to the user id so
+   > the count cannot be shaken off by signing in again. `Totp` is checked against all
+   > five RFC 6238 Appendix B vectors.
+   >
+   > **The way back in** is `database/two_factor_off.php` — for the day both the phone and
+   > the codes are gone. Dry run by default, server only, deliberately not a screen in the
+   > application: anything that can turn somebody else's second factor off is a way around
+   > that second factor.
+   >
+   > **Still open:** there is no QR code on the enrolment page. It gives the secret to type
+   > in by hand and an `otpauth://` link that works when opened on the phone itself. A QR
+   > needs either a new composer dependency or a hand-written encoder, and there is no way
+   > to verify a hand-written one here — an unscannable QR would look perfectly fine on
+   > screen.
+   >
    > CSRF is now enforced (2026-08). The middleware existed but was applied to no route;
    > 36 POST forms were missing tokens and have been fixed. `/api/*` and `/webhook/*`
    > stay exempt by design.
