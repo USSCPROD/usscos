@@ -38,11 +38,36 @@ class AuthController extends Controller
             return $response->redirect('/login');
         }
 
+        /*
+         * Guessing a password has been free until now: config/auth.php has carried a
+         * throttle block since the beginning that nothing read. See LoginThrottle for
+         * why the counter is kept per identifier AND ip rather than by either alone —
+         * the short version is that one of those locks out the shipping station and the
+         * other is a denial of service needing no password.
+         */
+        $throttle = new \App\Services\LoginThrottle();
+        $ip       = $request->ip();
+        $wait     = $throttle->retryAfter($data['email'], $ip);
+
+        if ($wait > 0) {
+            // Deliberately the same message whether or not the account exists: a throttle
+            // that only bites on real accounts is a way of finding out which they are.
+            Session::flash('errors', ['email' => [\App\Services\LoginThrottle::words($wait)]]);
+            Session::flashInput(['email' => $data['email']]);
+
+            return $response->redirect('/login');
+        }
+
         if (!Auth::attempt($data['email'], $data['password'], isset($data['remember']))) {
+            $throttle->record($data['email'], $ip, false, $_SERVER['HTTP_USER_AGENT'] ?? null);
+
             Session::flash('errors', ['email' => ['These credentials do not match our records.']]);
             Session::flashInput(['email' => $data['email']]);
             return $response->redirect('/login');
         }
+
+        $throttle->record($data['email'], $ip, true, $_SERVER['HTTP_USER_AGENT'] ?? null);
+        $throttle->clear($data['email'], $ip);
 
         // Warehouse staff have no dashboard to land on - it is the first page they are
         // not allowed to open - so they start where their work is.
