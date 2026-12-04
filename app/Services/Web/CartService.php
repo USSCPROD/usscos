@@ -250,6 +250,14 @@ class CartService
              * Never more than the website price, even when the agreed figure is higher.
              * "I could have bought it cheaper as a guest" is the worse complaint, and the
              * website price is public - there is no winning that conversation.
+             *
+             * This clamp can silently cancel a deal: where the website price sits below
+             * the catalogue price, a few percent off the catalogue still lands above the
+             * public figure, and the customer pays the public figure having been promised
+             * a discount. Chip, 4 Dec 2026, on the price file being corrected: "This will
+             * not happen with the updated pricing." So the clamp should stop firing on
+             * real deals once the import lands - it stays as the backstop for the day a
+             * price goes in wrong, which is exactly when nobody is looking.
              */
             '_wholesale' => $trade > 0 ? min($retail, $trade) : $retail,
             '_account'   => $isAccountPrice,
