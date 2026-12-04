@@ -683,8 +683,24 @@ class WebsiteLeadService
     {
         $mailer = new \App\Core\Mailer();
 
-        if (!$mailer->send($to, $subject, $this->wrapEmail($subject, $body), 'USSCOS')) {
-            error_log('staff email "' . $subject . '" to ' . $to . ' failed: ' . $mailer->getLastError());
+        /*
+         * An address we know is dead gets its mail sent somewhere a person reads, with a
+         * line saying who it was for. Not skipped: skipping swaps a silent loss for a
+         * quieter one. See App\Services\MailReachability — built because the owner's own
+         * mailbox has been refusing lead notifications since 26 Nov 2026 and nothing said
+         * so.
+         */
+        $route = (new \App\Services\MailReachability())->route($to);
+
+        if ($route['redirected']) {
+            error_log('staff email "' . $subject . '" for ' . $to
+                . ' sent to ' . $route['to'] . ' instead: that address is marked unreachable');
+            $body = (new \App\Services\MailReachability())->notice($route) . $body;
+            $subject .= ' [for ' . $route['intended'] . ']';
+        }
+
+        if (!$mailer->send($route['to'], $subject, $this->wrapEmail($subject, $body), 'USSCOS')) {
+            error_log('staff email "' . $subject . '" to ' . $route['to'] . ' failed: ' . $mailer->getLastError());
         }
     }
 

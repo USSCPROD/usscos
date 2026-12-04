@@ -8,6 +8,7 @@ use App\Core\Controller;
 use App\Core\Request;
 use App\Core\Response;
 use App\Repositories\EmailEventRepository;
+use App\Repositories\UnreachableAddressRepository;
 
 /**
  * Mail that did not arrive, across everything USSCOS sends.
@@ -42,9 +43,13 @@ class MailFailureController extends Controller
         unset($row);
 
         return $this->view('mail.failures', [
-            'title'     => 'Undelivered mail',
-            'addresses' => $addresses,
-            'recent'    => $recent,
+            'title'       => 'Undelivered mail',
+            'addresses'   => $addresses,
+            'recent'      => $recent,
+            // What somebody KNOWS, kept apart from what the provider TOLD us. Different
+            // strengths of claim, and the screen says which is which.
+            'unreachable' => (new UnreachableAddressRepository())->open(),
+            'fallback'    => (new \App\Services\MailReachability())->fallback(),
         ]);
     }
 }

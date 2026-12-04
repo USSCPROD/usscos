@@ -175,6 +175,33 @@ Free plans allow one webhook, paid plans up to ten.
 
 ---
 
+## Known bad addresses, and what USSCOS does about them
+
+`email_events` holds what the provider **told** us. `unreachable_addresses` (migration
+160) holds what somebody **knows** — a different strength of claim, kept in its own table
+rather than mixed into the evidence, and shown separately on the screen.
+
+An address listed there is **not silently skipped.** Skipping would swap a silent loss for
+a quieter one. Staff mail addressed to it is sent to the fallback instead — the general
+lead inbox, `lead_routing_general_email` — with a banner at the top naming who it was
+meant for and quoting the reason, and `[for someone@example.com]` appended to the subject.
+So the message reaches a person today and the reason travels with it.
+
+Deliberate limits, all of them chosen so that **nothing is ever dropped**:
+
+- An entry that redirects to itself sends to the dead address anyway. Better it bounces
+  and leaves evidence than vanishes here leaving none.
+- A comma-separated recipient list is left alone rather than half-rewritten.
+- With no setting to read, there is still a fallback.
+- **Customer mail is not touched.** Only staff notifications route through this: a proof
+  link redirected to `sales@` would be a customer who never got their proof *and* a
+  record saying it was sent.
+
+Resolving an entry keeps the row. "We knew, and this is what we did about it" is worth
+keeping.
+
+---
+
 ## Found while setting this up: hpi@usscproducts.com is blocked
 
 Herman's address — `hpi@usscproducts.com`, user 5, role `owner` — **hard-bounced on 26
@@ -215,3 +242,10 @@ Order matters:
 1. **Fix the mailbox setting first.**
 2. **Then remove the suppression** at *Reports → Suppressions* in SMTP2GO. Clearing it
    while the mailbox still refuses just earns another hard bounce and another block.
+3. **Then resolve the `unreachable_addresses` row**, so his mail stops being forwarded.
+
+> **Deferred on purpose, 4 December 2026.** Chip: *"We will fix that when we are ready to
+> do the 365 connection with everyone."* So steps 1 and 2 wait for that work. In the
+> meantime his address is recorded in `unreachable_addresses` and **his notifications go
+> to the general inbox instead of being thrown away** — which is the part that could be
+> done from this side, and the part that was losing leads.

@@ -41,9 +41,48 @@ if (!function_exists('mfBadge')) {
     </p>
 </div>
 
+<?php if (!empty($unreachable)): ?>
+    <?php /* Above the evidence, because these are the ones somebody already knows about
+             and is waiting on. An address here is not silently skipped — its mail is sent
+             to the fallback with a line saying who it was meant for. */ ?>
+    <div class="card" style="padding:1.1rem 1.25rem;margin-bottom:1.25rem;border-left:4px solid #b45309">
+        <div style="border-bottom:2px solid #d1d5db;padding-bottom:.5rem;margin-bottom:.4rem">
+            <span style="font-size:.8rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#6b7280">
+                Known bad addresses
+            </span>
+            <span style="font-size:.78rem;color:#9ca3af">&nbsp;— <?= count($unreachable) ?></span>
+        </div>
+        <p style="font-size:.84rem;color:#6b7280;margin:.4rem 0 .9rem">
+            Recorded by a person, not by the mail provider. Staff mail addressed to one of
+            these is sent to <strong><?= e($fallback) ?></strong> instead, with a note at the
+            top saying who it was meant for — so it is not lost while the address is fixed.
+        </p>
+        <table style="width:100%;border-collapse:collapse">
+            <?php foreach ($unreachable as $mfU): ?>
+                <?php $td = 'padding:.65rem .5rem;border-bottom:1px solid #f3f4f6;vertical-align:top'; ?>
+                <tr>
+                    <td style="<?= $td ?>;width:17rem">
+                        <div style="font-weight:600;font-size:.92rem"><?= e($mfU['email']) ?></div>
+                        <div style="font-size:.78rem;color:#9ca3af;margin-top:.15rem">
+                            goes to <?= e($mfU['redirect_to'] ?: $fallback) ?>
+                        </div>
+                    </td>
+                    <td style="<?= $td ?>;font-size:.82rem;color:#6b7280">
+                        <?= e($mfU['reason']) ?>
+                        <div style="font-size:.76rem;color:#9ca3af;margin-top:.25rem">
+                            Source: <?= e($mfU['source']) ?><?= $mfU['noted_by_name'] ? ' · noted by ' . e($mfU['noted_by_name']) : '' ?>
+                            · <?= e(mfWhen($mfU['noted_at'])) ?>
+                        </div>
+                    </td>
+                </tr>
+            <?php endforeach; ?>
+        </table>
+    </div>
+<?php endif; ?>
+
 <?php if ($addresses === [] && $recent === []): ?>
     <div class="card" style="padding:1.5rem">
-        <p style="margin:0 0 .6rem;font-weight:600">Nothing has failed.</p>
+        <p style="margin:0 0 .6rem;font-weight:600">Nothing has failed since recording began.</p>
         <p style="margin:0;font-size:.9rem;color:#6b7280">
             <?php /* Said plainly, because an empty screen that looks like good news while
                      nothing is being recorded is the failure this page exists to stop. */ ?>
