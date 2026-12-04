@@ -624,6 +624,105 @@ class AdminController extends Controller
         return $response->redirect('/admin/users');
     }
 
+    /**
+     * POST /admin/users/{id}/two-factor/off — get somebody back in.
+     *
+     * Most people will keep their recovery codes on the phone, which is the one place
+     * they are no use when the phone is the thing that is missing. Chip, 4 Dec 2026.
+     * Without a way back in that does not need a shell on the server, a lost phone is a
+     * person who cannot work until one of two people is free — and a control that
+     * expensive gets switched off entirely within a few months.
+     *
+     * What makes this safe here is that everybody is in one building: identity is
+     * verified by looking at the person, which is stronger than any emailed link. What
+     * keeps it honest is everything round it —
+     *
+     *   - owners and admins only, and only an owner may touch an owner account, both
+     *     already enforced in CompanyMiddleware for every /admin/users route;
+     *   - never on yourself, so an admin account that has been taken over cannot quietly
+     *     strip its own second factor;
+     *   - the admin's own password, so an unlocked machine is not enough;
+     *   - written to the activity log, which cannot be edited or removed;
+     *   - and the person it was done to is told, so a reset nobody asked for surfaces.
+     */
+    public function usersTwoFactorOff(Request $request, Response $response, string $id = '0'): Response
+    {
+        $target = $this->repo->findUser((int)$id);
+
+        if (!$target) {
+            return $this->view('errors.404', ['title' => 'Not Found'], 404);
+        }
+
+        $back = '/admin/users/' . (int)$id . '/edit';
+        $me   = \App\Core\Auth::user();
+
+        if (!password_verify((string)$request->input('password', ''), (string)$me['password'])) {
+            Session::flash('error', 'That password was not right. Nothing has been changed.');
+            return $response->redirect($back);
+        }
+
+        $twoFactor = new \App\Services\TwoFactor();
+
+        if (!$twoFactor->isOn($target)) {
+            Session::flash('error', 'Two-step sign-in is not on for that account.');
+            return $response->redirect($back);
+        }
+
+        $twoFactor->disable((int)$id);
+
+        $name = trim(($target['first_name'] ?? '') . ' ' . ($target['last_name'] ?? '')) ?: (string)$target['email'];
+        $mine = trim(($me['first_name'] ?? '') . ' ' . ($me['last_name'] ?? '')) ?: (string)$me['email'];
+
+        \App\Services\Activity::log(
+            'two_factor.reset',
+            "Turned off two-step sign-in for {$name}",
+            ['subject_type' => 'User', 'subject_id' => (int)$id]
+        );
+
+        $this->tellThemAboutTheReset($target, $name, $mine);
+
+        Session::flash('success', "Two-step sign-in is off for {$name}. They sign in with their password alone until they set it up again — ask them to, today.");
+
+        return $response->redirect($back);
+    }
+
+    /**
+     * Tell the person their second factor was turned off.
+     *
+     * The point is not courtesy. A reset nobody asked for is the signature of an admin
+     * account being used by somebody it does not belong to, and the only person certain
+     * to notice is the one it was done to. Routed through MailReachability so an address
+     * known to be undeliverable still reaches a human — see docs/EMAIL_EVENTS.md.
+     */
+    private function tellThemAboutTheReset(array $target, string $name, string $byWhom): void
+    {
+        $to = (string)($target['email'] ?? '');
+
+        if ($to === '') {
+            return;
+        }
+
+        $reach = new \App\Services\MailReachability();
+        $route = $reach->route($to);
+        $body  = '<p>Hello ' . e($name) . ',</p>'
+            . '<p><strong>' . e($byWhom) . '</strong> has just turned off two-step sign-in on your '
+            . 'USSCOS account, at ' . e(date('g:ia \o\n l j F Y')) . '.</p>'
+            . '<p>If that was at your request — a lost or replaced phone — please set it up '
+            . 'again as soon as you are back in, at Settings, Two-step sign-in. Until you do, '
+            . 'your password is the only thing protecting the account.</p>'
+            . '<p><strong>If you did not ask for this, tell Chip straight away.</strong></p>';
+
+        if ($route['redirected']) {
+            $body = $reach->notice($route) . $body;
+        }
+
+        (new \App\Core\Mailer())->send(
+            $route['to'],
+            'Two-step sign-in was turned off on your USSCOS account',
+            $body
+        );
+    }
+
     // -------------------------------------------------------------------------
     // Customer Types
     // -------------------------------------------------------------------------

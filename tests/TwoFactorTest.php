@@ -188,4 +188,33 @@ $check($user()['totp_secret'] === null, 'disable() clears the secret rather than
 $check($twoFactor->recoveryCodesLeft(1) === 0, 'disable() takes the recovery codes with it');
 $check(!$twoFactor->check($user(), $fresh[0], null), 'a recovery code from before does not work afterwards');
 
+// ---------------------------------------------------------------------------
+// Who is made to enrol, and what they can still reach while they do.
+// ---------------------------------------------------------------------------
+
+$required = ['owner', 'admin', 'bookkeeper'];
+$off      = static fn (string $role): array => ['role' => $role, 'totp_secret' => null, 'totp_confirmed_at' => null];
+$on       = static fn (string $role): array => ['role' => $role, 'totp_secret' => 'ABCD', 'totp_confirmed_at' => '2026-12-04 10:00:00'];
+
+use App\Middleware\TwoFactorMiddleware as Gate;
+
+$check(Gate::requires($off('owner'), $required), 'an owner without it is sent to set it up');
+$check(Gate::requires($off('bookkeeper'), $required), 'so is the bookkeeper');
+$check(!Gate::requires($on('owner'), $required), 'an owner who has it is left alone');
+
+// The warehouse is the whole reason this is a list and not every role: a shared station
+// gated by one person's phone stops a shift the first morning that person is off.
+$check(!Gate::requires($off('warehouse'), $required), 'warehouse staff are not made to enrol');
+$check(!Gate::requires($off('shipping'), $required), 'nor is the shipping station');
+$check(!Gate::requires($off('rep'), $required), 'nor are reps');
+
+$check(!Gate::requires($off('owner'), []), 'an empty role list switches enforcement off entirely');
+
+$check(Gate::isOpen('/settings/two-factor'), 'the enrolment page itself stays reachable');
+$check(Gate::isOpen('/settings/two-factor/confirm'), 'and the form it posts to');
+$check(Gate::isOpen('/logout'), 'signing out stays open — otherwise they cannot even leave');
+$check(!Gate::isOpen('/dashboard'), 'the dashboard does not');
+$check(!Gate::isOpen('/settings/two-factory'), 'a path that merely starts the same way does not');
+$check(Gate::isOpen('/settings/two-factor/'), 'a trailing slash makes no difference');
+
 echo "\nAll two-factor checks passed.\n";

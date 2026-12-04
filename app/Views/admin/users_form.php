@@ -175,6 +175,49 @@ $repRoles = ['rep', 'distributor'];
 
 </form>
 
+<?php
+/*
+ * Outside the form above on purpose - a form inside a form is not valid HTML and the
+ * inner one silently never submits. This is its own form with its own password field.
+ */
+if ($editing && !empty($item['totp_confirmed_at']) && (int)$item['id'] !== \App\Core\Auth::id()):
+?>
+<div class="card" style="padding:1.5rem;margin-top:1.25rem;max-width:720px;border-left:4px solid #b45309">
+    <div style="font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--color-text-muted);margin-bottom:.8rem">
+        Two-step sign-in
+    </div>
+    <p style="margin:0 0 .9rem;font-size:.9rem">
+        <span class="badge badge--success">On</span>
+        since <?= e(date('j F Y', strtotime((string)$item['totp_confirmed_at']))) ?>.
+    </p>
+    <p style="margin:0 0 1rem;font-size:.9rem;color:var(--color-text-muted)">
+        Turn it off only when you are looking at the person and they have lost the phone.
+        They will sign in with their password alone until they set it up again, this is
+        written to the activity log, and they are emailed that it happened.
+    </p>
+    <form method="POST" action="/admin/users/<?= (int)$item['id'] ?>/two-factor/off"
+          onsubmit="return confirm('Turn off two-step sign-in for this person? Their password becomes the only thing protecting the account.')">
+        <?= csrf_field() ?>
+        <label class="label">Your own password</label>
+        <input type="password" name="password" required autocomplete="current-password"
+               class="input" style="width:100%;max-width:360px">
+        <div style="margin-top:.8rem">
+            <button type="submit" class="btn btn--sm" style="background:#b91c1c;color:#fff">
+                Turn off two-step sign-in
+            </button>
+        </div>
+    </form>
+</div>
+<?php elseif ($editing && empty($item['totp_confirmed_at'])): ?>
+<div class="card" style="padding:1.25rem 1.5rem;margin-top:1.25rem;max-width:720px">
+    <span class="badge badge--neutral">Off</span>
+    <span style="font-size:.9rem;color:var(--color-text-muted);margin-left:.4rem">
+        Two-step sign-in. Only they can turn it on, from their own settings — it needs the
+        phone in their hand.
+    </span>
+</div>
+<?php endif; ?>
+
 <script>
 var repRoles = <?= json_encode($repRoles) ?>;
 function toggleRepFields() {

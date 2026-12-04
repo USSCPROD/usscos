@@ -68,7 +68,7 @@ Router::group(['middleware' => ['guest', 'csrf']], function () {
 // Authenticated routes
 // -------------------------------------------------------------------------
 
-Router::group(['middleware' => ['auth', 'company', 'internal', 'warehouse', 'csrf']], function () {
+Router::group(['middleware' => ['auth', 'company', 'internal', 'warehouse', 'twofactor', 'csrf']], function () {
 
     Router::get('/companies', [\App\Controllers\CompanyController::class, 'index']);
     Router::post('/companies/switch', [\App\Controllers\CompanyController::class, 'switchCompany']);
@@ -474,6 +474,9 @@ Router::group(['middleware' => ['auth', 'company', 'internal', 'warehouse', 'csr
     Router::post('/admin/users',                             [AdminController::class, 'usersStore'])->name('admin.users.store');
     Router::get('/admin/users/{id}/edit',                    [AdminController::class, 'usersEdit'])->name('admin.users.edit');
     Router::post('/admin/users/{id}/edit',                   [AdminController::class, 'usersUpdate'])->name('admin.users.update');
+    // The way back in for a lost phone. Owner/admin only and never on yourself, both
+    // already enforced for every /admin/users route in CompanyMiddleware.
+    Router::post('/admin/users/{id}/two-factor/off',         [AdminController::class, 'usersTwoFactorOff'])->name('admin.users.twofactor.off');
 
     Router::get('/admin/departments',                        [AdminController::class, 'departments'])->name('admin.departments');
     Router::get('/admin/departments/create',                 [AdminController::class, 'departmentsCreate'])->name('admin.departments.create');
