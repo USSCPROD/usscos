@@ -62,6 +62,14 @@ $check(!$allowed('/settings'), 'settings as a whole is closed, not just its page
  * path. '/portalling' is nonsense, but '/settings/profile-export' is the shape that
  * actually turns up, and it is the same mistake.
  */
+/*
+ * CompanyMiddleware runs before DistributorOnlyMiddleware and redirects anybody whose
+ * active company is not 'ussc' to /companies. If that path were refused back to /portal,
+ * the two would bounce the request between them until the browser gave up - and nothing
+ * in the log would look like a fault.
+ */
+$check($allowed('/companies'), '/companies is open, or the two middlewares loop forever');
+
 $check(!$allowed('/portalling'), 'a path that merely starts with an allowed one is closed');
 $check(!$allowed('/settings/profiles'), 'the allow-list matches a segment, not a string');
 

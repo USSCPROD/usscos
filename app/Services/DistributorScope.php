@@ -42,6 +42,17 @@ class DistributorScope
         '/logout',
         '/settings/profile',
         '/settings/two-factor',
+
+        /*
+         * '/companies' is here to break a redirect loop, not because a distributor has
+         * any business picking a company. CompanyMiddleware runs BEFORE this one and
+         * sends anyone whose active company is not 'ussc' to /companies. Leaving that
+         * path off this list means /companies is refused back to /portal, which is
+         * refused back to /companies, forever - a browser error page, with nothing in
+         * the log that looks like a fault. WarehouseScope carries it for the same
+         * reason.
+         */
+        '/companies',
     ];
 
     private static ?array $cache = null;
