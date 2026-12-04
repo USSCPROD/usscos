@@ -280,6 +280,8 @@ Router::group(['middleware' => ['auth', 'company', 'internal', 'warehouse', 'dis
      */
     Router::get('/portal', [\App\Controllers\PortalController::class, 'index'])->name('portal');
     Router::get('/portal/orders/{id}', [\App\Controllers\PortalController::class, 'show']);
+    Router::get('/portal/invoices', [\App\Controllers\PortalController::class, 'invoices']);
+    Router::get('/portal/invoices/{id}', [\App\Controllers\PortalController::class, 'invoice']);
 
     Router::get('/shipping', [ShippingController::class, 'index'])->name('shipping');
     Router::get('/shipping/pull',       [ShippingController::class, 'pull'])->name('shipping.pull');

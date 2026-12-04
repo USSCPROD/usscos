@@ -63,6 +63,26 @@ $shipLines = array_filter([
     </tr>
 </table>
 
+<?php if ($invoice !== null): ?>
+    <?php
+    $settle = \App\Repositories\DistributorPortalRepository::settlement($invoice);
+    ?>
+    <div class="card" style="margin-top:1rem">
+        <h3 style="margin:0 0 .6rem;font-size:.95rem;color:#222b59">Invoice</h3>
+        <a href="/portal/invoices/<?= (int)$invoice['id'] ?>"
+           style="color:#0A3D91;font-weight:600;text-decoration:none">
+            <?= e((string)$invoice['invoice_number']) ?>
+        </a>
+        <?php if ($settle['outstanding'] > 0): ?>
+            <span style="margin-left:.5rem;color:#92400e">
+                <?= money($settle['outstanding']) ?> outstanding
+            </span>
+        <?php else: ?>
+            <span class="badge badge--success" style="margin-left:.5rem">Paid</span>
+        <?php endif; ?>
+    </div>
+<?php endif; ?>
+
 <?php if ($tracking !== []): ?>
     <div class="card" style="margin-top:1rem">
         <h3 style="margin:0 0 .6rem;font-size:.95rem;color:#222b59">Tracking</h3>

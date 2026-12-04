@@ -164,4 +164,89 @@ foreach (['cost', 'margin', 'internal_notes', 'qty_picked', 'qty_packed', 'pick_
     $check(!array_key_exists($internal, $lines[0]), "the lines do not carry $internal");
 }
 
+// ---------------------------------------------------------------------------
+// Invoices
+// ---------------------------------------------------------------------------
+
+$pdo->exec("
+CREATE TABLE invoices(id INTEGER, customer_id INTEGER, sales_order_id INTEGER,
+    invoice_number TEXT, po_number TEXT, invoice_type TEXT, status TEXT,
+    invoice_date TEXT, due_date TEXT, subtotal NUMERIC, tax_amount NUMERIC,
+    total_amount NUMERIC, amount_paid NUMERIC, balance_due NUMERIC,
+    ship_address_1 TEXT, ship_address_2 TEXT, ship_city TEXT, ship_state TEXT,
+    ship_zip TEXT, ship_via TEXT, tracking_number TEXT, memo TEXT, internal_notes TEXT);
+CREATE TABLE invoice_line_items(id INTEGER, invoice_id INTEGER, product_id INTEGER,
+    description TEXT, qty NUMERIC, unit_price NUMERIC, wholesale_price NUMERIC,
+    line_total NUMERIC, sort_order INTEGER);
+
+INSERT INTO invoices VALUES
+ -- Raised from SO-1, still owed.
+ (100,7,1,'INV-100','PO-100','invoice','pending','2026-11-03','2026-12-03',500,0,500,0,500,'1 Main','','Dayton','OH','45402','FedEx','1Z1',NULL,'do not chase, they always pay'),
+ -- The QuickBooks shape: paid, amount_paid left at zero, balance written as zero.
+ (101,7,NULL,'INV-101','PO-050','invoice','paid','2026-06-03','2026-07-03',815.20,0,815.20,0,0,'','','','','','','',NULL,NULL),
+ -- The three odd rows in the real database: status paid, balance still on the row.
+ (102,7,NULL,'INV-102',NULL,'invoice','paid','2026-06-08','2026-07-08',1044.29,0,1044.29,1044.29,1044.29,'','','','','','','',NULL,NULL),
+ -- A credit, which counts towards what is owed.
+ (103,7,NULL,'CM-1',NULL,'credit_memo','paid','2026-07-01',NULL,-50,0,-50,0,0,'','','','','','','',NULL,NULL),
+ -- Another distributor's.
+ (104,8,NULL,'INV-999',NULL,'invoice','pending','2026-11-01','2026-12-01',999,0,999,0,999,'','','','','','','',NULL,NULL);
+
+INSERT INTO invoice_line_items VALUES(1,100,1,'DuraStripe White',10,57,38,570,1);
+");
+
+$settle = static fn (array $i): array => App\Repositories\DistributorPortalRepository::settlement($i);
+
+$list = $repo->invoices(7);
+$check($list['total'] === 4, 'the distributor sees their four invoices and not the fifth');
+$check(
+    !in_array('INV-999', array_column($list['rows'], 'invoice_number'), true),
+    'another distributor\'s invoice is not in the list'
+);
+$check($list['rows'][0]['invoice_number'] === 'INV-100', 'newest first');
+$check((float)$list['owing'] === 500.0, 'only the unpaid invoice counts towards what is owed');
+
+/*
+ * The trap this exists to avoid. On 32,452 of the 35,050 invoices in the real database
+ * total_amount - amount_paid disagrees with balance_due, because the QuickBooks import
+ * wrote the balance and left amount_paid at zero. Subtracting would tell a distributor
+ * they still owe the full value of everything they have ever paid for.
+ */
+$paid = $repo->invoice(7, 101);
+$check((float)$paid['total_amount'] - (float)$paid['amount_paid'] === 815.20, 'the naive subtraction says 815.20 is owed');
+$check($settle($paid)['settled'] === true, 'and it is settled anyway, because status says so');
+$check($settle($paid)['outstanding'] === 0.0, 'nothing outstanding on a paid invoice');
+
+/*
+ * Three rows in the real database are paid WITH a balance still on them. Status wins:
+ * the harmless reading of an import artefact is the one that does not chase somebody for
+ * money they have already handed over.
+ */
+$odd = $repo->invoice(7, 102);
+$check((float)$odd['balance_due'] === 1044.29, 'the odd row really does carry a balance');
+$check($settle($odd)['outstanding'] === 0.0, 'a paid invoice is not chased over an import artefact');
+
+$owed = $repo->invoice(7, 100);
+$check($settle($owed)['settled'] === false, 'an unpaid invoice is not settled');
+$check($settle($owed)['outstanding'] === 500.0, 'and says what is left');
+
+$check($repo->invoice(7, 104) === null, 'another distributor\'s invoice does not open');
+$check($repo->invoiceForOrder(7, 1)['invoice_number'] === 'INV-100', 'the order carries its invoice');
+$check($repo->invoiceForOrder(7, 2) === null, 'an order with no invoice says so rather than guessing');
+$check($repo->invoiceForOrder(8, 1) === null, 'and the order lookup is scoped too');
+
+$check($repo->invoices(7, 'INV-100')['total'] === 1, 'an invoice number is searchable');
+$check($repo->invoices(7, 'PO-050')['total'] === 1, 'so is their own PO');
+
+$invLines = $repo->invoiceLines(100);
+$check(count($invLines) === 1, 'the invoice lines come back');
+
+/*
+ * wholesale_price is what USSC buys or sells it at against list. It is on the table and
+ * must not be on the page - asserted on the keys so adding a column to the SELECT later
+ * trips this rather than quietly publishing it.
+ */
+foreach (['wholesale_price', 'internal_notes'] as $internal) {
+    $check(!array_key_exists($internal, $invLines[0]), "the invoice lines do not carry $internal");
+}
+
 echo "\nDistributorPortalTest: all good.\n";

@@ -83,6 +83,59 @@ class PortalController extends Controller
             'order'    => $order,
             'lines'    => $this->repo->lines((int)$order['id']),
             'tracking' => $this->repo->tracking((int)$order['id']),
+
+            /*
+             * The invoice raised from this order, where there is one. Usually there is
+             * not: almost every invoice a distributor holds came across from QuickBooks
+             * with no order behind it, which is why there is a separate invoice list.
+             */
+            'invoice'  => $this->repo->invoiceForOrder($customerId, (int)$order['id']),
+        ]);
+    }
+
+    public function invoices(Request $request, Response $response): Response
+    {
+        $customerId = DistributorScope::customerId();
+
+        if ($customerId === null) {
+            return $this->unlinked($response);
+        }
+
+        $search = trim((string)($request->query('q') ?? ''));
+        $page   = max(1, (int)($request->query('page') ?? 1));
+        $per    = 50;
+
+        $result = $this->repo->invoices($customerId, $search, $per, ($page - 1) * $per);
+
+        return $this->view('portal.invoices', [
+            'title'    => 'My Invoices',
+            'invoices' => $result['rows'],
+            'total'    => $result['total'],
+            'owing'    => $result['owing'],
+            'search'   => $search,
+            'page'     => $page,
+            'per'      => $per,
+        ]);
+    }
+
+    public function invoice(Request $request, Response $response, string $id): Response
+    {
+        $customerId = DistributorScope::customerId();
+
+        if ($customerId === null) {
+            return $this->unlinked($response);
+        }
+
+        $invoice = $this->repo->invoice($customerId, (int)$id);
+
+        if ($invoice === null) {
+            return $this->view('errors.404', ['title' => 'Not Found'], 404);
+        }
+
+        return $this->view('portal.invoice', [
+            'title'   => 'Invoice ' . ($invoice['invoice_number'] ?? $id),
+            'invoice' => $invoice,
+            'lines'   => $this->repo->invoiceLines((int)$invoice['id']),
         ]);
     }
 

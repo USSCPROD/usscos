@@ -116,6 +116,148 @@ class DistributorPortalRepository
         );
     }
 
+
+    /**
+     * The invoice raised from an order, if there is one.
+     *
+     * Most of a distributor's invoices have no order behind them - 266 of TRUMARK's 268
+     * came across from QuickBooks, where the order never existed in this system. So this
+     * answers the order page, and invoices() answers the question "what have we been
+     * billed", which is a different and much longer list.
+     */
+    public function invoiceForOrder(int $customerId, int $orderId): ?array
+    {
+        $row = Database::selectOne(
+            "SELECT id, invoice_number, status, invoice_date, due_date,
+                    total_amount, balance_due
+               FROM invoices
+              WHERE sales_order_id = :order AND customer_id = :customer
+                AND invoice_type = 'invoice'
+              LIMIT 1",
+            [':order' => $orderId, ':customer' => $customerId]
+        );
+
+        return $row === false ? null : $row;
+    }
+
+    /**
+     * The distributor's invoices, newest first.
+     *
+     * Credit memos are included - a credit is part of answering "what do we owe you",
+     * and leaving them out makes the total look worse than it is.
+     *
+     * @param string $search matched against the invoice number and their own PO
+     * @return array{rows:list<array<string,mixed>>, total:int, owing:float}
+     */
+    public function invoices(int $customerId, string $search = '', int $limit = 50, int $offset = 0): array
+    {
+        $where  = ['i.customer_id = :customer'];
+        $params = [':customer' => $customerId];
+
+        $search = trim($search);
+
+        if ($search !== '') {
+            $where[] = '(i.invoice_number LIKE :q1 OR i.po_number LIKE :q2)';
+            $params[':q1'] = '%' . $search . '%';
+            $params[':q2'] = '%' . $search . '%';
+        }
+
+        $clause = implode(' AND ', $where);
+
+        $totals = Database::selectOne(
+            "SELECT COUNT(*) AS n,
+                    COALESCE(SUM(CASE WHEN i.status IN ('pending','partial','overdue')
+                                      THEN i.balance_due ELSE 0 END), 0) AS owing
+               FROM invoices i
+              WHERE {$clause}",
+            $params
+        );
+
+        $rows = Database::select(
+            "SELECT i.id, i.invoice_number, i.po_number, i.invoice_type, i.status,
+                    i.invoice_date, i.due_date, i.total_amount, i.balance_due,
+                    i.sales_order_id, so.so_number
+               FROM invoices i
+          LEFT JOIN sales_orders so ON so.id = i.sales_order_id
+              WHERE {$clause}
+           ORDER BY i.invoice_date DESC, i.id DESC
+              LIMIT {$limit} OFFSET {$offset}",
+            $params
+        );
+
+        return [
+            'rows'  => $rows,
+            'total' => $totals === false ? 0 : (int)$totals['n'],
+            'owing' => $totals === false ? 0.0 : (float)$totals['owing'],
+        ];
+    }
+
+    /**
+     * One invoice, but only if it is this distributor's.
+     *
+     * Customer id in the WHERE, for the same reason as order().
+     */
+    public function invoice(int $customerId, int $invoiceId): ?array
+    {
+        $row = Database::selectOne(
+            "SELECT i.*, so.so_number
+               FROM invoices i
+          LEFT JOIN sales_orders so ON so.id = i.sales_order_id
+              WHERE i.id = :id AND i.customer_id = :customer
+              LIMIT 1",
+            [':id' => $invoiceId, ':customer' => $customerId]
+        );
+
+        return $row === false ? null : $row;
+    }
+
+    /**
+     * The lines on an invoice.
+     *
+     * No `wholesale_price` - that column is what USSC sells it to them for against the
+     * list price, and it is not an outside company's business what the other number is.
+     *
+     * @return list<array<string,mixed>>
+     */
+    public function invoiceLines(int $invoiceId): array
+    {
+        return Database::select(
+            "SELECT li.description, li.qty, li.unit_price, li.line_total,
+                    p.sku
+               FROM invoice_line_items li
+          LEFT JOIN products p ON p.id = li.product_id
+              WHERE li.invoice_id = ?
+           ORDER BY li.sort_order, li.id",
+            [$invoiceId]
+        );
+    }
+
+    /**
+     * Whether an invoice is settled, and what is left.
+     *
+     * NOT `amount_paid`, and not `total_amount - amount_paid`. On 32,452 of the 35,050
+     * invoices in this database those two disagree with `balance_due`, because the
+     * QuickBooks import wrote the balance and left amount_paid at zero - so subtracting
+     * would tell a distributor they still owe the full value of everything they have
+     * ever paid for. `status` and `balance_due` are the two the import filled in.
+     *
+     * Three rows are odd the other way: status 'paid' with a balance still on the row.
+     * Status wins there, because a paid invoice with a balance is an import artefact and
+     * the harmless reading is the one that does not chase somebody for money.
+     *
+     * @return array{settled:bool, outstanding:float}
+     */
+    public static function settlement(array $invoice): array
+    {
+        $status  = (string)($invoice['status'] ?? '');
+        $settled = in_array($status, ['paid', 'void'], true);
+
+        return [
+            'settled'     => $settled,
+            'outstanding' => $settled ? 0.0 : round((float)($invoice['balance_due'] ?? 0), 2),
+        ];
+    }
+
     /**
      * Tracking numbers recorded against the order.
      *
