@@ -575,47 +575,19 @@ $binderPo   = $q['po_number'] ?? '';
                 </table>
             <?php endif; ?>
 
-            <?php
-            /*
-             * Why the customer is NOT being offered "approve and place the order".
-             *
-             * Shown to STAFF, not to the customer. Without it the absence of the button
-             * is indistinguishable from the feature being broken - when the truth is
-             * usually that the quote has no payment terms on it and would take ten
-             * seconds to fix.
-             */
-            $pqOrdering = $proofOrdering ?? null;
-            ?>
-            <?php if ($pqLink !== null && $pqOrdering !== null && !$pqOrdering['ready']): ?>
-                <div style="margin-top:.9rem;border:1px solid #fcd34d;background:#fffbeb;
-                            border-radius:6px;padding:.7rem .9rem;font-size:.85rem;color:#92400e">
-                    <strong>They can approve, but not place the order.</strong>
-                    <?= e(implode(' ', $pqOrdering['reasons'])) ?>
-                </div>
-            <?php elseif ($pqLink !== null && $pqOrdering !== null): ?>
-                <div style="margin-top:.9rem;font-size:.82rem;color:#6b7280">
-                    This quote is complete, so the proof page offers
-                    <strong>Approve and place the order</strong> as a second button.
-                    Pressing it raises a confirmed sales order with no further keying.
-                </div>
-            <?php endif; ?>
-
             <?php if (!empty($proofResponses)): ?>
                 <div style="margin-top:1rem;border-top:1px solid #e5e7eb;padding-top:.9rem">
                     <div style="font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#6b7280;margin-bottom:.5rem">
                         What came back
                     </div>
                     <?php foreach ($proofResponses as $pqR): ?>
-                        <?php
-                        $pqOrdered = $pqR['action'] === 'approved_ordered';
-                        $pqOk      = $pqOrdered || $pqR['action'] === 'approved';
-                        ?>
+                        <?php $pqOk = $pqR['action'] === 'approved'; ?>
                         <div style="border-left:3px solid <?= $pqOk ? '#bbf7d0' : '#fcd34d' ?>;background:#fff;
                                     border:1px solid #e5e7eb;border-left-width:3px;border-radius:0 6px 6px 0;
                                     padding:.7rem .9rem;margin-bottom:.5rem">
                             <div style="font-size:.9rem">
                                 <strong><?= e($pqR['respondent_name']) ?></strong>
-                                <?= $pqOrdered ? 'approved and ordered' : ($pqOk ? 'approved' : 'asked for a change to') ?>
+                                <?= $pqOk ? 'approved' : 'asked for a change to' ?>
                                 <strong><?= e($pqR['artwork_title']) ?></strong>
                                 (v<?= (int)$pqR['revision_no'] ?>)
                             </div>

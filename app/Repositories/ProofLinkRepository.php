@@ -145,11 +145,7 @@ class ProofLinkRepository
                    TRIM(CONCAT(COALESCE(u.first_name,\'\'), \' \', COALESCE(u.last_name,\'\'))) AS author_name,
                    (SELECT MAX(r.created_at) FROM proof_responses r WHERE r.proof_link_id = l.id) AS answered_at,
                    (SELECT COUNT(*) FROM proof_responses r WHERE r.proof_link_id = l.id) AS response_count,
-                   /* IN, not =. An approval that also placed the order is still an
-                      approval, and counting only the plain one would put an answered
-                      proof back in the chase list to be rung about. */
-                   (SELECT COUNT(*) FROM proof_responses r WHERE r.proof_link_id = l.id AND r.action IN (\'approved\', \'approved_ordered\')) AS approved_count,
-                   (SELECT COUNT(*) FROM proof_responses r WHERE r.proof_link_id = l.id AND r.action = \'approved_ordered\') AS ordered_count,
+                   (SELECT COUNT(*) FROM proof_responses r WHERE r.proof_link_id = l.id AND r.action = \'approved\') AS approved_count,
                    (SELECT COUNT(*) FROM proof_responses r WHERE r.proof_link_id = l.id AND r.action = \'change_requested\') AS change_count
               FROM proof_links l
               JOIN quotes q          ON q.id = l.quote_id

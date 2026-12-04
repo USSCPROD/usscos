@@ -259,46 +259,12 @@ hand, with no instructions.
    The sheet names one revision and freezes it, shows the drawing, and states in plain
    words that it proves possession of a mailbox and not a signature. 46 assertions in
    `tests/ProofApprovalTest.php`.
-3. ~~**Phase 3 — approve and order.**~~ **Built 4 December 2026**, on Chip's decision:
-   *"No, we can do it now. I tested that it worked."* The gate below said to wait for
-   real customer use, and real customers do not touch USSCOS before go-live — so waiting
-   meant waiting for cutover. Chip's call stands; the conditions designed for it were
-   built exactly as written rather than loosened.
+3. **Phase 3 — approve and order**, under the conditions above, if phase 1 shows
+   customers actually use it.
 
-   A **separate** button, well below Approve, offered only when
-   `ProofApprovalService::orderReadiness()` says the quote could actually be one: a
-   customer rather than a lead, priced, payment terms set, lines on it, not already
-   converted, not declined or expired. The total, the terms, the ship-to and their PO
-   are shown immediately above it, and it asks for confirmation.
+Do not build phase 3 before phase 1 has been used on real jobs.
 
-   Also only when **exactly one drawing is still waiting**. With two, approving one and
-   ordering would commit a job whose other drawing nobody has agreed to, and the customer
-   would have no way of knowing that is what they did.
-
-   The readiness is checked **again** when the button is pressed, not trusted from the
-   page — a quote can be edited, converted or declined while somebody is looking at it,
-   and a stale tab is the ordinary way that happens.
-
-   **If the order cannot be raised, the approval still stands.** It is recorded as a
-   plain `approved`, the customer is told USSC will be in touch, and the notification to
-   whoever wrote the quote says in words that the order was asked for, does not exist,
-   and needs raising by hand. That outcome is the one where silence leaves two people
-   each believing the other has it.
-
-   `proof_responses.action` gained `approved_ordered` (migration 165) rather than a flag
-   on the existing value: "approved" and "approved and ordered" are different events with
-   different consequences, and that is exactly the question asked when somebody disputes
-   an order. The binder sheet, the chase list and the quote page all say which happened.
-
-   Staff see the reason the button is absent, on the quote page. A missing button with no
-   explanation is how somebody concludes the feature is broken when the truth is that the
-   quote has no payment terms on it.
-
-~~Do not build phase 3 before phase 1 has been used on real jobs.~~ **Overtaken
-4 December 2026** — see phase 3 above. The reasoning below is kept because it is the
-argument the design answers, not because the gate still holds.
-
-**Real use cannot happen before go-live.** Chip, 4 Dec 2026: "This is testing. No real
+**And that cannot happen before go-live.** Chip, 4 Dec 2026: "This is testing. No real
 customer will use it." The only proof link in the database was sent to Chip himself on
 3 December, opened four times and approved by him - which proves the loop works and says
 nothing at all about whether a customer would use it.

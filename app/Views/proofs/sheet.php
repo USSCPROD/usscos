@@ -15,13 +15,7 @@
  * first time it is tested.
  */
 
-/*
- * 'approved_ordered' is an approval too - and the sheet that goes in the binder has to
- * say which of the two happened, because "they approved the drawing" and "they approved
- * the drawing and placed the order" are different things to be holding in a dispute.
- */
-$shOrdered = $r['action'] === 'approved_ordered';
-$shOk      = $shOrdered || $r['action'] === 'approved';
+$shOk    = $r['action'] === 'approved';
 $shImage = (bool)preg_match('/\.(png|jpe?g|gif|webp)$/i', (string)$r['file_name']);
 $shWhen  = static fn (?string $v): string => $v ? date('j F Y, g:ia', strtotime($v)) : '—';
 ?>
@@ -85,7 +79,7 @@ $shWhen  = static fn (?string $v): string => $v ? date('j F Y, g:ia', strtotime(
                 background:<?= $shOk ? '#f0fdf4' : '#fffbeb' ?>">
         <div style="font-size:1.02rem">
             <strong><?= e($r['respondent_name']) ?></strong>
-            <?= $shOrdered ? 'approved, and placed the order for,' : ($shOk ? 'approved' : 'asked for a change to') ?>
+            <?= $shOk ? 'approved' : 'asked for a change to' ?>
             <strong><?= e($r['artwork_title']) ?></strong>, revision <?= (int)$r['revision_no'] ?>,
             on <?= e($shWhen((string)$r['created_at'])) ?>.
         </div>

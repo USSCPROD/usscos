@@ -127,13 +127,6 @@ class QuoteController extends Controller
             'proofFailure'  => $proofLink === null ? null : ((new \App\Repositories\EmailEventRepository())
                 ->failuresByEmailId([(string)($proofLink['email_id'] ?? '')])[(string)($proofLink['email_id'] ?? '')] ?? null),
             'proofResponses'=> (new \App\Services\ProofApprovalService())->responsesForQuote((int)$id),
-
-            /*
-             * Whether the proof page can offer "approve and place the order", and if not
-             * why - shown to staff so the missing button reads as a quote to finish
-             * rather than a feature that is broken.
-             */
-            'proofOrdering' => (new \App\Services\ProofApprovalService())->orderReadiness((int)$id),
             'proofTo'       => $data['quote']['customer_email'] ?? '',
             ...$data,
         ]);

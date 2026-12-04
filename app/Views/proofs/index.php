@@ -69,9 +69,6 @@ if (!function_exists('pqRows')) {
                         <?php
                         $bits = [];
                         if ((int)$row['approved_count']) { $bits[] = (int)$row['approved_count'] . ' approved'; }
-                        /* Named separately: an order went in without anybody here keying
-                           it, and that is worth a glance today rather than at leisure. */
-                        if ((int)($row['ordered_count'] ?? 0)) { $bits[] = 'ORDER PLACED'; }
                         if ((int)$row['change_count'])   { $bits[] = (int)$row['change_count'] . ' change requested'; }
                         ?>
                         <?= e(implode(', ', $bits)) ?>
