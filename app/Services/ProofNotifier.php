@@ -43,13 +43,22 @@ class ProofNotifier
             return false;
         }
 
-        $approved = $result['action'] === 'approved';
+        $ordered  = $result['action'] === 'approved_ordered';
+        $approved = $ordered || $result['action'] === 'approved';
         $quote    = (string)($link['quote_number'] ?? '');
         $company  = (string)($link['company_name'] ?? 'A customer');
 
-        $subject = $approved
-            ? 'Proof approved — ' . $quote . ' · ' . $company
-            : 'Change requested on proof — ' . $quote . ' · ' . $company;
+        /*
+         * An order having been placed goes in the SUBJECT, not the body. This one needs
+         * acting on today - there is a sales order in the queue that nobody at USSC
+         * keyed - and a subject that reads like the other two gets opened in the
+         * afternoon with the rest.
+         */
+        $subject = match (true) {
+            $ordered  => 'Proof approved AND ORDER PLACED — ' . $quote . ' · ' . $company,
+            $approved => 'Proof approved — ' . $quote . ' · ' . $company,
+            default   => 'Change requested on proof — ' . $quote . ' · ' . $company,
+        };
 
         $sent = $this->mailer->send($to, $subject, $this->body($result), 'USSCOS');
 
@@ -67,12 +76,15 @@ class ProofNotifier
     private function body(array $result): string
     {
         $link     = $result['link'];
-        $approved = $result['action'] === 'approved';
+        $ordered  = $result['action'] === 'approved_ordered';
+        $approved = $ordered || $result['action'] === 'approved';
         $e        = static fn ($v): string => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
 
-        $what = $approved
-            ? '<strong style="color:#166534">approved the proof</strong>'
-            : '<strong style="color:#b45309">asked for a change</strong>';
+        $what = match (true) {
+            $ordered  => '<strong style="color:#166534">approved the proof and placed the order</strong>',
+            $approved => '<strong style="color:#166534">approved the proof</strong>',
+            default   => '<strong style="color:#b45309">asked for a change</strong>',
+        };
 
         // Said exactly as it happened. The link proves possession of an email address,
         // not identity, and the notification should not imply more than that.
@@ -90,7 +102,22 @@ class ProofNotifier
         $html .= '<p><a href="' . $base . '/quotes/' . (int)$link['quote_id'] . '#artwork">'
                . 'Open quote ' . $e($link['quote_number']) . ' in USSCOS</a></p>';
 
-        if ($approved) {
+        if ($ordered && !empty($result['so_id'])) {
+            $html .= '<p><a href="' . $base . '/sales-orders/' . (int)$result['so_id'] . '">'
+                   . 'Open the sales order</a> — it was raised automatically and is already '
+                   . 'confirmed, so it will reach shipping. Check it before it does.</p>';
+        } elseif (!empty($result['order_failed'])) {
+            /*
+             * They pressed "approve and place the order" and no order exists. This is
+             * the one outcome where staying quiet leaves two people each believing the
+             * other has it: the customer has been told USSC will be in touch, and
+             * nothing else will happen unless somebody reads this.
+             */
+            $html .= '<p style="color:#b45309"><strong>They asked to place the order and it '
+                   . 'could not be raised automatically.</strong><br>'
+                   . $e($result['order_failed'])
+                   . '<br>The approval stands. The order does not exist — raise it by hand.</p>';
+        } elseif ($approved) {
             $html .= '<p style="color:#6b7280;font-size:.9em">The quote still has to be '
                    . 'converted to a sales order by hand — approving the artwork does not '
                    . 'place the order.</p>';

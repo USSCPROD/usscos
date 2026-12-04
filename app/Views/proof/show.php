@@ -28,6 +28,26 @@ foreach ($proofs as $pfItem) {
     }
 }
 
+/*
+ * Whether to offer "approve and place the order" at all.
+ *
+ * Three conditions, and all three are about not placing an order nobody meant to place:
+ *
+ *   - the quote is complete enough to BE an order (customer, priced, terms, lines, not
+ *     already converted) - ProofApprovalService::orderReadiness() decides that, and
+ *     checks it again when the button is actually pressed;
+ *   - EXACTLY ONE drawing is still waiting. With two, approving one and ordering would
+ *     commit a job whose other drawing nobody has agreed to - and the customer would
+ *     have no way of knowing that is what they did;
+ *   - nothing has just been submitted, so the button is not sitting under a message
+ *     saying the order is already placed.
+ */
+$pfOrder    = ($ordering ?? ['ready' => false, 'quote' => null])['quote'];
+$pfCanOrder = ($ordering['ready'] ?? false)
+    && count($pfWaiting) === 1
+    && ($flash ?? null) === null
+    && $pfOrder !== null;
+
 $pfIsImage = static function (array $rev): bool {
     $mime = (string)($rev['mime_type'] ?? '');
     if (str_starts_with($mime, 'image/')) {
@@ -104,6 +124,12 @@ $pfIsImage = static function (array $rev): bool {
             <strong>Thank you — your approval is recorded.</strong>
             We have told <?= e($link['author_name'] ?: 'your contact at USSC') ?>, and nothing
             else is needed from you.
+        </div>
+    <?php elseif (($flash ?? null) === 'approved_ordered'): ?>
+        <div class="note note--good">
+            <strong>Thank you — your approval is recorded and your order is placed.</strong>
+            <?= e($link['author_name'] ?: 'Your contact at USSC') ?> has been told and will
+            confirm the details with you. Nothing else is needed from you.
         </div>
     <?php elseif (($flash ?? null) === 'change_requested'): ?>
         <div class="note note--info">
@@ -213,10 +239,86 @@ $pfIsImage = static function (array $rev): bool {
                     <td class="r" style="padding-top:10px"><strong><?= e(money((float)$link['total_amount'])) ?></strong></td>
                 </tr>
             </table>
-            <p class="muted" style="margin:12px 0 0">
-                Approving the drawing does not place the order — <?= e($link['author_name'] ?: 'your contact at USSC') ?>
-                will confirm everything else with you.
+            <?php if (!$pfCanOrder): ?>
+                <p class="muted" style="margin:12px 0 0">
+                    Approving the drawing does not place the order — <?= e($link['author_name'] ?: 'your contact at USSC') ?>
+                    will confirm everything else with you.
+                </p>
+            <?php endif; ?>
+        </div>
+    <?php endif; ?>
+
+    <?php if ($pfCanOrder): ?>
+        <?php
+        /*
+         * "Approve and place the order" - phase 3, under the conditions written in
+         * docs/PROOF_APPROVAL.md before any of it was built. A SECOND, explicit button
+         * well below the first one, with the figures it commits to shown above it.
+         *
+         * Wiring this into the Approve button instead was the thing the design
+         * deliberately refused: the first person to open the link a second time to look
+         * at the drawing again would have placed an order nobody placed.
+         */
+        $pfOrderRev = $pfWaiting[0]['latest'];
+        $pfShip     = array_filter([
+            (string)($pfOrder['ship_name'] ?? ''),
+            (string)($pfOrder['ship_address_1'] ?? ''),
+            (string)($pfOrder['ship_address_2'] ?? ''),
+            trim(((string)($pfOrder['ship_city'] ?? '')) . ' ' . ((string)($pfOrder['ship_state'] ?? '')) . ' ' . ((string)($pfOrder['ship_zip'] ?? ''))),
+        ], static fn (string $l): bool => trim($l) !== '');
+        ?>
+        <div class="card noprint">
+            <h2>Happy for us to make a start?</h2>
+            <p>
+                If the drawing is right and you want us to go ahead, you can approve it and
+                place the order in one step. You do not have to — approving on its own is
+                fine, and we will ring you about the rest.
             </p>
+
+            <table style="margin-top:12px">
+                <tr>
+                    <td class="muted">Total</td>
+                    <td class="r"><strong><?= e(money((float)$pfOrder['total_amount'])) ?></strong></td>
+                </tr>
+                <tr>
+                    <td class="muted">Payment terms</td>
+                    <td class="r"><?= e((string)$pfOrder['terms_name']) ?></td>
+                </tr>
+                <?php if ($pfShip !== []): ?>
+                    <tr>
+                        <td class="muted" style="vertical-align:top">Shipping to</td>
+                        <td class="r">
+                            <?php foreach ($pfShip as $pfLineText): ?>
+                                <div><?= e($pfLineText) ?></div>
+                            <?php endforeach; ?>
+                        </td>
+                    </tr>
+                <?php endif; ?>
+                <?php if (!empty($pfOrder['po_number'])): ?>
+                    <tr>
+                        <td class="muted">Your PO</td>
+                        <td class="r"><?= e((string)$pfOrder['po_number']) ?></td>
+                    </tr>
+                <?php endif; ?>
+            </table>
+
+            <form method="POST" action="/proof/<?= e($link['token']) ?>/respond">
+                <input type="hidden" name="revision_id" value="<?= (int)$pfOrderRev['id'] ?>">
+
+                <label for="ordername">Your name</label>
+                <input type="text" id="ordername" name="respondent_name" maxlength="150"
+                       required autocomplete="name" placeholder="Who is placing this order">
+
+                <button class="btn btn--approve" type="submit" name="action" value="approve_order"
+                        onclick="return pfConfirmOrder(this.form)">
+                    Approve and place the order
+                </button>
+                <p class="muted" style="margin:8px 0 0">
+                    This approves the drawing above and places the order for the amount shown.
+                    <?= e($link['author_name'] ?: 'Your contact at USSC') ?> will confirm the
+                    delivery date with you.
+                </p>
+            </form>
         </div>
     <?php endif; ?>
 
@@ -231,6 +333,16 @@ $pfIsImage = static function (array $rev): bool {
 <script>
 /* A change request with no words in it is a phone call we are trying to avoid, so the
    button says so rather than submitting and failing on the server. */
+/* The one button on this page that commits money. A customer who meant to look at the
+   drawing again should not place an order by mis-tapping on a phone. */
+function pfConfirmOrder(form) {
+    var name = form.querySelector('[name=respondent_name]');
+
+    if (!name.value.trim()) { name.focus(); alert('Please enter your name.'); return false; }
+
+    return confirm('Place the order for this quote?');
+}
+
 function pfNeedsReason(form) {
     var name = form.querySelector('[name=respondent_name]');
     var body = form.querySelector('[name=body]');

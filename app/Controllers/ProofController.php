@@ -51,6 +51,12 @@ class ProofController extends Controller
             'error'  => $state['error'],
             'lines'  => $this->quoteLines((int)$state['link']['quote_id']),
             'flash'  => $_GET['done'] ?? null,
+
+            /*
+             * Whether this quote could become an order on the customer's say-so. The
+             * page shows the second button only when it can, and the figures above it.
+             */
+            'ordering' => $this->proofs->orderReadiness((int)$state['link']['quote_id']),
             'problem'=> \App\Services\ProofError::words((string)($_GET['problem'] ?? '')),
         ]);
     }
@@ -62,7 +68,15 @@ class ProofController extends Controller
             return $this->view('proof.gone', ['title' => 'Proof not found'], 400);
         }
 
-        $action = ($_POST['action'] ?? '') === 'approve' ? 'approve' : 'change';
+        /*
+         * Three actions now, and the default is still 'change'. A posted value that is
+         * not recognised must never fall through to approving something.
+         */
+        $action = match ($_POST['action'] ?? '') {
+            'approve'       => 'approve',
+            'approve_order' => 'approve_order',
+            default         => 'change',
+        };
 
         try {
             $result = $this->proofs->respond($token, $action, $_POST, $this->ip($request));

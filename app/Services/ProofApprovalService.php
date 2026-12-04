@@ -182,9 +182,9 @@ class ProofApprovalService
     }
 
     /**
-     * Record an approval, or a request for a change.
+     * Record an approval, a request for a change, or an approval that also orders.
      *
-     * @param  'approve'|'change' $action
+     * @param  'approve'|'approve_order'|'change' $action
      * @throws \RuntimeException with a message intended for the customer
      */
     public function respond(string $token, string $action, array $input, ?string $ip = null): array
@@ -223,7 +223,7 @@ class ProofApprovalService
             throw new ProofError(ProofError::STALE, ProofError::words(ProofError::STALE));
         }
 
-        if ($action === 'approve') {
+        if ($action === 'approve' || $action === 'approve_order') {
             $this->artwork->decide($revisionId, 'approved', [
                 'source'  => 'customer_portal',
                 'user_id' => null,          // nobody at USSC decided this one
@@ -231,12 +231,37 @@ class ProofApprovalService
                 'note'    => trim((string)($input['body'] ?? '')) ?: null,
             ]);
 
+            /*
+             * The approval is recorded before any attempt to raise the order, and is
+             * never undone by one that fails. An approval is a thing the customer did
+             * and said; the order is a record USSC can make by hand in ten seconds.
+             */
+            $order = $action === 'approve_order'
+                ? $this->placeOrder($link)
+                : ['ordered' => false, 'so_id' => null, 'why' => null];
+
             $this->links->recordResponse(
-                (int)$link['id'], $revisionId, 'approved',
+                (int)$link['id'], $revisionId,
+                $order['ordered'] ? 'approved_ordered' : 'approved',
                 trim((string)($input['body'] ?? '')) ?: null, $name, $ip
             );
 
-            return ['action' => 'approved', 'link' => $link, 'revision' => $revision, 'name' => $name];
+            return [
+                'action'   => $order['ordered'] ? 'approved_ordered' : 'approved',
+                'link'     => $link,
+                'revision' => $revision,
+                'name'     => $name,
+
+                /*
+                 * Why the order was NOT raised, when one was asked for. Carried so the
+                 * customer is told plainly that USSC will be in touch rather than left
+                 * believing an order exists - and so the rep's notification says it too.
+                 */
+                'order_failed' => $action === 'approve_order' && !$order['ordered']
+                    ? ($order['why'] ?? 'The order could not be raised automatically.')
+                    : null,
+                'so_id'    => $order['so_id'],
+            ];
         }
 
         $body = trim((string)($input['body'] ?? ''));
@@ -258,6 +283,134 @@ class ProofApprovalService
         $this->links->recordResponse((int)$link['id'], $revisionId, 'change_requested', $body, $name, $ip);
 
         return ['action' => 'change_requested', 'link' => $link, 'revision' => $revision, 'name' => $name, 'body' => $body];
+    }
+
+    /**
+     * Whether this quote could become an order on the customer's say-so, and if not, why.
+     *
+     * Phase 3 of docs/PROOF_APPROVAL.md, and the conditions are the ones written there
+     * before any of it was built: a complete quote, the figures shown above the button,
+     * and obviously a second thing rather than the default.
+     *
+     * The reasons are returned rather than just a yes or no because they are shown to
+     * STAFF on the quote page. "The button is not there" with no explanation is how
+     * somebody concludes the feature is broken, when the truth is that the quote has no
+     * payment terms on it and would take ten seconds to fix.
+     *
+     * @return array{ready:bool, reasons:list<string>, quote:?array}
+     */
+    public function orderReadiness(int $quoteId): array
+    {
+        $quote = Database::selectOne(
+            'SELECT q.id, q.quote_number, q.customer_id, q.lead_id, q.created_by,
+                    q.status, q.sales_order_id, q.total_amount, q.po_number,
+                    q.ship_name, q.ship_address_1, q.ship_address_2, q.ship_city,
+                    q.ship_state, q.ship_zip,
+                    c.company_name,
+                    pt.name AS terms_name,
+                    (SELECT COUNT(*) FROM quote_line_items li WHERE li.quote_id = q.id) AS line_count
+               FROM quotes q
+               LEFT JOIN customers c      ON c.id = q.customer_id
+               LEFT JOIN payment_terms pt ON pt.id = q.payment_term_id
+              WHERE q.id = ?',
+            [$quoteId]
+        );
+
+        if ($quote === false) {
+            return ['ready' => false, 'reasons' => ['The quote no longer exists.'], 'quote' => null];
+        }
+
+        $reasons = [];
+
+        /*
+         * A lead cannot have a sales order - the same wall convertToSO() hits, caught
+         * here so the customer never sees a button that cannot work. Quoting a lead is
+         * the normal way round, so this is an ordinary state and not a fault.
+         */
+        if ((int)($quote['customer_id'] ?? 0) === 0) {
+            $reasons[] = $quote['lead_id']
+                ? 'The quote is for a lead, so it needs converting to a customer first.'
+                : 'The quote has no customer on it.';
+        }
+
+        if ((int)$quote['line_count'] === 0) {
+            $reasons[] = 'The quote has no lines on it.';
+        }
+
+        if ((float)$quote['total_amount'] <= 0) {
+            $reasons[] = 'The quote is not priced.';
+        }
+
+        // Terms decide when USSC gets paid. Letting a customer place an order without
+        // them agreed is the one condition here that costs money rather than time.
+        if (($quote['terms_name'] ?? null) === null) {
+            $reasons[] = 'The quote has no payment terms set.';
+        }
+
+        if ($quote['sales_order_id'] !== null) {
+            $reasons[] = 'An order has already been raised from this quote.';
+        }
+
+        if (in_array((string)$quote['status'], ['declined', 'expired'], true)) {
+            $reasons[] = 'The quote is ' . $quote['status'] . '.';
+        }
+
+        return ['ready' => $reasons === [], 'reasons' => $reasons, 'quote' => $quote];
+    }
+
+    /**
+     * Approve the drawing and raise the order from the quote.
+     *
+     * Called only from respond(), and only for the explicit second button.
+     *
+     * The ORDER OF THE TWO MATTERS. The approval is recorded first and is never undone
+     * by a conversion that fails: an approval is a thing the customer did and said, and
+     * throwing it away because a foreign key was unhappy would lose the valuable half to
+     * protect the replaceable one. If the conversion fails, the proof reads as approved
+     * and somebody at USSC presses Convert - exactly where phase 1 left it.
+     *
+     * The order is created under the name of whoever WROTE the quote, not the customer.
+     * They are not a user and have no id, and `created_by` on a sales order means the
+     * person at USSC it belongs to - the same distinction as processed-by versus sales
+     * credit. The customer's part is recorded on the proof response.
+     *
+     * @return array{ordered:bool, so_id:?int, why:?string}
+     */
+    private function placeOrder(array $link): array
+    {
+        $quoteId   = (int)$link['quote_id'];
+        $readiness = $this->orderReadiness($quoteId);
+
+        /*
+         * Re-checked HERE and not trusted from the page. A quote can be edited, declined
+         * or converted between the proof page rendering and the button being pressed -
+         * and a stale tab is the ordinary way that happens, not an attack.
+         */
+        if (!$readiness['ready']) {
+            return ['ordered' => false, 'so_id' => null, 'why' => implode(' ', $readiness['reasons'])];
+        }
+
+        $author = (int)($readiness['quote']['created_by'] ?? 0);
+
+        try {
+            $soId = (new \App\Services\QuoteService())->convertToSO($quoteId, $author);
+        } catch (\PDOException $e) {
+            Logger::error('Proof approve-and-order failed to convert', [
+                'quote' => $quoteId,
+                'why'   => $e->getMessage(),
+            ]);
+
+            return ['ordered' => false, 'so_id' => null, 'why' => 'The order could not be raised automatically.'];
+        } catch (\RuntimeException $e) {
+            Logger::error('Proof approve-and-order refused', [
+                'quote' => $quoteId,
+                'why'   => $e->getMessage(),
+            ]);
+
+            return ['ordered' => false, 'so_id' => null, 'why' => $e->getMessage()];
+        }
+
+        return ['ordered' => true, 'so_id' => $soId, 'why' => null];
     }
 
     /**

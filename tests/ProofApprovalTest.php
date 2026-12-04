@@ -344,4 +344,69 @@ $check($sheet['file_path'] === '/uploads/quotes/7/sb-1.png',
 $check($links->findResponse(999999) === null,
     'an answer that does not exist is nothing, not an empty sheet');
 
+// ------------------------------------------- approve and place the order (phase 3)
+
+/*
+ * The downgrade path, which is the one that matters.
+ *
+ * A customer presses "approve and place the order" and the order cannot be raised - the
+ * quote was edited, converted or declined while they were looking at it. The approval
+ * must still stand: it is a thing the customer did and said, and throwing it away
+ * because a conversion failed would lose the valuable half to protect the replaceable
+ * one. What must NOT happen is the page telling them an order exists when none does.
+ */
+$pdo->exec("ALTER TABLE quotes ADD COLUMN payment_term_id INTEGER");
+$pdo->exec("ALTER TABLE quotes ADD COLUMN po_number TEXT");
+$pdo->exec("ALTER TABLE quotes ADD COLUMN ship_name TEXT");
+$pdo->exec("ALTER TABLE quotes ADD COLUMN ship_address_1 TEXT");
+$pdo->exec("ALTER TABLE quotes ADD COLUMN ship_address_2 TEXT");
+$pdo->exec("ALTER TABLE quotes ADD COLUMN ship_city TEXT");
+$pdo->exec("ALTER TABLE quotes ADD COLUMN ship_state TEXT");
+$pdo->exec("ALTER TABLE quotes ADD COLUMN ship_zip TEXT");
+$pdo->exec("CREATE TABLE payment_terms(id INTEGER, name TEXT)");
+$pdo->exec("CREATE TABLE quote_line_items(id INTEGER, quote_id INTEGER, description TEXT)");
+
+// Quote 6 has no terms and no lines, so it can never be ordered from. It already
+// carries its own artwork from the scoping assertions above.
+$rev6 = $otherRev;
+
+$service->sendTo(6, 'dave@acme.test');
+$token6 = (string)$links->forQuote(6)['token'];
+
+$check($service->orderReadiness(6)['ready'] === false, 'the incomplete quote cannot be ordered');
+
+$tried = $service->respond($token6, 'approve_order', [
+    'revision_id' => $rev6, 'respondent_name' => 'Dave Jones',
+], '203.0.113.9');
+
+$check($tried['action'] === 'approved', 'a failed order is recorded as a plain approval, not as an order');
+$check($tried['order_failed'] !== null, 'and says why the order was not raised');
+$check($tried['so_id'] === null, 'with no order behind it');
+
+$rev6Row = $artRepo->findRevision($rev6);
+$check($rev6Row['status'] === 'approved', 'the approval itself stands regardless');
+
+/*
+ * And the rep is told in words that leave nobody waiting on anybody. This is the one
+ * outcome where silence means the customer believes an order exists and USSC does not
+ * know one was asked for.
+ */
+$before6 = count($mailbox->sent);
+(new App\Services\ProofNotifier($mailbox))->tell($tried);
+$toldFail = $mailbox->sent[$before6] ?? null;
+
+$check($toldFail !== null && str_contains($toldFail['html'], 'could not be raised'),
+    'the notification says the order was asked for and does not exist');
+$check(str_contains($toldFail['html'], 'raise it by hand'),
+    'and says what to do about it, rather than only reporting it');
+
+/*
+ * An unrecognised action must never fall through to approving something. The controller
+ * maps anything it does not know to 'change', and a change with no reason is refused -
+ * so a malformed post cannot approve a drawing by accident.
+ */
+$check($refused(fn () => $service->respond($token6, 'nonsense', [
+    'revision_id' => $rev6, 'respondent_name' => 'Dave Jones',
+])), 'an action nobody recognises does not approve anything');
+
 echo "\nAll proof approval assertions passed.\n";
