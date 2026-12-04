@@ -391,6 +391,99 @@ final class StockAvailability
     }
 
     /**
+     * What is short on each order, whether or not anything is blocking it.
+     *
+     * blockedOrders() answers "may this start", and deliberately exempts an order once
+     * somebody has begun picking it - work already underway is never stopped. The effect
+     * on the queue was that a short order said "Ask the customer first" right up until
+     * the moment it was picked, and from then on said nothing at all. Chip, 4 Dec 2026,
+     * looking at SO 10 and SO 16: "many have out of stock products that should ask, or at
+     * least put a note that out of stock." Both of those were genuinely short; both had
+     * gone quiet.
+     *
+     * So this one never exempts anything. It is a note, not a gate - it stops no work and
+     * refuses no button.
+     *
+     * Same INNER join as blockedOrders(), for the same reason: a product with no stock row
+     * has never been counted, and guessing it is at zero would mark almost every order in
+     * the building short until the real counts arrive at cutover.
+     *
+     * @param int[] $orderIds
+     * @return array<int,array{lines:int, skus:list<string>, answered:bool}>
+     */
+    public static function shortages(array $orderIds): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $orderIds))));
+
+        if ($ids === []) {
+            return [];
+        }
+
+        $placeholders = implode(',', array_fill(0, count($ids), '?'));
+
+        $rows = Database::select(
+            "SELECT w.sales_order_id, p.sku,
+                    (so.shortage_decision IS NOT NULL) AS answered
+               FROM (
+                     SELECT li.sales_order_id,
+                            li.product_id,
+                            SUM(li.qty_ordered - li.qty_shipped) AS wanted
+                       FROM sales_order_line_items li
+                      WHERE li.sales_order_id IN ({$placeholders})
+                        AND li.product_id IS NOT NULL
+                   GROUP BY li.sales_order_id, li.product_id
+                    ) w
+               JOIN products p ON p.id = w.product_id
+               JOIN (
+                     SELECT product_id, SUM(qty_on_hand) AS on_hand
+                       FROM product_stock
+                   GROUP BY product_id
+                    ) ps ON ps.product_id = w.product_id
+               JOIN sales_orders so ON so.id = w.sales_order_id
+              WHERE p.item_type IN ('inventory_part', 'inventory_assembly')
+                AND w.wanted > 0
+                AND w.wanted > ps.on_hand
+           ORDER BY w.sales_order_id, p.sku",
+            $ids
+        );
+
+        $out = [];
+
+        foreach ($rows as $row) {
+            $id = (int)$row['sales_order_id'];
+
+            if (!isset($out[$id])) {
+                $out[$id] = ['lines' => 0, 'skus' => [], 'answered' => (bool)$row['answered']];
+            }
+
+            $out[$id]['lines']++;
+            $out[$id]['skus'][] = (string)$row['sku'];
+        }
+
+        return $out;
+    }
+
+    /**
+     * The note itself, as a sentence.
+     *
+     * The SKUs are named rather than counted. "2 items short" sends somebody to open the
+     * order to find out which; the queue already knows, and saying so costs nothing.
+     *
+     * @param array{lines:int, skus:list<string>, answered:bool} $short
+     */
+    public static function shortageNote(array $short): string
+    {
+        $skus = $short['skus'];
+        $list = count($skus) <= 3
+            ? implode(', ', $skus)
+            : implode(', ', array_slice($skus, 0, 3)) . ' and ' . (count($skus) - 3) . ' more';
+
+        return $short['answered']
+            ? 'Short on ' . $list . ' - the customer has been asked and answered.'
+            : 'Short on ' . $list . ' by the stock records.';
+    }
+
+    /**
      * Why this order must not ship yet, or null when it may.
      *
      * This is the OTHER end of the same situation. pickBlock() stops work starting on an

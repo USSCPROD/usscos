@@ -51,6 +51,14 @@ class ShippingController extends Controller
             'blocked'   => \App\Services\StockAvailability::blockedOrders(
                 array_map('intval', array_column($orders, 'id'))
             ),
+
+            /*
+             * What is short, blocking or not. blockedOrders() goes quiet the moment
+             * somebody starts picking, which left a genuinely short order looking fine.
+             */
+            'shortages' => \App\Services\StockAvailability::shortages(
+                array_map('intval', array_column($orders, 'id'))
+            ),
         ]);
     }
 

@@ -4,6 +4,9 @@
    if a caller forgets to pass it. */
 $blocked = $blocked ?? [];
 
+/* What is short on each order, blocking or not — see StockAvailability::shortages(). */
+$shortages = $shortages ?? [];
+
 $statusLabel = [
     'confirmed'         => 'Confirmed',
     'processing'        => 'Processing',
@@ -518,6 +521,23 @@ if ($activeTab === 'all') {
                                style="<?= $needsPick ? $lead : $quiet ?>">Pick</a>
                             <a href="/shipping/<?= (int)$o['id'] ?>/pack"
                                style="<?= $needsPack ? $lead : $quiet ?>">Pack</a>
+                            <?php endif; ?>
+                            <?php
+                            /*
+                             * Short, but not blocked - so a note, beside the buttons that
+                             * still work. Suppressed when the row already carries the red
+                             * block above, which says the same thing more loudly.
+                             *
+                             * Why this exists: once picking starts, the block lifts and the
+                             * row went completely silent about a shortage that had not gone
+                             * anywhere. Correct logic that says nothing reads as no problem.
+                             */
+                            $rowShort = $shortages[(int)$o['id']] ?? null;
+                            ?>
+                            <?php if ($rowBlock === null && $rowShort !== null): ?>
+                                <div style="margin-top:.35rem;font-size:.78rem;color:#92400e">
+                                    <?= e(\App\Services\StockAvailability::shortageNote($rowShort)) ?>
+                                </div>
                             <?php endif; ?>
                             <?php
                             /*
