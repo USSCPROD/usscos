@@ -87,6 +87,24 @@ $uri     = $secret ? \App\Controllers\TwoFactorController::uriFor($user, $secret
                 <a href="/settings/profile" class="btn btn--secondary">Cancel</a>
             </div>
         </form>
+
+        <!--
+            Starting again throws the key above away. It is a button of its own, with a
+            warning, because doing it silently on a page refresh is what made "the code
+            doesn't work" impossible to diagnose the first time round.
+        -->
+        <div style="border-top:1px solid #e5e7eb;margin-top:1.4rem;padding-top:1rem">
+            <p style="margin:0 0 .6rem;font-size:.85rem;color:#6b7280">
+                Phone showing a code that keeps being refused? The entry on your phone and
+                the key above may have drifted apart. Start again, delete the old USSCOS
+                entry from your phone, and add the new key.
+            </p>
+            <form method="POST" action="/settings/two-factor/begin"
+                  onsubmit="return confirm('Start again with a new key? The entry already on your phone will stop working.')">
+                <?= csrf_field() ?>
+                <button type="submit" class="btn btn--secondary btn--sm">Start again with a new key</button>
+            </form>
+        </div>
     </div>
 
 <?php elseif ($enabled): ?>

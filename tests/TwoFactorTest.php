@@ -114,8 +114,22 @@ $check(
 );
 $check(!$twoFactor->check($user(), Totp::current($secret), null), 'an unconfirmed account refuses even a correct code');
 
+// A half-finished enrolment has to survive a page refresh. It is read back from the
+// user row rather than a flash, because the flash version silently issued a NEW secret
+// on the next attempt while the phone still held the old one — every code the app
+// produced was then correct for a key the server had thrown away, and the only symptom
+// was "the code doesn't work".
+$check(
+    $user()['totp_secret'] === $secret,
+    'an unconfirmed secret is still readable afterwards, so a refresh resumes the same enrolment'
+);
+
 $second = $twoFactor->begin(1);
-$check($second !== $secret, 'starting again replaces the secret — an abandoned QR stops working');
+$check($second !== $secret, 'starting again deliberately replaces the secret');
+$check(
+    !Totp::verify($second, Totp::current($secret)),
+    'after starting again, a code from the old key is refused — which is why it cannot happen by accident'
+);
 $secret = $second;
 
 try {

@@ -6,7 +6,6 @@ namespace App\Controllers;
 
 use App\Core\Auth;
 use App\Core\Controller;
-use App\Core\Database;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
@@ -41,20 +40,37 @@ class TwoFactorController extends Controller
 
     public function show(Request $request, Response $response): Response
     {
-        $user = Auth::user();
+        $user    = Auth::user();
+        $enabled = $this->twoFactor->isOn($user);
+
+        /*
+         * An unconfirmed secret is read back from the user row, NOT from a one-shot
+         * flash. The flash version of this was a trap: refresh the page and the secret
+         * vanished, the screen went back to offering "Set it up", and pressing it issued
+         * a BRAND NEW secret while the phone still held the old one. Every code the app
+         * produced was then correct for a secret the server had thrown away, and the
+         * only symptom was "the code doesn't work" — with nothing on either screen to
+         * say why. Resuming the same enrolment is the whole point.
+         */
+        $secret = $enabled ? null : ($user['totp_secret'] ?: null);
 
         return $this->view('settings.two-factor', [
-            'title'     => 'Two-step sign-in',
-            'user'      => $user,
-            'enabled'   => $this->twoFactor->isOn($user),
-            'left'      => $this->twoFactor->recoveryCodesLeft((int)$user['id']),
+            'title'   => 'Two-step sign-in',
+            'user'    => $user,
+            'enabled' => $enabled,
+            'left'    => $this->twoFactor->recoveryCodesLeft((int)$user['id']),
             // Shown once, immediately after they are issued, and never retrievable again.
-            'codes'     => Session::getFlash('recovery_codes', []),
-            'secret'    => Session::getFlash('pending_secret'),
+            'codes'   => Session::getFlash('recovery_codes', []),
+            'secret'  => $secret,
         ]);
     }
 
-    /** Make a secret and show it. Not in force until confirm() proves the app works. */
+    /**
+     * Make a secret and show it. Not in force until confirm() proves the app works.
+     *
+     * This THROWS AWAY any enrolment already in progress, so it is only reached from the
+     * "start again" button, never from a page load. The button says what it does.
+     */
     public function begin(Request $request, Response $response): Response
     {
         $user = Auth::user();
@@ -64,7 +80,11 @@ class TwoFactorController extends Controller
             return $response->redirect('/settings/two-factor');
         }
 
-        Session::flash('pending_secret', $this->twoFactor->begin((int)$user['id']));
+        $this->twoFactor->begin((int)$user['id']);
+
+        if (!empty($user['totp_secret'])) {
+            Session::flash('success', 'Started again with a new key. Remove the old USSCOS entry from your phone — it will not work any more.');
+        }
 
         return $response->redirect('/settings/two-factor');
     }
@@ -78,14 +98,8 @@ class TwoFactorController extends Controller
         } catch (\RuntimeException $e) {
             Session::flash('error', $e->getMessage());
 
-            // The secret has to come back with them, or a mistyped code means starting
-            // the whole scan again — and the app on their phone would still hold the old
-            // one, which is the confusing version of this failure.
-            $row = Database::selectOne('SELECT totp_secret FROM users WHERE id = ?', [$user['id']]);
-            if ($row !== false && !empty($row['totp_secret'])) {
-                Session::flash('pending_secret', (string)$row['totp_secret']);
-            }
-
+            // Nothing to carry back: show() reads the unconfirmed secret from the user
+            // row, so a mistyped code returns to the same key rather than a new one.
             return $response->redirect('/settings/two-factor');
         }
 
