@@ -106,7 +106,7 @@ what anyone had *done*.
 > after the fact; the dashboard feed printed every description twice, linked every reference
 > to `#`, and its "View all activity" pointed at a route that has never existed.
 
-### Fulfillment, the job binder and proof approval — 3 December 2026
+### Fulfillment, the job binder, proof approval and undelivered mail — 3 December 2026
 
 One day's work, in two halves. The morning was the shop floor: what a scan is actually
 allowed to mean. The afternoon was paperwork: where a file lives, who can see it, and
@@ -180,6 +180,50 @@ how a customer says yes to a drawing.
       - The quote page shows the link, whether it has been **opened**, and what came back.
       Designed and decided in [PROOF_APPROVAL.md](PROOF_APPROVAL.md).
 
+**Online proof approval — phase 2, and knowing whether the email arrived**
+
+- [x] **`/proofs`, the chase list.** Every live proof link in three buckets: **did not
+      arrive**, **never opened**, **opened but no answer**, then answered. The two waiting
+      buckets are ordered oldest first, because that is the order you ring people in. It
+      scopes itself to the quotes a person wrote for roles that see only their own work.
+- [x] **A printable approval sheet** for each answer, linked from the quote. The live link
+      **cannot** be the record of what was agreed — it always shows the current drawing, so
+      a later revision silently changes what it shows. The sheet names one revision and
+      freezes it, and states in plain words that it proves possession of a mailbox and not
+      a signature.
+- [x] **`/webhook/smtp2go` and `email_events`** (migration 159). *"Never opened"* covered
+      two situations needing opposite responses — a customer who has not got to it, and an
+      email that never arrived. The provider knew within seconds and nobody had asked.
+      Recorded for **all** outbound mail, not just proofs.
+      - SMTP2GO **signs nothing** — no HMAC, no signature header, checked against their
+        developer documentation rather than assumed. Writing verification against an
+        invented scheme would have looked right and protected nothing. The protection is a
+        bearer token configured on their side, and unlike `/webhook/lead` this endpoint
+        **fails closed**.
+      - Their body format is a dropdown on their side, a batch is undocumented either way,
+        and no sample payload is published — so the intake trusts none of it and keeps the
+        raw body beside every row.
+      - Set up on the SMTP2GO account (login `info@stencilsplus.com`) and **scoped to the
+        `usscos` sending key**, not the two websites' keys. Tested from their end: all four
+        events returned 200 and parsed first time.
+- [x] **`/admin/email-failures` — "Undelivered mail".** The whole-account view, for owners,
+      admins and the bookkeeper. Addresses first and messages second, because one address
+      failing ten times is one thing to fix and not ten things to read. Each address names
+      the login, customer or lead it belongs to.
+      Written up in [EMAIL_EVENTS.md](EMAIL_EVENTS.md).
+
+> **It found something the day it was built.** `hpi@usscproducts.com` — Herman Irani, the
+> **owner of the company** — hard-bounced on 26 Nov and is suppressed at SMTP2GO. Every
+> message USSCOS has sent him since was rejected at submission, including two lead
+> notifications on 30 Nov that nobody saw and nothing reported. `chip@usscproducts.com`
+> receives the same mail from the same sender over the same route without trouble, which
+> puts the cause on his mailbox rather than on DNS or the tenant — characteristically a
+> delivery restriction requiring authenticated senders, which refuses SMTP2GO while
+> internal Outlook mail arrives untouched. **That is why nobody noticed.**
+>
+> For Shane, and then the suppression cleared at SMTP2GO in that order — see
+> [MICROSOFT_365.md](MICROSOFT_365.md).
+
 > **Proven end to end on real data, 3 Dec 2026:** a proof emailed to two addresses,
 > opened and approved on a phone, the approval mailed back to the person who wrote the
 > quote, the lead converted to a customer, the quote converted to **SO #90044** — and the
@@ -188,9 +232,9 @@ how a customer says yes to a drawing.
 > **Still open from this work:** DKIM for usscproducts.com, deliberately deferred to the
 > Microsoft 365 build. See [MICROSOFT_365.md](MICROSOFT_365.md).
 >
-> Tests grew from 69 assertions across 4 files to 198 across 8 — four new files today
-> (pallet loading, pallet stock, the quote binder, proof approval), covering the two
-> faults above that no test had caught.
+> Tests grew from 69 assertions across 4 files to 258 across 9 — five new files
+> (pallet loading, pallet stock, the quote binder, proof approval, email events),
+> covering the faults above that no test had caught.
 
 ### Products & data
 - [x] Product page with image gallery and document library (SDS/TDS/flyers)
@@ -309,8 +353,11 @@ records exist but only 4,156 have ever ordered.
    > **Online proof approval — phases 1 and 2 are built and deployed**, 3 Dec 2026: the
    > customer approves or requests a change by link instead of by phone, `/proofs` is the
    > chase list that separates "never opened" from "opened, no answer", and each answer
-   > prints as a sheet for the binder. Phase 3 ("Approve and place the order") waits until
-   > phase 1 has been used on real jobs. See [PROOF_APPROVAL.md](PROOF_APPROVAL.md).
+   > prints as a sheet for the binder. The mail provider's bounces now feed it, so a proof
+   > that never arrived no longer reads as a customer taking their time — see
+   > [EMAIL_EVENTS.md](EMAIL_EVENTS.md). Phase 3 ("Approve and place the order") waits
+   > until phase 1 has been used on real jobs. See
+   > [PROOF_APPROVAL.md](PROOF_APPROVAL.md).
 7. **Security hardening** — 2FA and login lockout. ~~Audit log~~ done 2026-11-24.
    > CSRF is now enforced (2026-08). The middleware existed but was applied to no route;
    > 36 POST forms were missing tokens and have been fixed. `/api/*` and `/webhook/*`
