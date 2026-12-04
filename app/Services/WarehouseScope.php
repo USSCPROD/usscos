@@ -56,6 +56,21 @@ class WarehouseScope
         return $user !== null && in_array($user['role'] ?? '', self::ROLES, true);
     }
 
+    /**
+     * Single pages outside the allowed sections, matched exactly rather than by prefix.
+     *
+     * The packing slip is the document that goes IN the box. The shipping queue puts a
+     * button for it on every row, and for a warehouse login that button bounced them back
+     * to the queue with "that section isn't available" — on the one piece of paper the
+     * job actually requires. It lives under /sales-orders, which they must not have, so
+     * a prefix entry would hand them every order in the company.
+     *
+     * {id} stands for a number and nothing else.
+     */
+    private const ALLOWED_PAGES = [
+        '/sales-orders/{id}/packing-slip',
+    ];
+
     /** True when this path is one a warehouse login may open. */
     public static function isAllowed(string $uri): bool
     {
@@ -63,6 +78,14 @@ class WarehouseScope
 
         foreach (self::ALLOWED as $prefix) {
             if ($path === $prefix || str_starts_with($path, $prefix . '/')) {
+                return true;
+            }
+        }
+
+        foreach (self::ALLOWED_PAGES as $page) {
+            $pattern = '#^' . str_replace('\{id\}', '\d+', preg_quote($page, '#')) . '$#';
+
+            if (preg_match($pattern, $path) === 1) {
                 return true;
             }
         }
