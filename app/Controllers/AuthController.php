@@ -98,10 +98,24 @@ class AuthController extends Controller
      * Where a sign-in ends up.
      *
      * Warehouse staff have no dashboard to land on - it is the first page they are not
-     * allowed to open - so they start where their work is.
+     * allowed to open - so they start where their work is. The same is true of a
+     * distributor, who has less of the application than anybody: landing them on
+     * /dashboard would bounce them to the portal with an error about a page they never
+     * asked for, which is a poor first second of the day for an outside company.
+     *
+     * The intended path is checked against the same scope before being honoured. A
+     * bookmark or an expired tab is the usual way somebody arrives holding a path they
+     * may not open, and sending them there to be refused teaches them the link is
+     * broken rather than closed.
      */
     private function landingFor(string $intended): string
     {
+        if (\App\Services\DistributorScope::isDistributor()) {
+            return $intended !== '' && \App\Services\DistributorScope::isAllowed($intended)
+                ? $intended
+                : '/portal';
+        }
+
         $home = \App\Services\WarehouseScope::isWarehouse() ? '/shipping' : '/dashboard';
 
         if ($intended === '') {

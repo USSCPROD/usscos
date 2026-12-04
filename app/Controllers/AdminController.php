@@ -572,12 +572,34 @@ class AdminController extends Controller
         ]);
     }
 
+    /**
+     * The company name behind a distributor login's customer_id, for the user form.
+     *
+     * A label only - the form saves the id. Looked up here rather than in the view
+     * because a view does not query.
+     */
+    private function portalCustomerName(?array $item): string
+    {
+        $id = (int)($item['customer_id'] ?? 0);
+
+        if ($id <= 0) {
+            return '';
+        }
+
+        $customer = (new \App\Repositories\CustomerRepository())->findById($id);
+
+        return $customer === false
+            ? ''
+            : (string)($customer['company_name'] ?? $customer['display_name'] ?? '');
+    }
+
     public function usersCreate(Request $request, Response $response): Response
     {
         return $this->view('admin.users_form', [
-            'title'       => 'Add User',
-            'item'        => null,
-            'departments' => $this->repo->allDepartments(),
+            'title'              => 'Add User',
+            'item'               => null,
+            'departments'        => $this->repo->allDepartments(),
+            'portalCustomerName' => '',
         ]);
     }
 
@@ -585,11 +607,12 @@ class AdminController extends Controller
     {
         if ($_POST['password'] !== ($_POST['password_confirm'] ?? '')) {
             return $this->view('admin.users_form', [
-                'title'       => 'Add User',
-                'item'        => null,
-                'old'         => $_POST,
-                'error'       => 'Passwords do not match.',
-                'departments' => $this->repo->allDepartments(),
+                'title'              => 'Add User',
+                'item'               => null,
+                'old'                => $_POST,
+                'error'              => 'Passwords do not match.',
+                'departments'        => $this->repo->allDepartments(),
+                'portalCustomerName' => $this->portalCustomerName($_POST),
             ]);
         }
         try {
@@ -606,9 +629,10 @@ class AdminController extends Controller
         $item = $this->repo->findUser((int)$id);
         if (!$item) return $this->view('errors.404', ['title' => 'Not Found'], 404);
         return $this->view('admin.users_form', [
-            'title'       => 'Edit User',
-            'item'        => $item,
-            'departments' => $this->repo->allDepartments(),
+            'title'              => 'Edit User',
+            'item'               => $item,
+            'departments'        => $this->repo->allDepartments(),
+            'portalCustomerName' => $this->portalCustomerName($item),
         ]);
     }
 

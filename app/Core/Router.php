@@ -176,6 +176,7 @@ class Router
             'company' => \App\Middleware\CompanyMiddleware::class,
             'warehouse' => \App\Middleware\WarehouseOnlyMiddleware::class,
             'twofactor' => \App\Middleware\TwoFactorMiddleware::class,
+            'distributor' => \App\Middleware\DistributorOnlyMiddleware::class,
         ];
 
         $class = $map[$name] ?? $name;

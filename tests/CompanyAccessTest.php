@@ -73,7 +73,7 @@ check($middleware->handle(requestFor('/admin/users/1/edit','POST'), new Response
 // Exercise actual repository INSERT/UPDATE with isolated storage, never the application environment.
 $pdo = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC]);
 (new ReflectionProperty(Database::class, 'connection'))->setValue(null, $pdo);
-$pdo->exec('CREATE TABLE users(id INTEGER PRIMARY KEY AUTOINCREMENT,company_id INTEGER,first_name TEXT,last_name TEXT,email TEXT,password TEXT,role TEXT,department_id INTEGER,phone TEXT,title TEXT,commission_rate NUMERIC,rep_code TEXT,is_active INTEGER,permissions TEXT,deleted_at TEXT)');
+$pdo->exec('CREATE TABLE users(id INTEGER PRIMARY KEY AUTOINCREMENT,company_id INTEGER,first_name TEXT,last_name TEXT,email TEXT,password TEXT,role TEXT,department_id INTEGER,phone TEXT,title TEXT,commission_rate NUMERIC,rep_code TEXT,customer_id INTEGER,is_active INTEGER,permissions TEXT,deleted_at TEXT)');
 loginAs($owner);
 $repo = new App\Repositories\AdminRepository();
 $input = ['first_name'=>'Test','last_name'=>'User','email'=>'test@example.invalid','password'=>'test-only-password','role'=>'employee','phone'=>'','title'=>'','company_access'=>['tcc']];

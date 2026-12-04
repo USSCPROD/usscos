@@ -10,8 +10,13 @@ use App\Core\Database;
 /**
  * What the signed-in user is allowed to see.
  *
- * Reps and distributors are limited to their own customers, and to the invoices and
- * sales orders belonging to those customers. Everyone else sees everything.
+ * Reps are limited to their own customers, and to the invoices and sales orders
+ * belonging to those customers. Everyone else sees everything.
+ *
+ * Distributors are NOT handled here - see DistributorScope. They are an outside company
+ * rather than somebody who sells for USSC, and what is theirs is the orders they placed,
+ * not a set of accounts. The two were conflated until 4 Dec 2026, which left a
+ * distributor login scoped by a rep id it would never have.
  *
  * The link is `customers.sales_rep_id` -> `sales_reps.id`, and the rep's login is joined
  * through `sales_reps.user_id`. `customers.rep_id` is the older column from migration 027
@@ -27,7 +32,17 @@ use App\Core\Database;
  */
 class AccessScope
 {
-    private const RESTRICTED_ROLES = ['rep', 'distributor'];
+    /**
+     * Who is limited to their own customers, through the rep join.
+     *
+     * NOT 'distributor' any more, 4 Dec 2026. A distributor owns no accounts, so
+     * `customers.sales_rep_id = <their rep id>` matched nothing and every scoped list
+     * came back empty. It failed closed rather than leaking, which is the right
+     * direction to fail, but it was answering the wrong question: a distributor is a
+     * customer, and what is theirs is the orders where they are the customer. That
+     * lives in DistributorScope, and the portal is the only thing they can open.
+     */
+    private const RESTRICTED_ROLES = ['rep'];
 
     /**
      * Who sees only the work assigned to them: leads, opportunities and tasks.

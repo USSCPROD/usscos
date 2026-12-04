@@ -3,6 +3,14 @@
 $editing = !empty($item);
 $old     = $old ?? [];
 $val     = fn(string $k) => e($item[$k] ?? $old[$k] ?? '');
+
+/*
+ * The account a distributor login belongs to, for the picker below. The id is what gets
+ * saved; the name is passed in by the controller purely so whoever is editing can see
+ * which of 41,000 customers is currently attached.
+ */
+$portalCustomerId   = (int)($item['customer_id'] ?? $old['customer_id'] ?? 0);
+$portalCustomerName = (string)($portalCustomerName ?? '');
 ?>
 <?php if (!empty($error)): ?>
 <div style="background:#fef2f2;border:1px solid #fca5a5;color:#b91c1c;padding:.85rem 1.1rem;border-radius:7px;margin-bottom:1.1rem;font-size:.95rem">
@@ -111,6 +119,31 @@ $repRoles = ['rep', 'distributor'];
                     </option>
                 <?php endforeach; ?>
             </select>
+        </div>
+
+        <?php /*
+            Which account a distributor login IS. Chip, 4 Dec 2026: "They only will see
+            their orders." That is this field - without it the portal has no idea whose
+            orders to show, and shows none.
+
+            A search box rather than a dropdown: there are 41,000 customer records, and a
+            select element with all of them is unusable and slow to render.
+        */ ?>
+        <div id="distributorFields" style="display:none">
+            <label class="label">Their account</label>
+            <input type="text" id="portalCustomerSearch"
+                   value="<?= e($portalCustomerName) ?>" class="input" style="width:100%"
+                   placeholder="Start typing the distributor's company name"
+                   autocomplete="off">
+            <input type="hidden" name="customer_id" id="portalCustomerId"
+                   value="<?= $portalCustomerId ?: '' ?>">
+            <div id="portalCustomerResults"
+                 style="display:none;border:1px solid #cbd5e1;border-top:0;border-radius:0 0 6px 6px;
+                        max-height:220px;overflow:auto;background:#fff"></div>
+            <p class="text-muted" style="font-size:.8rem;margin:.35rem 0 .9rem">
+                The customer record they buy under. They see the orders on this account and
+                nothing else in the system.
+            </p>
         </div>
 
         <div id="repFields" style="display:none">
@@ -223,8 +256,60 @@ var repRoles = <?= json_encode($repRoles) ?>;
 function toggleRepFields() {
     var role = document.getElementById('roleSelect').value;
     document.getElementById('repFields').style.display = repRoles.indexOf(role) !== -1 ? '' : 'none';
+    document.getElementById('distributorFields').style.display = role === 'distributor' ? '' : 'none';
 }
 toggleRepFields();
+
+/*
+ * The account picker for a distributor login.
+ *
+ * Clearing the hidden id on every keystroke is deliberate. Typing over a chosen name
+ * without picking a new one would otherwise save the OLD id under the NEW name - a
+ * distributor looking at another company's orders, with a form that looked right.
+ */
+(function () {
+    var box     = document.getElementById('portalCustomerSearch');
+    var hidden  = document.getElementById('portalCustomerId');
+    var results = document.getElementById('portalCustomerResults');
+
+    if (!box) { return; }
+
+    var timer = null;
+
+    box.addEventListener('input', function () {
+        hidden.value = '';
+        clearTimeout(timer);
+
+        var q = box.value.trim();
+
+        if (q.length < 2) { results.style.display = 'none'; return; }
+
+        timer = setTimeout(function () {
+            fetch('/customers/autocomplete?q=' + encodeURIComponent(q))
+                .then(function (r) { return r.json(); })
+                .then(function (rows) {
+                    results.innerHTML = '';
+
+                    (rows || []).forEach(function (c) {
+                        var name = c.company_name || c.display_name || ('#' + c.id);
+                        var el = document.createElement('div');
+                        el.textContent = name;
+                        el.style.cssText = 'padding:.45rem .6rem;cursor:pointer';
+                        el.onmouseover = function () { el.style.background = '#f1f5f9'; };
+                        el.onmouseout  = function () { el.style.background = ''; };
+                        el.onclick = function () {
+                            box.value = name;
+                            hidden.value = c.id;
+                            results.style.display = 'none';
+                        };
+                        results.appendChild(el);
+                    });
+
+                    results.style.display = results.children.length ? '' : 'none';
+                });
+        }, 200);
+    });
+})();
 </script>
 
 <?php

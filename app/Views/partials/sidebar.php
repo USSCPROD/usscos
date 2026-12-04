@@ -63,7 +63,30 @@ function isActiveExcept(string $prefix, array $children): string {
 
 <div class="sidebar__scroll">
 
-<?php if (\App\Services\WarehouseScope::isWarehouse()): ?>
+<?php if (\App\Services\DistributorScope::isDistributor()): ?>
+
+    <!--
+        A distributor login belongs to another company. Two links, and the routes refuse
+        everything else (DistributorOnlyMiddleware) - hiding alone would leave a typed
+        URL or a bookmarked tab wide open.
+    -->
+    <div class="sidebar__section-label">My Account</div>
+
+    <a href="/portal" class="sidebar__link <?= isActive('/portal') ?>">
+        <svg class="sidebar__icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/>
+        </svg>
+        <span class="sidebar__link-text">My Orders</span>
+    </a>
+
+    <a href="/settings/profile" class="sidebar__link <?= isActive('/settings/profile') ?>">
+        <svg class="sidebar__icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
+        </svg>
+        <span class="sidebar__link-text">My Password</span>
+    </a>
+
+<?php elseif (\App\Services\WarehouseScope::isWarehouse()): ?>
 
     <!--
         Warehouse logins get their three screens and nothing else. The links are hidden

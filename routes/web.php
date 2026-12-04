@@ -68,7 +68,7 @@ Router::group(['middleware' => ['guest', 'csrf']], function () {
 // Authenticated routes
 // -------------------------------------------------------------------------
 
-Router::group(['middleware' => ['auth', 'company', 'internal', 'warehouse', 'twofactor', 'csrf']], function () {
+Router::group(['middleware' => ['auth', 'company', 'internal', 'warehouse', 'distributor', 'twofactor', 'csrf']], function () {
 
     Router::get('/companies', [\App\Controllers\CompanyController::class, 'index']);
     Router::post('/companies/switch', [\App\Controllers\CompanyController::class, 'switchCompany']);
@@ -272,6 +272,14 @@ Router::group(['middleware' => ['auth', 'company', 'internal', 'warehouse', 'two
     Router::get('/shipping/fulfillments', [\App\Controllers\FulfillmentController::class, 'index']);
     Router::get('/shipping/fulfillments/order/{id}', [\App\Controllers\FulfillmentController::class, 'order']);
     Router::post('/shipping/fulfillments/order/{id}', [\App\Controllers\FulfillmentController::class, 'save']);
+
+    /*
+     * The distributor portal. Their own orders and a search over where those orders
+     * went - nothing else in the application is open to these logins, enforced by
+     * DistributorOnlyMiddleware rather than by which links get drawn.
+     */
+    Router::get('/portal', [\App\Controllers\PortalController::class, 'index'])->name('portal');
+    Router::get('/portal/orders/{id}', [\App\Controllers\PortalController::class, 'show']);
 
     Router::get('/shipping', [ShippingController::class, 'index'])->name('shipping');
     Router::get('/shipping/pull',       [ShippingController::class, 'pull'])->name('shipping.pull');

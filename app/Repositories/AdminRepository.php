@@ -646,12 +646,29 @@ class AdminRepository
         return Database::selectOne('SELECT * FROM users WHERE id = ? AND deleted_at IS NULL', [$id]);
     }
 
+    /**
+     * The customer record a distributor login belongs to, as it should be stored.
+     *
+     * Only ever set for role='distributor'. Changing a login away from that role clears
+     * it rather than leaving it behind: a stale customer_id on an employee account is
+     * invisible until somebody flips the role back months later and the portal quietly
+     * opens on another company's orders.
+     */
+    private function portalCustomerId(array $d): ?int
+    {
+        if (($d['role'] ?? '') !== 'distributor') {
+            return null;
+        }
+
+        return ($d['customer_id'] ?? '') !== '' ? (int)$d['customer_id'] : null;
+    }
+
     public function insertUser(array $d): void
     {
         $permissions = \App\Services\CompanyAccess::permissionsFor(\App\Core\Auth::user() ?? [], null, $d);
         Database::insert(
-            'INSERT INTO users (company_id, first_name, last_name, email, password, role, department_id, phone, title, commission_rate, rep_code, is_active, permissions)
-             VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)',
+            'INSERT INTO users (company_id, first_name, last_name, email, password, role, department_id, phone, title, commission_rate, rep_code, customer_id, is_active, permissions)
+             VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)',
             [
                 $d['first_name'],
                 $d['last_name'],
@@ -663,6 +680,7 @@ class AdminRepository
                 $d['title']           ?: null,
                 ($d['commission_rate'] ?? '') !== '' ? (float)$d['commission_rate'] : null,
                 ($d['rep_code']        ?? '') !== '' ? $d['rep_code']               : null,
+                $this->portalCustomerId($d),
                 $permissions,
             ]
         );
@@ -675,7 +693,7 @@ class AdminRepository
             throw new \InvalidArgumentException('User not found.');
         }
         $permissions = \App\Services\CompanyAccess::permissionsFor(\App\Core\Auth::user() ?? [], $target, $d);
-        $sql = 'UPDATE users SET first_name=?, last_name=?, email=?, role=?, department_id=?, phone=?, title=?, commission_rate=?, rep_code=?, is_active=?, permissions=?';
+        $sql = 'UPDATE users SET first_name=?, last_name=?, email=?, role=?, department_id=?, phone=?, title=?, commission_rate=?, rep_code=?, customer_id=?, is_active=?, permissions=?';
         $params = [
             $d['first_name'],
             $d['last_name'],
@@ -686,6 +704,7 @@ class AdminRepository
             $d['title']           ?: null,
             ($d['commission_rate'] ?? '') !== '' ? (float)$d['commission_rate'] : null,
             ($d['rep_code']        ?? '') !== '' ? $d['rep_code']               : null,
+            $this->portalCustomerId($d),
             (int)($d['is_active'] ?? 1),
             $permissions,
         ];
