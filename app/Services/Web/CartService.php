@@ -107,8 +107,10 @@ class CartService
 
             $line['qty']    = $qty;
             $line['retail'] = $line['unit'];
-            $line['unit']   = $trade ? $line['_wholesale'] : $line['unit'];
-            unset($line['_wholesale']);
+            // A trade login sees trade prices. So does any account with a price agreed
+            // for it, whatever its customer type - that is what "their prices" means.
+            $line['unit']   = ($trade || !empty($line['_account'])) ? $line['_wholesale'] : $line['unit'];
+            unset($line['_wholesale'], $line['_account']);
             $lines[] = $line;
             $subtotal += $line['unit'] * $qty;
 
@@ -206,15 +208,36 @@ class CartService
             || $customerId !== null
             || $accountPercent !== null;
 
-        $trade = $entitled
+        $chosen = $entitled
             ? \App\Services\CustomerPricing::priceFor(
                 $p + $this->pricing((int)$p['id']),
                 $tier,
                 $customerId,
                 1.0,
                 $accountPercent
-            )['price']
-            : 0.0;
+            )
+            : null;
+
+        $trade = (float)($chosen['price'] ?? 0);
+
+        /*
+         * Whether this figure is a deal struck with THIS account, rather than a tier.
+         *
+         * Chip, 4 Dec 2026: "So when they log in, they see their prices on the website."
+         * A distributor already did, because a trade login shows the wholesale figure.
+         * An account that is not marked Distributor did not - BSN with 20% off everything
+         * would have been shown the public price with their own price sitting unused on
+         * the line.
+         *
+         * It is a flag rather than "is the wholesale number lower", because the stencil
+         * lines carry a trade-only wholesale rate that an ordinary login must never be
+         * shown - comparing figures would hand it to every customer with an account.
+         */
+        $isAccountPrice = in_array(
+            $chosen['column'] ?? '',
+            ['agreed', 'agreed_percent', 'account_percent'],
+            true
+        );
         $title  = trim((string)$p['website_name']) ?: (string)$p['name'];
         $label  = trim((string)$p['variant_label']);
 
@@ -223,7 +246,13 @@ class CartService
             'name' => $title . ($label !== '' && stripos($title, $label) === false ? ' – ' . $label : ''),
             'detail' => trim(html_entity_decode(strip_tags((string)$p['website_short_description']), ENT_QUOTES | ENT_HTML5)),
             'unit' => $retail,
+            /*
+             * Never more than the website price, even when the agreed figure is higher.
+             * "I could have bought it cheaper as a guest" is the worse complaint, and the
+             * website price is public - there is no winning that conversation.
+             */
             '_wholesale' => $trade > 0 ? min($retail, $trade) : $retail,
+            '_account'   => $isAccountPrice,
             'url' => StorefrontRepository::urlFor($p, true), 'image' => StorefrontRepository::imageFor($p),
             '_pieces' => [], '_parcel' => (int)$p['id'],
         ];
