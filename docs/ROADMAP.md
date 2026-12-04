@@ -307,6 +307,24 @@ records exist but only 4,156 have ever ordered.
    per product, layered under the existing retail/distributor/stocking-distributor
    tiers, plus volume discount rules. Self-contained, doesn't depend on anything else
    in this list. New `customer_product_prices` and volume-discount-rules tables.
+   > **Built and deployed 4 Dec 2026, and barely used.** Agreed prices per customer and
+   > product (flat or a percentage off), plus a percentage off everything for the account
+   > - Chip: "Some people like BSN get a % for everything. Some are just select products."
+   > Percentages are stored as percentages, so they follow a list-price change instead of
+   > going stale. Quotes, sales orders and the signed-in storefront all price through
+   > `CustomerPricing` now; before this, every order to every customer came in at retail.
+   >
+   > **Paused 4 Dec 2026, waiting on the corrected product price file** - the one I was
+   > given had wrong figures. Flat agreed prices will want review after that import;
+   > percentages adjust themselves.
+   >
+   > **One row exists in the whole database.** Chip: "The screens exist; the deals don't.
+   > We will come back to this. I think we may do tiered pricing on distributors which
+   > will make this easier." That is the cheaper shape - the tier ladder already reads
+   > `stocking_dist` and `dist_price_2026`, and `stocking_dist` is empty on every product
+   > today, so a second distributor tier is columns to fill rather than code to write.
+   > A tier priced once covers every distributor on it; a per-customer deal is a row
+   > somebody has to key, per customer, per product, and then remember.
 4. **Rep portal (expanded scope)** — supersedes the original "own orders and
    commissions, no leads or opportunities" scope. Now includes: a rep-scoped dashboard
    (my customers, my pipeline, my tasks, MTD/YTD vs. goal, at-risk customers from #2's
