@@ -264,6 +264,20 @@ hand, with no instructions.
 
 Do not build phase 3 before phase 1 has been used on real jobs.
 
+**And that cannot happen before go-live.** Chip, 4 Dec 2026: "This is testing. No real
+customer will use it." The only proof link in the database was sent to Chip himself on
+3 December, opened four times and approved by him - which proves the loop works and says
+nothing at all about whether a customer would use it.
+
+So phase 3 is not a few weeks of use away. It is gated on go-live, plus however long it
+then takes for real proofs to go out and come back. Read the gate that way rather than as
+a build that is nearly unblocked.
+
+The decision it waits on is genuinely unanswerable today: do customers click the link, or
+do they still ring up? If they ring, phase 1 has not failed - the approval gets recorded
+by phone exactly as it does now, and nothing is worse than before. But a button that lets
+an outside party create a sales order is not the place to guess.
+
 ---
 
 ## Open questions for USSC
