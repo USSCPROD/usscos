@@ -276,6 +276,21 @@ Not blocked on build effort — listed so they aren't mistaken for work in progr
 |---|---|
 | Shipping & inventory | Accountant: who owns inventory valuation (`ACCOUNTANT_QUESTIONS.md` §1a) |
 | Teardown and clean reimport | QuickBooks SKU rename, then a dry-run match **before** anything is deleted |
+
+**The reimport is a connection, not an export.** Chip, 4 Dec 2026: "we won't be importing
+the same way. Last time we used reports. This time we are connecting to quickbooks." So
+the cutover load comes through the QODBC bridge in [QUICKBOOKS_SYNC.md](QUICKBOOKS_SYNC.md),
+reading the transaction tables, rather than through `database/import_quickbooks.php` and
+an A/R aging CSV.
+
+That removes a class of problem rather than working around it. The report was the cause:
+it listed only the outstanding balance, so a part-paid invoice arrived as a smaller
+invoice, and payments had no source at all — which is why 32,452 of the 35,050 invoices
+in the test data have an `amount_paid` of zero against a written `balance_due`. The
+transaction tables carry both figures separately.
+
+It also means `database/import_quickbooks.php` may have no role at cutover. Its three
+known faults are worth leaving alone until that is decided.
 | Blank invoice fields (Terms, Ship Via, P.O.) | A QuickBooks export carrying those columns — never in the original 10-column import |
 | Sales by Distributor | The distributor list (Turf Tank, BSN, others) |
 
