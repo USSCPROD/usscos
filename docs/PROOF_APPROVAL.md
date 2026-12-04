@@ -1,8 +1,9 @@
 # Online proof approval
 
 **Status: phase 1 built and deployed to the test site, 3 December 2026.** Designed,
-decided and built the same day. Phases 2 and 3 are not built, and phase 3 should not be
-until phase 1 has been used on real jobs.
+decided and built the same day. Phase 2 followed. Phase 3 was built on 4 December 2026
+and reverted the same day - see **Build order** below for why, and what would bring it
+back.
 
 Chip's idea, in his words:
 
@@ -259,24 +260,53 @@ hand, with no instructions.
    The sheet names one revision and freezes it, shows the drawing, and states in plain
    words that it proves possession of a mailbox and not a signature. 46 assertions in
    `tests/ProofApprovalTest.php`.
-3. **Phase 3 — approve and order**, under the conditions above, if phase 1 shows
-   customers actually use it.
+3. **Phase 3 — approve and order.** **Built 4 December 2026 and taken straight back out
+   the same day.** Not abandoned - parked, on a better reason than the gate gave.
 
-Do not build phase 3 before phase 1 has been used on real jobs.
+   Chip asked for it (*"No, we can do it now. I tested that it worked."*), it was built
+   to the conditions written above, and then he read it back and stopped it:
 
-**And that cannot happen before go-live.** Chip, 4 Dec 2026: "This is testing. No real
+   > *"Let's just let them approve and we contact after that because we won't know a lot
+   > of their info."*
+
+   **That is the real argument, and it is not about software.** The conditions this was
+   gated on - priced, terms set, a ship-to - are all things USSC holds on the quote. What
+   is missing at proof time is the half only the CUSTOMER knows: the quantity they
+   actually want, where it is really going, when they need it, their PO number. A button
+   that turns a proof into a confirmed order commits every one of those to whatever the
+   quote happened to say, and the first call afterwards is to correct them. An order that
+   has to be unpicked is not saved work.
+
+   The data said the same thing from the other side: of 21 quotes, 5 carry payment terms
+   and none of the six most recent do. A quote here is a price and a drawing, not a
+   complete order.
+
+   **What is left in place:** migration 165, which added `approved_ordered` to
+   `proof_responses.action` and has already run. An applied migration is not edited, and
+   an unused enum value costs nothing. Everything else went in one commit, so bringing it
+   back is a revert of a revert rather than a rebuild.
+
+   **Being discussed Monday 8 December 2026.** If it comes back, the shape worth looking
+   at first is approve-and-*request*-the-order: the customer says "yes, go ahead", it
+   lands as a job for whoever wrote the quote, and a person confirms the quantity and the
+   address in the call they were going to make anyway. That keeps the signal, which is
+   the valuable part, without committing figures nobody has checked.
+
+### The gate this originally carried
+
+~~Do not build phase 3 before phase 1 has been used on real jobs.~~ Overtaken, and then
+settled on better grounds, 4 December 2026 - see above. Kept because the reasoning is
+still the reasoning, and because the gate was answering a weaker question than the one
+that actually decided it.
+
+**Real use cannot happen before go-live.** Chip, 4 Dec 2026: "This is testing. No real
 customer will use it." The only proof link in the database was sent to Chip himself on
 3 December, opened four times and approved by him - which proves the loop works and says
 nothing at all about whether a customer would use it.
 
-So phase 3 is not a few weeks of use away. It is gated on go-live, plus however long it
-then takes for real proofs to go out and come back. Read the gate that way rather than as
-a build that is nearly unblocked.
-
-The decision it waits on is genuinely unanswerable today: do customers click the link, or
-do they still ring up? If they ring, phase 1 has not failed - the approval gets recorded
-by phone exactly as it does now, and nothing is worse than before. But a button that lets
-an outside party create a sales order is not the place to guess.
+The question the gate waited on is genuinely unanswerable today: do customers click the
+link, or do they still ring up? If they ring, phase 1 has not failed - the approval gets
+recorded by phone exactly as it does now, and nothing is worse than before.
 
 ---
 
