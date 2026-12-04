@@ -29,6 +29,7 @@ use App\Controllers\PaymentController;
 use App\Controllers\ProductController;
 use App\Controllers\JobBinderController;
 use App\Controllers\ProfileController;
+use App\Controllers\TwoFactorController;
 use App\Controllers\InventoryController;
 use App\Controllers\AdjustmentController;
 use App\Controllers\TransferController;
@@ -53,6 +54,10 @@ use App\Controllers\VendorController;
 Router::group(['middleware' => ['guest', 'csrf']], function () {
     Router::get('/login',              [AuthController::class, 'showLogin'])->name('login');
     Router::post('/login',             [AuthController::class, 'login'])->name('login.post');
+    // The second factor. In the guest group because the person is deliberately NOT
+    // signed in yet — the session is only created once the code checks out.
+    Router::get('/login/verify',       [AuthController::class, 'showVerify'])->name('login.verify');
+    Router::post('/login/verify',      [AuthController::class, 'verify'])->name('login.verify.post');
     Router::get('/forgot-password',    [AuthController::class, 'showForgotPassword'])->name('password.forgot');
     Router::post('/forgot-password',   [AuthController::class, 'sendResetLink'])->name('password.forgot.post');
     Router::get('/reset-password/{token}', [AuthController::class, 'showResetPassword'])->name('password.reset');
@@ -204,6 +209,11 @@ Router::group(['middleware' => ['auth', 'company', 'internal', 'warehouse', 'csr
     // Own account — every signed-in user, whatever their role
     Router::get('/settings/profile',           [ProfileController::class, 'show'])->name('profile');
     Router::post('/settings/profile/password', [ProfileController::class, 'updatePassword'])->name('profile.password');
+    Router::get('/settings/two-factor',          [TwoFactorController::class, 'show'])->name('twofactor');
+    Router::post('/settings/two-factor/begin',   [TwoFactorController::class, 'begin'])->name('twofactor.begin');
+    Router::post('/settings/two-factor/confirm', [TwoFactorController::class, 'confirm'])->name('twofactor.confirm');
+    Router::post('/settings/two-factor/codes',   [TwoFactorController::class, 'codes'])->name('twofactor.codes');
+    Router::post('/settings/two-factor/disable', [TwoFactorController::class, 'disable'])->name('twofactor.disable');
 
     // Accounting
     Router::get('/accounting',                [AccountingController::class, 'index'])->name('accounting');

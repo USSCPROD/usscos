@@ -1,0 +1,177 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Two-step sign-in: the maths, and the rules around it that keep it from locking people out.
+ *
+ * The maths half is not opinion — RFC 6238 publishes test vectors, and an implementation
+ * that disagrees with them produces codes no authenticator app on earth will match. Those
+ * are checked first because everything else is pointless if they fail.
+ *
+ * The rules half is about the two ways this feature hurts the business rather than helps:
+ * an enrolment that takes effect before anyone has proved the app works, and a lost phone
+ * with no way back in. Both are guarded here.
+ */
+
+$root = dirname(__DIR__);
+
+spl_autoload_register(static function (string $class) use ($root): void {
+    if (!str_starts_with($class, 'App\\')) {
+        return;
+    }
+    foreach (['/app/', '/'] as $base) {
+        $file = $root . $base . str_replace('\\', '/', substr($class, 4)) . '.php';
+        if (is_file($file)) {
+            require $file;
+            return;
+        }
+    }
+});
+
+$check = static function (bool $ok, string $message): void {
+    if (!$ok) {
+        echo "FAIL: $message\n";
+        throw new RuntimeException($message);
+    }
+    echo "PASS: $message\n";
+};
+
+use App\Services\Totp;
+use App\Services\TwoFactor;
+
+// ---------------------------------------------------------------------------
+// RFC 6238, Appendix B. The secret there is the ASCII "12345678901234567890".
+// ---------------------------------------------------------------------------
+
+$rfcSecret = Totp::base32encode('12345678901234567890');
+
+foreach ([
+    59          => '287082',
+    1111111109  => '081804',
+    1111111111  => '050471',
+    1234567890  => '005924',
+    2000000000  => '279037',
+] as $time => $expected) {
+    $check(Totp::current($rfcSecret, $time) === $expected, "RFC 6238 vector at t=$time is $expected");
+}
+
+$check(Totp::base32decode($rfcSecret) === '12345678901234567890', 'base32 survives a round trip');
+$check(strlen(Totp::secret()) === 32, 'a generated secret is 32 base32 characters (160 bits)');
+$check(Totp::secret() !== Totp::secret(), 'two generated secrets differ');
+
+// ---------------------------------------------------------------------------
+// The drift window. One step either side and no further.
+// ---------------------------------------------------------------------------
+
+$now = 1700000000;
+
+$check(Totp::verify($rfcSecret, Totp::current($rfcSecret, $now), $now), 'the current code is accepted');
+$check(Totp::verify($rfcSecret, Totp::current($rfcSecret, $now - 30), $now), 'the previous code is still accepted');
+$check(Totp::verify($rfcSecret, Totp::current($rfcSecret, $now + 30), $now), 'the next code is accepted — a phone running fast');
+$check(!Totp::verify($rfcSecret, Totp::current($rfcSecret, $now - 90), $now), 'a code three steps old is refused');
+$check(!Totp::verify($rfcSecret, '000000', $now) || Totp::current($rfcSecret, $now) === '000000', 'a made-up code is refused');
+$check(!Totp::verify($rfcSecret, '', $now), 'an empty code is refused');
+$check(!Totp::verify($rfcSecret, '12345', $now), 'a five-digit code is refused rather than padded');
+
+// Typed with a space in the middle, the way the app shows it.
+$code = Totp::current($rfcSecret, $now);
+$check(
+    Totp::verify($rfcSecret, substr($code, 0, 3) . ' ' . substr($code, 3), $now),
+    'a code typed with the space the app shows is accepted'
+);
+
+// ---------------------------------------------------------------------------
+// Enrolment and recovery, against a database.
+// ---------------------------------------------------------------------------
+
+$pdo = new PDO('sqlite::memory:', null, null, [
+    PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+    PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+]);
+(new ReflectionProperty(App\Core\Database::class, 'connection'))->setValue(null, $pdo);
+
+$pdo->exec("
+CREATE TABLE users(id INTEGER PRIMARY KEY, email TEXT, password TEXT,
+    totp_secret TEXT NULL, totp_confirmed_at TEXT NULL);
+CREATE TABLE two_factor_recovery_codes(id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER,
+    code_hash TEXT, used_at TEXT NULL, used_ip TEXT NULL, created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+INSERT INTO users (id, email, password) VALUES (1, 'office.user@example.test', 'x');
+");
+$pdo->sqliteCreateFunction('now', static fn (): string => gmdate('Y-m-d H:i:s'), 0);
+
+$twoFactor = new TwoFactor();
+$user      = static fn (): array => App\Core\Database::selectOne('SELECT * FROM users WHERE id = 1');
+
+$check(!$twoFactor->isOn($user()), 'a fresh account has no second factor');
+
+$secret = $twoFactor->begin(1);
+
+$check($user()['totp_secret'] === $secret, 'begin() stores the secret so the page can show it again');
+$check(
+    !$twoFactor->isOn($user()),
+    'a secret that has not been confirmed is NOT in force — a failed scan must not lock anyone out'
+);
+$check(!$twoFactor->check($user(), Totp::current($secret), null), 'an unconfirmed account refuses even a correct code');
+
+$second = $twoFactor->begin(1);
+$check($second !== $secret, 'starting again replaces the secret — an abandoned QR stops working');
+$secret = $second;
+
+try {
+    $twoFactor->confirm(1, '000000');
+    $failed = false;
+} catch (RuntimeException) {
+    $failed = true;
+}
+$check($failed, 'confirm() refuses a wrong code');
+$check(!$twoFactor->isOn($user()), 'a refused confirmation leaves it off');
+
+$codes = $twoFactor->confirm(1, Totp::current($secret));
+
+$check($twoFactor->isOn($user()), 'confirm() with a real code turns it on');
+$check(count($codes) === TwoFactor::RECOVERY_CODES, 'confirming issues ten recovery codes');
+$check(count(array_unique($codes)) === count($codes), 'the recovery codes are all different');
+$check($twoFactor->recoveryCodesLeft(1) === TwoFactor::RECOVERY_CODES, 'all ten start unused');
+
+$stored = App\Core\Database::select('SELECT code_hash FROM two_factor_recovery_codes WHERE user_id = 1');
+$check(
+    !in_array($codes[0], array_column($stored, 'code_hash'), true),
+    'the codes are stored hashed, not in readable form'
+);
+
+$check($twoFactor->check($user(), Totp::current($secret), null), 'a code from the app signs in');
+
+// ---------------------------------------------------------------------------
+// The lost phone.
+// ---------------------------------------------------------------------------
+
+$check($twoFactor->check($user(), $codes[3], '203.0.113.9'), 'a recovery code signs in');
+$check(!$twoFactor->check($user(), $codes[3], '203.0.113.9'), 'the same recovery code does not work twice');
+$check($twoFactor->recoveryCodesLeft(1) === TwoFactor::RECOVERY_CODES - 1, 'spending one leaves nine');
+
+$used = App\Core\Database::selectOne(
+    'SELECT used_at, used_ip FROM two_factor_recovery_codes WHERE used_at IS NOT NULL'
+);
+$check($used !== false && $used['used_ip'] === '203.0.113.9', 'which code was used, when and from where is kept');
+
+$check($twoFactor->check($user(), strtolower($codes[4]), null), 'a recovery code typed in lower case still works');
+$check(!$twoFactor->check($user(), 'NOTA-CODE1', null), 'a made-up recovery code is refused');
+
+$fresh = $twoFactor->issueRecoveryCodes(1);
+$check(count($fresh) === TwoFactor::RECOVERY_CODES, 'a new set is ten again');
+$check($twoFactor->recoveryCodesLeft(1) === TwoFactor::RECOVERY_CODES, 'the new set is all unused');
+$check(!$twoFactor->check($user(), $codes[5], null), 'an old code stops working once a new set is issued');
+
+// ---------------------------------------------------------------------------
+// Off again.
+// ---------------------------------------------------------------------------
+
+$twoFactor->disable(1);
+
+$check(!$twoFactor->isOn($user()), 'disable() turns it off');
+$check($user()['totp_secret'] === null, 'disable() clears the secret rather than leaving it readable');
+$check($twoFactor->recoveryCodesLeft(1) === 0, 'disable() takes the recovery codes with it');
+$check(!$twoFactor->check($user(), $fresh[0], null), 'a recovery code from before does not work afterwards');
+
+echo "\nAll two-factor checks passed.\n";

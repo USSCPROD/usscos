@@ -22,7 +22,26 @@ class Auth
      */
     public static function attempt(string $identifier, string $password, bool $remember = false): bool
     {
-        $cfg   = Config::get('auth');
+        $user = self::verify($identifier, $password);
+
+        if ($user === null) {
+            return false;
+        }
+
+        self::login($user, $remember);
+        return true;
+    }
+
+    /**
+     * Check a password and return the user WITHOUT signing them in.
+     *
+     * Split out from attempt() so that two-factor can happen between the two halves.
+     * Signing somebody in and then asking for a second factor would mean the session
+     * already exists while the second factor is outstanding — which is most of the way to
+     * not having asked.
+     */
+    public static function verify(string $identifier, string $password): ?array
+    {
         $given = strtolower(trim($identifier));
 
         $user = Database::selectOne(
@@ -37,15 +56,14 @@ class Auth
             // The identifier is logged, the password never is - a failed attempt is
             // very often a correct password against the wrong account.
             Logger::warning('Failed login attempt', ['identifier' => $identifier]);
-            return false;
+            return null;
         }
 
         if (!($user['is_active'] ?? true)) {
-            return false;
+            return null;
         }
 
-        self::login($user, $remember);
-        return true;
+        return $user;
     }
 
     public static function login(array $user, bool $remember = false): void

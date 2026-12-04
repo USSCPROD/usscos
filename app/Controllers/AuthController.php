@@ -58,7 +58,9 @@ class AuthController extends Controller
             return $response->redirect('/login');
         }
 
-        if (!Auth::attempt($data['email'], $data['password'], isset($data['remember']))) {
+        $user = Auth::verify($data['email'], $data['password']);
+
+        if ($user === null) {
             $throttle->record($data['email'], $ip, false, $_SERVER['HTTP_USER_AGENT'] ?? null);
 
             Session::flash('errors', ['email' => ['These credentials do not match our records.']]);
@@ -66,22 +68,138 @@ class AuthController extends Controller
             return $response->redirect('/login');
         }
 
+        // The password was right, so the throttle has done its job for this identifier.
         $throttle->record($data['email'], $ip, true, $_SERVER['HTTP_USER_AGENT'] ?? null);
         $throttle->clear($data['email'], $ip);
 
-        // Warehouse staff have no dashboard to land on - it is the first page they are
-        // not allowed to open - so they start where their work is.
+        /*
+         * If a second factor is on, the session is NOT created here. Signing somebody in
+         * and then asking for a code would leave a usable session open while the code is
+         * outstanding, which is most of the way to not having asked. What is kept instead
+         * is a note of who got this far, which on its own opens nothing.
+         */
+        if ((new \App\Services\TwoFactor())->isOn($user)) {
+            Session::set('pending_2fa', [
+                'user_id'  => (int)$user['id'],
+                'remember' => isset($data['remember']),
+                'since'    => time(),
+                'intended' => Session::getFlash('intended', ''),
+            ]);
+
+            return $response->redirect('/login/verify');
+        }
+
+        Auth::login($user, isset($data['remember']));
+
+        return $response->redirect($this->landingFor(Session::getFlash('intended', '')));
+    }
+
+    /**
+     * Where a sign-in ends up.
+     *
+     * Warehouse staff have no dashboard to land on - it is the first page they are not
+     * allowed to open - so they start where their work is.
+     */
+    private function landingFor(string $intended): string
+    {
         $home = \App\Services\WarehouseScope::isWarehouse() ? '/shipping' : '/dashboard';
-        $intended = Session::getFlash('intended', $home);
+
+        if ($intended === '') {
+            return $home;
+        }
 
         if (\App\Services\WarehouseScope::isWarehouse() && !\App\Services\WarehouseScope::isAllowed($intended)) {
-            $intended = '/shipping';
+            return '/shipping';
         }
-        return $response->redirect($intended);
+
+        return $intended;
+    }
+
+    /** The code box. Reachable only with a password already accepted. */
+    public function showVerify(Request $request, Response $response): Response
+    {
+        if ($this->pending() === null) {
+            return $response->redirect('/login');
+        }
+
+        return $this->view('auth.verify', ['title' => 'Two-step sign-in']);
+    }
+
+    /**
+     * Check the second factor and finish the sign-in.
+     *
+     * Throttled on its own: a pending session plus unlimited guesses is a six-digit
+     * number with no cost attached to trying all of them. The identifier is the user id
+     * rather than what was typed into the login box, so the count cannot be shaken off
+     * by signing in again.
+     */
+    public function verify(Request $request, Response $response): Response
+    {
+        $pending = $this->pending();
+
+        if ($pending === null) {
+            Session::flash('errors', ['code' => ['That took too long. Sign in again.']]);
+            return $response->redirect('/login');
+        }
+
+        $throttle = new \App\Services\LoginThrottle();
+        $ip       = $request->ip();
+        $key      = '2fa:' . $pending['user_id'];
+        $wait     = $throttle->retryAfter($key, $ip);
+
+        if ($wait > 0) {
+            Session::flash('errors', ['code' => [\App\Services\LoginThrottle::words($wait)]]);
+            return $response->redirect('/login/verify');
+        }
+
+        $user = Database::selectOne(
+            'SELECT * FROM users WHERE id = ? AND deleted_at IS NULL',
+            [$pending['user_id']]
+        );
+
+        $code = trim((string)$request->input('code', ''));
+
+        if ($user === false || !(new \App\Services\TwoFactor())->check($user, $code, $ip)) {
+            $throttle->record($key, $ip, false, $_SERVER['HTTP_USER_AGENT'] ?? null);
+
+            Session::flash('errors', ['code' => ['That code was not right. Codes change every 30 seconds — wait for the next one.']]);
+            return $response->redirect('/login/verify');
+        }
+
+        $throttle->clear($key, $ip);
+        Session::forget('pending_2fa');
+
+        Auth::login($user, (bool)$pending['remember']);
+
+        return $response->redirect($this->landingFor((string)($pending['intended'] ?? '')));
+    }
+
+    /**
+     * Who is half way through signing in, if anyone, and recently enough to still count.
+     *
+     * Ten minutes. A pending note left lying about for an afternoon is a password that
+     * was entered on a shared machine and walked away from.
+     */
+    private function pending(): ?array
+    {
+        $pending = Session::get('pending_2fa');
+
+        if (!is_array($pending) || !isset($pending['user_id'], $pending['since'])) {
+            return null;
+        }
+
+        if (time() - (int)$pending['since'] > 600) {
+            Session::forget('pending_2fa');
+            return null;
+        }
+
+        return $pending;
     }
 
     public function logout(Request $request, Response $response): Response
     {
+        Session::forget('pending_2fa');
+
         Auth::logout();
         return $response->redirect('/login');
     }

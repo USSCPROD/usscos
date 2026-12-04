@@ -57,6 +57,25 @@ $roleLabels = [
 
 <div class="card" style="max-width:620px;margin-top:1.25rem;padding:1.5rem">
     <div style="font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#6b7280;margin-bottom:.9rem">
+        Two-step sign-in
+    </div>
+    <p style="margin:0 0 .9rem;font-size:.9rem;color:#374151">
+        <?php if (!empty($user['totp_confirmed_at'])): ?>
+            <span class="badge badge--success">On</span>
+            Signing in asks for a code from your phone after your password.
+        <?php else: ?>
+            <span class="badge badge--neutral">Off</span>
+            A code from your phone, on top of your password — the only thing that still
+            helps if your password turns up in somebody else's breach.
+        <?php endif; ?>
+    </p>
+    <a href="/settings/two-factor" class="btn btn--secondary btn--sm">
+        <?= !empty($user['totp_confirmed_at']) ? 'Manage' : 'Set it up' ?>
+    </a>
+</div>
+
+<div class="card" style="max-width:620px;margin-top:1.25rem;padding:1.5rem">
+    <div style="font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#6b7280;margin-bottom:.9rem">
         Change Password
     </div>
 
