@@ -138,8 +138,14 @@ class LoginThrottle
         $until = strtotime($lastAt) + ($this->decayMinutes * 60);
         $left  = $until - time();
 
-        // The window is measured from the LAST failure, so hammering the box keeps it
-        // shut rather than running the clock down.
+        // Measured from the LAST failure rather than the first, so a slow drip of guesses
+        // cannot walk the window forward a minute at a time.
+        //
+        // Note what this does NOT do: an attempt made while locked out is refused before
+        // it is recorded, so hammering the box does not extend the lockout — the clock
+        // keeps running down. That is deliberate. Extending it on every refusal would let
+        // anybody hold an account shut indefinitely, which is the denial of service this
+        // whole design is built to avoid.
         return max(1, $left);
     }
 
