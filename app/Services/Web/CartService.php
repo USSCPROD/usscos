@@ -185,19 +185,36 @@ class CartService
         $retail = round((float)$p['website_price'], 2);
 
         /*
+         * A trade price is worked out ONLY for somebody entitled to one.
+         *
          * The shop's own row has no price columns - they are kept out of public queries
          * so they cannot end up in a page's HTML - so CustomerPricing was being handed a
          * product with nothing to price from. It answered "no price", the line below fell
-         * back to retail, and a logged-in distributor was charged the website price with
-         * nothing anywhere saying so.
+         * back to the website price, and a logged-in distributor was charged retail.
+         *
+         * Supplying those columns fixed that and immediately broke something worse: for a
+         * GUEST the ladder then answered with products.price, which on this catalogue is
+         * BELOW the website price - 35.00 against 45.00 on the first product checked - so
+         * every passer-by was quietly handed the list price. The website price is the
+         * public number and the list price is an internal one, and the two are not the
+         * same thing even though both are called retail in conversation.
+         *
+         * So the question is only asked for a trade tier or a known account. A guest is
+         * charged the website price, full stop.
          */
-        $trade = \App\Services\CustomerPricing::priceFor(
-            $p + $this->pricing((int)$p['id']),
-            $tier,
-            $customerId,
-            1.0,
-            $accountPercent
-        )['price'];
+        $entitled = $tier !== \App\Services\CustomerPricing::RETAIL
+            || $customerId !== null
+            || $accountPercent !== null;
+
+        $trade = $entitled
+            ? \App\Services\CustomerPricing::priceFor(
+                $p + $this->pricing((int)$p['id']),
+                $tier,
+                $customerId,
+                1.0,
+                $accountPercent
+            )['price']
+            : 0.0;
         $title  = trim((string)$p['website_name']) ?: (string)$p['name'];
         $label  = trim((string)$p['variant_label']);
 
