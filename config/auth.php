@@ -37,7 +37,22 @@ return [
      * is the lever to pull if an enrolment morning goes wrong.
      */
     'two_factor' => [
-        'required_roles' => ['owner', 'admin', 'bookkeeper'],
+        /*
+         * EMPTY ON PURPOSE. Nobody is made to use two-step sign-in.
+         *
+         * It was briefly required for owner, admin and bookkeeper on 4 December 2026.
+         * Chip, the same day: "I don't want to use 2FA but it keeps saying I must use
+         * it." A security control that gets in the way of the person who owns the
+         * business is one that gets switched off in anger later, usually along with the
+         * thing it was protecting.
+         *
+         * The capability is still there and still works - anyone can turn it on for
+         * themselves at /settings/two-factor, and an owner or admin can turn it off for
+         * somebody who has lost their phone. This list is only about who is COMPELLED.
+         *
+         * Putting roles back in here is all it takes to enforce it again.
+         */
+        'required_roles' => [],
     ],
 
     'throttle' => [
