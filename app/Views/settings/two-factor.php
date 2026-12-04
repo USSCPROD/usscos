@@ -7,6 +7,9 @@ $mono = 'font-family:ui-monospace,SFMono-Regular,Menlo,monospace';
 $error   = \App\Core\Session::getFlash('error');
 $success = \App\Core\Session::getFlash('success');
 $uri     = $secret ? \App\Controllers\TwoFactorController::uriFor($user, $secret) : '';
+// Rendered here rather than in the controller only because it is presentation; the
+// library itself is wrapped in QrSvg so this is the one line that would change.
+$qr      = $uri !== '' ? \App\Services\QrSvg::render($uri) : '';
 ?>
 
 <div class="page-header">
@@ -56,19 +59,42 @@ $uri     = $secret ? \App\Controllers\TwoFactorController::uriFor($user, $secret
         <div style="font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#6b7280;margin-bottom:.9rem">
             Step 1 — add the account to your phone
         </div>
-        <p style="margin:0 0 .8rem;font-size:.9rem;color:#374151">
-            In Google Authenticator, Microsoft Authenticator, 1Password or whichever app you
-            use, choose to add an account <strong>by entering a key manually</strong>, and type
-            this:
+        <p style="margin:0 0 1rem;font-size:.9rem;color:#374151">
+            In Microsoft Authenticator choose <strong>Other account</strong>; in Google
+            Authenticator, <strong>Scan a QR code</strong>. Then point the phone at this:
         </p>
-        <div style="padding:.6rem .7rem;background:#f9fafb;border:1px solid #e5e7eb;border-radius:5px;<?= $mono ?>;font-size:1.05rem;letter-spacing:.08em;word-break:break-all">
-            <?= e(\App\Services\Totp::spaced($secret)) ?>
-        </div>
-        <p style="margin:.7rem 0 0;font-size:.85rem;color:#6b7280">
-            Account name <strong><?= e($user['email']) ?></strong>, type <strong>time based</strong>.
-            On the phone itself, <a href="<?= e($uri) ?>" style="color:#0A3D91">this link</a> will
-            open your authenticator app with it already filled in.
-        </p>
+
+        <table style="border-collapse:collapse"><tr>
+            <!--
+                White background forced, and not inherited. A QR is read as dark-on-light;
+                under a dark theme an inherited background would invert it and a phone
+                would simply never see it. Same reason there is no CSS filter on it.
+            -->
+            <td style="background:#fff;padding:10px;border:1px solid #e5e7eb;border-radius:8px;vertical-align:top">
+                <?php if ($qr !== ''): ?>
+                    <?= $qr ?>
+                <?php else: ?>
+                    <div style="width:210px;height:210px;display:table-cell;vertical-align:middle;text-align:center;color:#6b7280;font-size:.85rem">
+                        The code could not be drawn.<br>Type the key instead.
+                    </div>
+                <?php endif; ?>
+            </td>
+            <td style="padding-left:1.1rem;vertical-align:top">
+                <p style="margin:0 0 .4rem;font-size:.85rem;color:#6b7280">
+                    Nothing to scan with? Choose <strong>enter a key manually</strong> in the
+                    app and type this instead:
+                </p>
+                <div style="padding:.6rem .7rem;background:#f9fafb;border:1px solid #e5e7eb;border-radius:5px;<?= $mono ?>;font-size:1rem;letter-spacing:.08em;word-break:break-all">
+                    <?= e(\App\Services\Totp::spaced($secret)) ?>
+                </div>
+                <p style="margin:.6rem 0 0;font-size:.85rem;color:#6b7280">
+                    Account name <strong><?= e($user['email']) ?></strong>, type
+                    <strong>time based</strong>. Reading this page on the phone itself?
+                    <a href="<?= e($uri) ?>" style="color:#0A3D91">This link</a> fills it in
+                    without any typing.
+                </p>
+            </td>
+        </tr></table>
 
         <div style="font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#6b7280;margin:1.4rem 0 .9rem">
             Step 2 — prove it works

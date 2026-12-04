@@ -61,7 +61,11 @@
 # ---------------------------------------------------------------
 # Composer lock is intentionally ignored on this project
 # ---------------------------------------------------------------
-composer.lock
+# composer.lock IS committed. It was ignored until 4 Dec 2026, which meant the server
+# resolved its own dependency versions at every deploy and could silently end up on
+# different ones from the laptop - which is how a PHPMailer with eight advisories against
+# it was installed there and nothing said so. The lock is the record of what actually runs.
+# composer.lock
 
 # Generated credentials.
 #

@@ -217,4 +217,23 @@ $check(!Gate::isOpen('/dashboard'), 'the dashboard does not');
 $check(!Gate::isOpen('/settings/two-factory'), 'a path that merely starts the same way does not');
 $check(Gate::isOpen('/settings/two-factor/'), 'a trailing slash makes no difference');
 
+// ---------------------------------------------------------------------------
+// The QR code. Drawn by a library, so what is checked here is the wrapping:
+// that it produces embeddable markup and that it never takes the page down.
+// ---------------------------------------------------------------------------
+
+if (is_file($root . '/vendor/autoload.php')) {
+    require_once $root . '/vendor/autoload.php';
+
+    $uri = Totp::uri($rfcSecret, 'office.user@example.test');
+    $svg = App\Services\QrSvg::render($uri);
+
+    $check($svg !== '', 'a QR code is produced for an otpauth URI');
+    $check(str_starts_with($svg, '<svg'), 'it starts at the <svg tag, ready to drop into a page');
+    $check(!str_contains($svg, '<?xml'), 'the XML declaration is stripped — one mid-page is a parse error in every browser');
+    $check(App\Services\QrSvg::render('   ') === '', 'nothing to encode produces nothing, not an exception');
+} else {
+    echo "SKIP: QR checks need composer install\n";
+}
+
 echo "\nAll two-factor checks passed.\n";

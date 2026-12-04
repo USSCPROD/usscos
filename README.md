@@ -45,7 +45,7 @@ Built in-house on PHP + MySQL. No framework, no licensing cost, no vendor lock-i
 - **PHP 8.3-FPM** — no framework, custom MVC
 - **MySQL 8** — PDO with prepared statements throughout
 - **nginx** on a DigitalOcean droplet (Ubuntu 24.04 LTS)
-- **Composer** for PhpSpreadsheet, PHPMailer, Dotenv
+- **Composer** for PhpSpreadsheet, Dotenv, QR codes
 - **SMTP2GO** API for transactional mail (usscproducts.com account)
 - Plain HTML/CSS/JS on the front end — no build step, no bundler
 

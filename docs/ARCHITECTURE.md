@@ -61,7 +61,7 @@ on the current nginx droplet it is ignored.
 | `Auth` | `Auth::user()`, login/logout, role checks |
 | `Session` | Session handling, flash messages, CSRF tokens |
 | `Validator` | Input validation |
-| `Mailer` | PHPMailer wrapper |
+| `Mailer` | Outbound mail over the SMTP2GO HTTP API |
 | `Config` | Reads `config/*.php` |
 | `Logger` | File logging to `storage/` |
 | `View` | View resolution and rendering |
