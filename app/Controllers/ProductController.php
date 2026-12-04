@@ -102,12 +102,23 @@ class ProductController extends Controller
 
         // The customer decides the price, so the lookup has to know who is buying.
         // Without this every line came back at retail whoever it was for.
-        $customerType = null;
-        $customerId   = (int)($request->query('customer_id') ?? 0);
+        $customerType   = null;
+        $accountPercent = null;
+        $customerId     = (int)($request->query('customer_id') ?? 0);
 
         if ($customerId > 0) {
-            $row = Database::selectOne('SELECT customer_type FROM customers WHERE id = ?', [$customerId]);
-            $customerType = $row === false ? null : ($row['customer_type'] ?? null);
+            $row = Database::selectOne(
+                'SELECT customer_type, discount_percent FROM customers WHERE id = ?',
+                [$customerId]
+            );
+
+            if ($row !== false) {
+                $customerType = $row['customer_type'] ?? null;
+
+                // A percentage off everything, where one has been agreed with the account.
+                $percent = $row['discount_percent'] === null ? null : (float)$row['discount_percent'];
+                $accountPercent = ($percent !== null && $percent > 0 && $percent < 100) ? $percent : null;
+            }
         }
 
         $pdo  = Database::connection();
@@ -167,7 +178,7 @@ class ProductController extends Controller
             $rows[$i]['stock_state']   = $avail['state']   ?? \App\Services\StockAvailability::UNKNOWN;
             $rows[$i]['stock_on_hand'] = $avail['on_hand'] ?? 0;
 
-            $chosen = \App\Services\CustomerPricing::priceFor($row, $customerType, $customerId ?: null, $qty);
+            $chosen = \App\Services\CustomerPricing::priceFor($row, $customerType, $customerId ?: null, $qty, $accountPercent);
 
             $rows[$i]['price']       = $chosen['price'];
             $rows[$i]['price_label'] = $chosen['label'];

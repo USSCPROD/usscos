@@ -215,6 +215,8 @@ class CustomerController extends Controller
         $productId = (int)($_POST['product_id'] ?? 0);
         $minQty    = max(1.0, (float)str_replace(',', '', (string)($_POST['min_qty'] ?? '1')));
         $price     = round((float)str_replace(',', '', (string)($_POST['unit_price'] ?? '0')), 4);
+        $percent   = round((float)str_replace(',', '', (string)($_POST['discount_percent'] ?? '0')), 2);
+        $kind      = ($_POST['deal_kind'] ?? 'fixed') === 'percent' ? 'percent' : 'fixed';
         $note      = trim((string)($_POST['note'] ?? '')) ?: null;
 
         $product = $productId > 0
@@ -225,11 +227,21 @@ class CustomerController extends Controller
             Session::flash('error', 'Pick a product from the list before saving a price.');
             return $response->redirect('/customers/' . (int)$id . '/pricing');
         }
-        if ($price <= 0) {
+        if ($kind === 'fixed' && $price <= 0) {
             // Zero is refused rather than stored. A product priced at nothing is almost
             // always a typo, and the one time it is not, a 100% discount belongs in a
             // conversation rather than in a price list.
             Session::flash('error', 'Give a price above zero. To stop using an agreed price, remove it.');
+            return $response->redirect('/customers/' . (int)$id . '/pricing');
+        }
+        if ($kind === 'percent' && ($percent <= 0 || $percent >= 100)) {
+            Session::flash('error', 'A percentage off has to be above 0 and below 100.');
+            return $response->redirect('/customers/' . (int)$id . '/pricing');
+        }
+        if ($kind === 'percent' && (float)$product['price'] <= 0) {
+            // A percentage of nothing is nothing. Saying so here beats storing a deal
+            // that silently prices the line at zero on the day it is used.
+            Session::flash('error', $product['sku'] . ' has no retail price, so a percentage off it has nothing to work from. Set a fixed price instead.');
             return $response->redirect('/customers/' . (int)$id . '/pricing');
         }
 
@@ -237,14 +249,39 @@ class CustomerController extends Controller
         $existing = $repo->priceFor((int)$id, $productId, $minQty);
         $wasExact = $existing !== null && (float)$existing['min_qty'] === $minQty;
 
-        $repo->upsert((int)$id, $productId, $minQty, $price, $note, Auth::id());
+        try {
+            $repo->upsert(
+                (int)$id,
+                $productId,
+                $minQty,
+                $kind === 'fixed' ? $price : null,
+                $note,
+                Auth::id(),
+                $kind === 'percent' ? $percent : null
+            );
+        } catch (\InvalidArgumentException $e) {
+            Session::flash('error', $e->getMessage());
+            return $response->redirect('/customers/' . (int)$id . '/pricing');
+        }
+
+        $deal = $kind === 'fixed'
+            ? 'at ' . money($price)
+            : 'at ' . \App\Services\CustomerPricing::percent($percent) . ' off retail ('
+                . money(round((float)$product['price'] * (1 - $percent / 100), 2)) . ' today)';
+
+        $before = '';
+        if ($wasExact) {
+            $before = $existing['unit_price'] !== null
+                ? ', was ' . money((float)$existing['unit_price'])
+                : ', was ' . \App\Services\CustomerPricing::percent((float)$existing['discount_percent']) . ' off';
+        }
 
         Activity::log(
             'customer.price_agreed',
             ($wasExact ? 'Agreed price changed' : 'Agreed price set') . ' for ' . $product['sku']
-                . ' at ' . money($price)
+                . ' ' . $deal
                 . ($minQty > 1 ? ' for ' . \App\Services\CustomerPricing::qty($minQty) . '+' : '')
-                . ($wasExact ? ', was ' . money((float)$existing['unit_price']) : '')
+                . $before
                 . ' (list ' . money((float)$product['price']) . ')'
                 . ($note !== null ? ' - ' . $note : '') . '.',
             ['subject_type' => 'Customer', 'subject_id' => (int)$id, 'customer_id' => (int)$id]
@@ -252,6 +289,55 @@ class CustomerController extends Controller
 
         Session::flash('success', 'Price agreed for ' . $product['sku'] . '.');
         return $response->redirect('/customers/' . (int)$id . '/pricing');
+    }
+
+    /**
+     * POST /customers/{id}/pricing/account — a percentage off everything.
+     *
+     * Chip, 4 Dec 2026: "Some people like BSN get a % for everything." This is that deal.
+     * It sits below the per-product rows: a customer with 20% off the catalogue and a
+     * separately negotiated figure on one item meant that figure to stand.
+     */
+    public function storeAccountDiscount(Request $request, Response $response, string $id = '0'): Response
+    {
+        $customer = (new CustomerRepository())->findWithDetails((int)$id);
+        if (!$customer) {
+            return $this->view('errors.404', ['title' => 'Not Found'], 404);
+        }
+
+        $raw     = trim((string)($_POST['account_percent'] ?? ''));
+        $percent = $raw === '' ? null : round((float)str_replace([',', '%'], '', $raw), 2);
+        $note    = trim((string)($_POST['account_note'] ?? '')) ?: null;
+        $back    = '/customers/' . (int)$id . '/pricing';
+
+        try {
+            (new CustomerPriceRepository())->setAccountPercent((int)$id, $percent, $note);
+        } catch (\InvalidArgumentException $e) {
+            Session::flash('error', $e->getMessage());
+            return $response->redirect($back);
+        }
+
+        $was = $customer['discount_percent'] === null
+            ? null
+            : (float)$customer['discount_percent'];
+
+        Activity::log(
+            'customer.account_discount',
+            $percent === null
+                ? 'Account-wide discount removed'
+                    . ($was !== null ? ' (was ' . \App\Services\CustomerPricing::percent($was) . ')' : '')
+                    . '. This account now pays retail unless a price is agreed per product.'
+                : 'Account-wide discount set to ' . \App\Services\CustomerPricing::percent($percent) . ' off retail'
+                    . ($was !== null ? ', was ' . \App\Services\CustomerPricing::percent($was) : '')
+                    . ($note !== null ? ' - ' . $note : '') . '.',
+            ['subject_type' => 'Customer', 'subject_id' => (int)$id, 'customer_id' => (int)$id]
+        );
+
+        Session::flash('success', $percent === null
+            ? 'Account-wide discount removed.'
+            : \App\Services\CustomerPricing::percent($percent) . ' off retail, on everything.');
+
+        return $response->redirect($back);
     }
 
     /** POST /customers/{id}/pricing/{priceId}/delete — stop honouring an agreed price. */
@@ -271,8 +357,11 @@ class CustomerController extends Controller
 
         Activity::log(
             'customer.price_removed',
-            'Agreed price removed for ' . $price['sku'] . ' (was ' . money((float)$price['unit_price'])
-                . '); this account now pays its tier price.',
+            'Agreed price removed for ' . $price['sku'] . ' (was '
+                . ($price['unit_price'] !== null
+                    ? money((float)$price['unit_price'])
+                    : \App\Services\CustomerPricing::percent((float)$price['discount_percent']) . ' off retail')
+                . '); this account now pays retail, or whatever percentage is agreed on the account.',
             ['subject_type' => 'Customer', 'subject_id' => (int)$id, 'customer_id' => (int)$id]
         );
 

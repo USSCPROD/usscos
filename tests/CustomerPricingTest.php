@@ -105,6 +105,47 @@ $check(
 // Quantity. The break only applies if the quantity reaches it.
 // ---------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------
+// Percentages. Chip, 4 Dec 2026: "We need a % off, or a flat-rate pricing. Some
+// people like BSN get a % for everything. Some are just select products."
+// ---------------------------------------------------------------------------
+
+$none = $product + ['_agreed' => null];
+
+$acct = CustomerPricing::priceFor($none, CustomerPricing::RETAIL, 4, 1.0, 20);
+$check(abs($acct['price'] - 80.00) < 0.001, '20% off retail on everything comes to 80.00 on a 100.00 product');
+$check($acct['column'] === 'account_percent', 'and the line says the account discount is why');
+
+// Off RETAIL, not off the tier. A percentage off a column that is empty on 93% of the
+// catalogue would be a discount that silently does nothing.
+$asDist = CustomerPricing::priceFor($none, CustomerPricing::DIST, 4, 1.0, 20);
+$check(abs($asDist['price'] - 80.00) < 0.001, 'the percentage comes off retail, not off the distributor column');
+
+$perProduct = $product + ['_agreed' => ['unit_price' => null, 'discount_percent' => 35, 'min_qty' => 1, 'note' => null]];
+$row = CustomerPricing::priceFor($perProduct, CustomerPricing::RETAIL, 4, 1.0, 20);
+$check(abs($row['price'] - 65.00) < 0.001, 'a 35% deal on one product beats the 20% on the account');
+
+// The one that would be invisible: stacking. A figure agreed on one product was agreed
+// knowing the account discount existed.
+$check(abs($row['price'] - 52.00) > 0.001, 'the two percentages do NOT stack — 20% then 35% would be 52.00');
+
+$flat = $product + ['_agreed' => ['unit_price' => 90.0, 'discount_percent' => null, 'min_qty' => 1, 'note' => null]];
+$row = CustomerPricing::priceFor($flat, CustomerPricing::RETAIL, 4, 1.0, 20);
+$check(abs($row['price'] - 90.00) < 0.001, 'a fixed price on one product stands even when it is worse than the account discount');
+
+// A percentage of nothing is unknown, not free.
+$noList = ['id' => 9, 'price' => 0.0];
+$row = CustomerPricing::priceFor($noList + ['_agreed' => null], CustomerPricing::RETAIL, 4, 1.0, 20);
+$check(abs($row['price']) < 0.001 && $row['label'] === 'no price', 'a product with no retail price reports no price rather than being given away');
+
+foreach ([0, -5, 100, 150] as $silly) {
+    $row = CustomerPricing::priceFor($none, CustomerPricing::RETAIL, 4, 1.0, $silly);
+    $check(abs($row['price'] - 100.00) < 0.001, "a discount of {$silly}% is ignored rather than applied");
+}
+
+$check(CustomerPricing::percent(20.0) === '20%', 'a round percentage reads as 20%, not 20.00%');
+$check(CustomerPricing::percent(12.5) === '12.5%', 'and a half point survives');
+
 $check(CustomerPricing::qty(1.0) === '1', 'a whole quantity prints without decimals');
 $check(CustomerPricing::qty(2.5) === '2.5', 'a part quantity keeps them');
 

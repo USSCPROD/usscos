@@ -201,6 +201,7 @@ Router::group(['middleware' => ['auth', 'company', 'internal', 'warehouse', 'two
     Router::post('/customers/{id}/contacts/{contactId}/toggle',   [CustomerController::class, 'toggleContact'])->name('customers.contacts.toggle');
     Router::get('/customers/{id}/pricing',   [CustomerController::class, 'pricing'])->name('customers.pricing');
     Router::post('/customers/{id}/pricing',  [CustomerController::class, 'storePrice'])->name('customers.pricing.store');
+    Router::post('/customers/{id}/pricing/account', [CustomerController::class, 'storeAccountDiscount'])->name('customers.pricing.account');
     Router::post('/customers/{id}/pricing/{priceId}/delete', [CustomerController::class, 'deletePrice'])->name('customers.pricing.delete');
     Router::post('/leads/{id}/log',           [LeadController::class, 'log'])->name('leads.log');
     Router::post('/opportunities/{id}/log',   [OpportunityController::class, 'log'])->name('opportunities.log');

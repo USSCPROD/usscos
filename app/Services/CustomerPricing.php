@@ -51,6 +51,8 @@ class CustomerPricing
     /** Human labels for the column actually used, so a fallback is visible. */
     private const LABELS = [
         'agreed'          => 'agreed',
+        'agreed_percent'  => 'agreed %',
+        'account_percent' => 'account %',
         'stocking_dist'   => 'stocking dist',
         'dist_price_2026' => 'distributor',
         'dist_price'      => 'distributor (QB)',
@@ -72,7 +74,8 @@ class CustomerPricing
         array $product,
         ?string $customerType,
         ?int $customerId = null,
-        float $qty = 1.0
+        float $qty = 1.0,
+        float|string|null $accountPercent = null
     ): array {
         /*
          * An agreed price wins outright - it is not another rung on the ladder.
@@ -101,21 +104,63 @@ class CustomerPricing
                     ->priceFor($customerId, $productId, $qty);
             }
 
-            if ($agreed !== null && (float)$agreed['unit_price'] > 0) {
-                return [
-                    'price'     => round((float)$agreed['unit_price'], 2),
-                    'column'    => 'agreed',
-                    'label'     => (float)$agreed['min_qty'] > 1
-                        ? 'agreed @ ' . self::qty((float)$agreed['min_qty']) . '+'
-                        : 'agreed',
-                    // Never a fallback: this is the most specific answer there is, and
-                    // colouring it as a fallback would read as a fault.
-                    'fell_back' => false,
-                    'agreed'    => true,
-                    'min_qty'   => (float)$agreed['min_qty'],
-                    'note'      => $agreed['note'],
-                ];
+            if ($agreed !== null) {
+                $break = (float)($agreed['min_qty'] ?? 1) > 1
+                    ? ' @ ' . self::qty((float)$agreed['min_qty']) . '+'
+                    : '';
+
+                // A flat price agreed for this product. The most specific answer there is.
+                if ($agreed['unit_price'] !== null && (float)$agreed['unit_price'] > 0) {
+                    return [
+                        'price'     => round((float)$agreed['unit_price'], 2),
+                        'column'    => 'agreed',
+                        'label'     => 'agreed' . $break,
+                        // Never a fallback: colouring it as one would read as a fault.
+                        'fell_back' => false,
+                        'agreed'    => true,
+                        'min_qty'   => (float)$agreed['min_qty'],
+                        'note'      => $agreed['note'],
+                    ];
+                }
+
+                // A percentage off retail, agreed for this product only.
+                $off = self::off($product, $agreed['discount_percent'] ?? null);
+
+                if ($off !== null) {
+                    return [
+                        'price'     => $off,
+                        'column'    => 'agreed_percent',
+                        'label'     => self::percent((float)$agreed['discount_percent']) . ' off retail' . $break,
+                        'fell_back' => false,
+                        'agreed'    => true,
+                        'min_qty'   => (float)$agreed['min_qty'],
+                        'note'      => $agreed['note'],
+                    ];
+                }
             }
+        }
+
+        /*
+         * A percentage off everything, agreed with the account. Chip, 4 Dec 2026: "Some
+         * people like BSN get a % for everything."
+         *
+         * Below the per-product rows on purpose. A customer with 20% off the catalogue
+         * and a separately negotiated figure on one item meant that figure to stand - it
+         * was agreed knowing the 20% existed, and stacking the two would quietly discount
+         * it twice.
+         */
+        $off = self::off($product, $accountPercent);
+
+        if ($off !== null) {
+            return [
+                'price'     => $off,
+                'column'    => 'account_percent',
+                'label'     => self::percent((float)$accountPercent) . ' off retail',
+                'fell_back' => false,
+                'agreed'    => true,
+                'min_qty'   => null,
+                'note'      => null,
+            ];
         }
 
         $type   = trim((string)$customerType);
@@ -149,6 +194,38 @@ class CustomerPricing
             'min_qty'   => null,
             'note'      => null,
         ];
+    }
+
+    /**
+     * Retail, less a percentage. Null when there is no usable percentage to apply.
+     *
+     * Off RETAIL, never off whatever the ladder would have given: the ladder's columns
+     * are empty on most of the catalogue, and a discount off an empty column is a
+     * discount that silently does nothing.
+     *
+     * A percentage of a product with no retail price is not zero, it is unknown - so it
+     * returns null and lets the ladder say "no price" rather than offering the thing free.
+     */
+    private static function off(array $product, float|string|null $percent): ?float
+    {
+        if ($percent === null || $percent === '') {
+            return null;
+        }
+
+        $percent = (float)$percent;
+        $retail  = (float)($product['price'] ?? 0);
+
+        if ($percent <= 0 || $percent >= 100 || $retail <= 0) {
+            return null;
+        }
+
+        return round($retail * (1 - $percent / 100), 2);
+    }
+
+    /** '20%' rather than '20.00%', because that is how the deal was described. */
+    public static function percent(float $percent): string
+    {
+        return rtrim(rtrim(number_format($percent, 2, '.', ''), '0'), '.') . '%';
     }
 
     /**
