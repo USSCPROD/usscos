@@ -29,6 +29,46 @@ class StorefrontRepository extends Repository
      * `cost`, `dist_price` and the vendor columns live on the same row and a widening
      * query is how they end up in a page's HTML.
      */
+    /**
+     * The pricing columns for some products, deliberately NOT part of PUBLIC_COLUMNS.
+     *
+     * Those columns are kept out of every public query because anything selected there
+     * ends up in a page's HTML, and a distributor price in the source of a public product
+     * page is a price list anybody can read. But the cart still has to know them to charge
+     * a logged-in distributor correctly — so they are fetched here, by id, into a value
+     * that never reaches a template.
+     *
+     * Without this the cart priced paint from a row that had no price columns at all:
+     * CustomerPricing found nothing, answered "no price", and the cart fell back to the
+     * website price. A logged-in distributor was charged retail and nothing said so.
+     *
+     * @param int[] $productIds
+     * @return array<int,array<string,mixed>>
+     */
+    public function pricingFor(array $productIds): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $productIds))));
+
+        if ($ids === []) {
+            return [];
+        }
+
+        $in   = implode(',', array_fill(0, count($ids), '?'));
+        $rows = Database::select(
+            "SELECT id, price, dist_price, dist_price_2026, stocking_dist
+               FROM products
+              WHERE id IN ({$in})",
+            $ids
+        );
+
+        $byId = [];
+        foreach ($rows as $row) {
+            $byId[(int)$row['id']] = $row;
+        }
+
+        return $byId;
+    }
+
     private const PUBLIC_COLUMNS = "
         p.id, p.sku, p.name, p.website_name, p.website_short_description,
         p.short_description, p.website_price, p.website_image_url,

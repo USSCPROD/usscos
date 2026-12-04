@@ -297,7 +297,12 @@ class AccountController extends Controller
         $name = mb_substr(trim((string)preg_replace('/\s+/', ' ', (string)($in['name'] ?? ''))), 0, 120) ?: 'Quote';
 
         try {
-            $priced = (new CartService())->price(is_array($in['items'] ?? null) ? $in['items'] : [], CustomerAccounts::tier($login));
+            $priced = (new CartService())->price(
+                is_array($in['items'] ?? null) ? $in['items'] : [],
+                CustomerAccounts::tier($login),
+                // The account, so prices agreed with it apply here as well as on a quote.
+                (int)($login['customer_id'] ?? 0) ?: null
+            );
         } catch (DesignerError $e) {
             return $response->json(['error' => $e->getMessage()], 422);
         }
@@ -332,7 +337,11 @@ class AccountController extends Controller
         $problem = '';
 
         try {
-            $priced = (new CartService())->price($items, CustomerAccounts::tier($login));
+            $priced = (new CartService())->price(
+                $items,
+                CustomerAccounts::tier($login),
+                (int)($login['customer_id'] ?? 0) ?: null
+            );
         } catch (DesignerError $e) {
             $problem = $e->getMessage();
         }

@@ -143,6 +143,44 @@ foreach ([0, -5, 100, 150] as $silly) {
     $check(abs($row['price'] - 100.00) < 0.001, "a discount of {$silly}% is ignored rather than applied");
 }
 
+// ---------------------------------------------------------------------------
+// A product row with no price columns on it at all.
+//
+// This is not a hypothetical. The shop keeps price columns OUT of its public queries
+// so they cannot end up in a page's HTML, and the cart then handed CustomerPricing a
+// row that had nothing to price from. The answer was "no price", the cart read that as
+// zero and fell back to the website price, and a logged-in distributor was charged
+// retail with nothing anywhere saying so.
+//
+// What is checked here is that the answer is honest: "no price", not a number.
+// ---------------------------------------------------------------------------
+
+$bare = ['id' => 11, 'sku' => 'AS-TEST', 'website_price' => 45.00];
+
+$row = CustomerPricing::priceFor($bare, CustomerPricing::DIST);
+$check(abs($row['price']) < 0.001, 'a row with no price columns prices at nothing');
+$check($row['label'] === 'no price', 'and says "no price" rather than looking like a real figure');
+$check($row['fell_back'], 'and is marked as a fallback, so a screen can colour it as a fault');
+
+// website_price is NOT quietly used as a stand-in. It is the shop's own retail figure
+// and can differ from the list price that agreed deals are written against — guessing
+// between the two is how a discount comes off the wrong number.
+$check(
+    abs($row['price'] - 45.00) > 0.001,
+    'the website price is not quietly used as the list price'
+);
+
+// With the columns supplied, the same row prices properly. The distributor price and
+// the discounted price are deliberately different figures, so each assertion can only
+// pass down the path it names.
+$filled = $bare + ['price' => 35.00, 'dist_price_2026' => 28.00];
+
+$row = CustomerPricing::priceFor($filled, CustomerPricing::DIST);
+$check(abs($row['price'] - 28.00) < 0.001, 'given the columns, a distributor gets the distributor price');
+
+$row = CustomerPricing::priceFor($filled + ['_agreed' => null], CustomerPricing::DIST, 4, 1.0, 10);
+$check(abs($row['price'] - 31.50) < 0.001, '10% off the 35.00 list is 31.50 — off retail, not off the 28.00 distributor price');
+
 $check(CustomerPricing::percent(20.0) === '20%', 'a round percentage reads as 20%, not 20.00%');
 $check(CustomerPricing::percent(12.5) === '12.5%', 'and a half point survives');
 

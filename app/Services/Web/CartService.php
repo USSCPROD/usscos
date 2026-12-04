@@ -56,9 +56,28 @@ class CartService
      * @return array{lines: array<int,array<string,mixed>>, subtotal: float, pieces: array<int,array<string,mixed>>}
      * @throws DesignerError with a message for the customer
      */
-    public function price(array $items, string $tier = \App\Services\CustomerPricing::RETAIL): array
-    {
+    public function price(
+        array $items,
+        string $tier = \App\Services\CustomerPricing::RETAIL,
+        ?int $customerId = null
+    ): array {
         $trade = $tier !== \App\Services\CustomerPricing::RETAIL;
+
+        /*
+         * The deals agreed with this account, where there is a login behind the cart.
+         *
+         * Chip, 4 Dec 2026: "Distributors won't order directly from website, they will log
+         * onto their portal and order there." So this is the path that matters for a
+         * distributor, and until now it priced by tier alone - a customer with 20% off
+         * everything got their tier price here and their agreed price on a quote, for the
+         * same product on the same day.
+         *
+         * Read once per cart, not per line: a cart of fifty lines should not be fifty
+         * lookups of the same account.
+         */
+        $accountPercent = $customerId !== null
+            ? (new \App\Repositories\CustomerPriceRepository())->accountPercent($customerId)
+            : null;
 
         $items = array_slice(array_values(array_filter($items, 'is_array')), 0, self::MAX_LINES);
 
@@ -79,7 +98,7 @@ class CartService
             }
 
             $line = match ((string)($item['kind'] ?? '')) {
-                'stock'    => $this->stock($item, $tier),
+                'stock'    => $this->stock($item, $tier, $customerId, $accountPercent),
                 'text'     => $this->text($item),
                 'endzone'  => $this->endzone($item),
                 'midfield' => $this->midfield($item),
@@ -115,7 +134,12 @@ class CartService
 
     // ── Kinds ────────────────────────────────────────────────────────────────
 
-    private function stock(array $item, string $tier = \App\Services\CustomerPricing::RETAIL): array
+    private function stock(
+        array $item,
+        string $tier = \App\Services\CustomerPricing::RETAIL,
+        ?int $customerId = null,
+        ?float $accountPercent = null
+    ): array
     {
         $p = $this->shop->cartProduct((string)($item['sku'] ?? ''));
 
@@ -123,7 +147,7 @@ class CartService
             $paint = $this->shop->parcelProduct((string)($item['sku'] ?? ''));
 
             if ($paint !== false) {
-                return $this->paint($paint, $tier);
+                return $this->paint($paint, $tier, $customerId, $accountPercent);
             }
         }
 
@@ -156,10 +180,24 @@ class CartService
     }
 
     /** Paint (and anything else sold by the case or pail): one line, packed by the cartonizer. */
-    private function paint(array $p, string $tier): array
+    private function paint(array $p, string $tier, ?int $customerId = null, ?float $accountPercent = null): array
     {
         $retail = round((float)$p['website_price'], 2);
-        $trade  = \App\Services\CustomerPricing::priceFor($p, $tier)['price'];
+
+        /*
+         * The shop's own row has no price columns - they are kept out of public queries
+         * so they cannot end up in a page's HTML - so CustomerPricing was being handed a
+         * product with nothing to price from. It answered "no price", the line below fell
+         * back to retail, and a logged-in distributor was charged the website price with
+         * nothing anywhere saying so.
+         */
+        $trade = \App\Services\CustomerPricing::priceFor(
+            $p + $this->pricing((int)$p['id']),
+            $tier,
+            $customerId,
+            1.0,
+            $accountPercent
+        )['price'];
         $title  = trim((string)$p['website_name']) ?: (string)$p['name'];
         $label  = trim((string)$p['variant_label']);
 
@@ -225,6 +263,30 @@ class CartService
     }
 
     /** The price sheet's wholesale for a retail price, rounded as the shop rounded it. */
+    /**
+     * Price columns for one product, read once per cart.
+     *
+     * Cached on the instance: a cart with six lines of the same paint should not be six
+     * identical queries, and a cart is short enough that holding them costs nothing.
+     *
+     * @var array<int,array<string,mixed>>
+     */
+    private array $pricingCache = [];
+
+    /** @return array<string,mixed> */
+    private function pricing(int $productId): array
+    {
+        if ($productId <= 0) {
+            return [];
+        }
+
+        if (!array_key_exists($productId, $this->pricingCache)) {
+            $this->pricingCache[$productId] = $this->shop->pricingFor([$productId])[$productId] ?? [];
+        }
+
+        return $this->pricingCache[$productId];
+    }
+
     public static function wholesale(float $retail): float
     {
         return round(round($retail, 2) * self::WHOLESALE_RATIO, 2);
