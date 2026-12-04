@@ -135,12 +135,16 @@ class ProductController extends Controller
          * to somebody typing a line they have not put a quantity on yet would read as the
          * price and then change under them.
          */
+        // One reading of the quantity, used for both the bulk lookup and the choice made
+        // from it. Two readings is how they end up disagreeing.
+        $qty = max(1.0, (float)($request->query('qty') ?? 1));
+
         $agreedRows = [];
         if ($customerId > 0) {
             $agreedRows = (new \App\Repositories\CustomerPriceRepository())->priceForMany(
                 $customerId,
                 array_column($rows, 'id'),
-                (float)($request->query('qty') ?? 1)
+                $qty
             );
         }
 
@@ -163,7 +167,7 @@ class ProductController extends Controller
             $rows[$i]['stock_state']   = $avail['state']   ?? \App\Services\StockAvailability::UNKNOWN;
             $rows[$i]['stock_on_hand'] = $avail['on_hand'] ?? 0;
 
-            $chosen = \App\Services\CustomerPricing::priceFor($row, $customerType, $customerId ?: null);
+            $chosen = \App\Services\CustomerPricing::priceFor($row, $customerType, $customerId ?: null, $qty);
 
             $rows[$i]['price']       = $chosen['price'];
             $rows[$i]['price_label'] = $chosen['label'];

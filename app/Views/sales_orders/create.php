@@ -541,7 +541,12 @@ function soThStyle(): string {
                 // Whoever is buying decides the price, so the lookup is told.
                 const cust=document.getElementById('customerId');
                 const who=cust && cust.value ? '&customer_id='+encodeURIComponent(cust.value) : '';
-                fetch('/products/autocomplete?q='+encodeURIComponent(q)+who)
+                // How many, so a volume break that has been agreed actually applies. The
+                // lookup defaults to qty 1, which is the any-quantity price - correct, and
+                // not the one the customer is owed on a pallet.
+                const qtyEl=tr.querySelector('.f-qty');
+                const many=qtyEl && parseFloat(qtyEl.value)>0 ? '&qty='+encodeURIComponent(qtyEl.value) : '';
+                fetch('/products/autocomplete?q='+encodeURIComponent(q)+who+many)
                     .then(r=>r.json()).then(items=>showDrop(items,dropEl,tr)).catch(()=>{});
             },220);
         });

@@ -62,7 +62,9 @@ $hasShipAddr = !empty($q['ship_address_1']);
                     <label style="font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#6b7280">Customer</label>
                 </td>
                 <td>
-                    <input type="hidden" name="customer_id" value="<?= (int)($q['customer_id'] ?? 0) ?>">
+                    <!-- id, not just name: the product lookup reads it so that prices
+                         agreed with this customer are the ones offered on the line. -->
+                    <input type="hidden" name="customer_id" id="customerId" value="<?= (int)($q['customer_id'] ?? 0) ?>">
                     <input type="hidden" name="lead_id"     value="<?= (int)($q['lead_id']     ?? 0) ?>">
                     <input type="hidden" name="opportunity_id" value="<?= (int)($q['opportunity_id'] ?? 0) ?>">
                     <div style="max-width:520px;padding:.55rem .85rem;background:#fff;border:1px solid #d1d5db;border-radius:6px;font-size:1rem;font-weight:600">
@@ -384,7 +386,17 @@ function qThStyleE(): string {
             const q=this.value.trim();
             if(!q){dropEl.style.display='none';return;}
             timer=setTimeout(()=>{
-                fetch('/products/autocomplete?q='+encodeURIComponent(q))
+                /*
+                 * Who is buying, and how many. Without these the lookup answers with the
+                 * tier price and USSCOS quietly ignores every price agreed with this
+                 * customer - on the one screen that prices work every day. The sales
+                 * order form has always sent the customer; the quote form never did.
+                 */
+                const cust=document.getElementById('customerId');
+                const qtyEl=tr.querySelector('.f-qty');
+                const who=cust && cust.value ? '&customer_id='+encodeURIComponent(cust.value) : '';
+                const many=qtyEl && parseFloat(qtyEl.value)>0 ? '&qty='+encodeURIComponent(qtyEl.value) : '';
+                fetch('/products/autocomplete?q='+encodeURIComponent(q)+who+many)
                     .then(r=>r.json()).then(items=>showDrop(items,dropEl,tr)).catch(()=>{});
             },220);
         });

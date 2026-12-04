@@ -85,11 +85,18 @@ class CustomerPricing
         $productId = (int)($product['id'] ?? 0);
 
         if ($customerId !== null && $customerId > 0 && $productId > 0) {
-            // A caller working through a list will have fetched these in one query and put
-            // the row on the product as _agreed. Only a lone call hits the database here.
-            $agreed = $product['_agreed'] ?? null;
+            /*
+             * A caller working through a list will have fetched these in one query and
+             * put the row on the product as _agreed — INCLUDING a null, which means "no
+             * agreed price, already checked". array_key_exists, not ??, because the two
+             * are different answers: `??` treated that null as "not looked up yet" and
+             * went back to the database for every product the customer has no agreed
+             * price on. Fifteen rows a keystroke, so on a customer with one agreed price
+             * that was fourteen needless queries per character typed.
+             */
+            $agreed = array_key_exists('_agreed', $product) ? $product['_agreed'] : null;
 
-            if ($agreed === null) {
+            if ($agreed === null && !array_key_exists('_agreed', $product)) {
                 $agreed = (new \App\Repositories\CustomerPriceRepository())
                     ->priceFor($customerId, $productId, $qty);
             }
